@@ -10,6 +10,7 @@ import {
   type DeployChain,
   type DeploymentRecord,
   type DeployStep,
+  deploySecrets,
   pendingSteps,
   readDeployment,
   redact,
@@ -332,16 +333,46 @@ describe("referenceLockAddress", () => {
   });
 });
 
+describe("deploySecrets", () => {
+  it("lists the keys and the whole mnemonic, as written and normalized, never single words", () => {
+    expect(
+      deploySecrets({
+        DEMETER_API_KEY: " dmtrkey ",
+        KOIOS_API_KEY: "koioskey",
+        MNEMONIC: "  abandon  ability\nable  ",
+      }),
+    ).toEqual(["dmtrkey", "koioskey", "abandon  ability\nable", "abandon ability able"]);
+  });
+
+  it("drops empty values and repeats", () => {
+    expect(deploySecrets({ MNEMONIC: "abandon ability able" })).toEqual(["abandon ability able"]);
+    expect(deploySecrets({ DEMETER_API_KEY: "", KOIOS_API_KEY: "  " })).toEqual([]);
+  });
+});
+
 describe("redact", () => {
-  it("hides the key in a Demeter URL and the mnemonic, and keeps the rest", () => {
+  it("hides the key in a Demeter URL and the whole mnemonic, and keeps the rest", () => {
     const key = "dmtr_utxo1abcdef";
     const mnemonic = "abandon ability able about above absent";
-    const secrets = [key, "", mnemonic, ...mnemonic.split(" ").filter((w) => w.length >= 4)];
+    const secrets = deploySecrets({ DEMETER_API_KEY: key, MNEMONIC: mnemonic });
     const text = `GET https://${key}.cardano-preprod.blockfrost-m1.dmtr.host/api/v0 failed; words: ${mnemonic}; also ability`;
     const out = redact(text, secrets);
     expect(out).toBe(
-      "GET https://[redacted].cardano-preprod.blockfrost-m1.dmtr.host/api/v0 failed; words: [redacted]; also [redacted]",
+      "GET https://[redacted].cardano-preprod.blockfrost-m1.dmtr.host/api/v0 failed; words: [redacted]; also ability",
     );
     expect(out).not.toContain(key);
+  });
+
+  it("leaves the deploy's own text alone when the mnemonic shares words with it", () => {
+    const secrets = deploySecrets({ MNEMONIC: "already found abandon ability face fade" });
+    const line = "settings: already deployed, found on chain.";
+    expect(redact(line, secrets)).toBe(line);
+    const hash = "face0fade0decade";
+    expect(redact(`tx ${hash}`, secrets)).toBe(`tx ${hash}`);
+  });
+
+  it("hides a mnemonic written with line breaks or double spaces in its single-space form", () => {
+    const secrets = deploySecrets({ MNEMONIC: "abandon\nability  able\tabout" });
+    expect(redact("mnemonic: abandon ability able about.", secrets)).toBe("mnemonic: [redacted].");
   });
 });

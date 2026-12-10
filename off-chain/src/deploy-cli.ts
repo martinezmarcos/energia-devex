@@ -6,6 +6,7 @@ import {
   type DeploymentRecord,
   deploymentPath,
   DEPLOY_STEPS,
+  deploySecrets,
   type DeployTarget,
   readDeployment,
   redact,
@@ -22,15 +23,7 @@ import { paymentKeyHash, settingsRefFor } from "./settings.js";
 const USAGE = "Usage: npx tsx src/deploy-cli.ts <preprod|devnet>";
 
 /** Every secret the environment holds, for `redact`. */
-function secrets(): string[] {
-  const mnemonic = (process.env.MNEMONIC ?? "").trim();
-  return [
-    (process.env.DEMETER_API_KEY ?? "").trim(),
-    (process.env.KOIOS_API_KEY ?? "").trim(),
-    mnemonic,
-    ...mnemonic.split(/\s+/).filter((word) => word.length >= 4),
-  ];
-}
+const secrets = () => deploySecrets(process.env);
 
 function fail(message: string): never {
   console.error(message);

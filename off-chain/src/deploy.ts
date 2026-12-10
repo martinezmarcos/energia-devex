@@ -417,6 +417,23 @@ export function chainRunners(ctx: {
   return { settings, cofi, testToken };
 }
 
+/**
+ * The secrets the deploy must never print: the provider keys and the mnemonic,
+ * as written and with its whitespace normalized. Only whole secrets: a single
+ * mnemonic word also appears in ordinary text (and hex), and redacting it
+ * there would reveal that it is in the mnemonic.
+ */
+export function deploySecrets(env: NodeJS.ProcessEnv): string[] {
+  const mnemonic = (env.MNEMONIC ?? "").trim();
+  const secrets = [
+    (env.DEMETER_API_KEY ?? "").trim(),
+    (env.KOIOS_API_KEY ?? "").trim(),
+    mnemonic,
+    mnemonic.split(/\s+/).join(" "),
+  ].filter((s) => s !== "");
+  return [...new Set(secrets)];
+}
+
 /** Replace every non-empty secret in `text` with [redacted], longest first. */
 export function redact(text: string, secrets: string[]): string {
   return secrets
