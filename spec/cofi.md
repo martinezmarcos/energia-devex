@@ -200,6 +200,10 @@ pub type SpendRedeemer {
 
 ### 5.3 Shared definitions
 
+`on-chain/lib/cofi/checks.ak` implements the shared validity, wallet outflow,
+single input, continuation and payment checks. `on-chain/lib/cofi/fee.ak`
+computes the fee and returns its shares in party order.
+
 - **Cofi inputs / outputs:** inputs or outputs whose address has payment
   credential `Script(own_policy)`.
 - **qty(value, c):** `assets.quantity_of(value, c.policy, c.name)`.
