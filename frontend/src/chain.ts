@@ -7,6 +7,9 @@ import { KOIOS_PROXY_PATH, type ProviderSettings } from "./config";
 
 export type ChainProvider = BlockfrostProvider | KoiosProvider;
 
+/** How often the app reads the chain and the wallet again. */
+export const REFRESH_MS = 20_000;
+
 export function createProvider(settings: ProviderSettings): ChainProvider {
   if (settings.kind === "demeter") return new BlockfrostProvider(settings.url);
   // Koios sends no CORS headers, so the browser goes through the app server's
@@ -75,20 +78,47 @@ export async function fetchChainTip(
   return koiosTip(genesis, tip);
 }
 
+/** The status of an HTTP error, which Mesh throws as a JSON string. */
+function httpStatus(error: unknown): number | undefined {
+  if (typeof error !== "string") return undefined;
+  try {
+    const { status } = JSON.parse(error) as { status?: unknown };
+    return typeof status === "number" ? status : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * What went wrong reaching the provider, in words for the person running the
- * app. Mesh throws its HTTP errors as JSON strings with a `status`.
+ * Whether the provider's network knows any of these transactions. A wallet's
+ * UTxOs come from its own network, so this tells preprod from another testnet,
+ * which CIP-30 does not. Null if there is nothing to look up.
  */
-export function describeChainError(error: unknown, providerName: string): string {
-  let status: number | undefined;
-  if (typeof error === "string") {
+export async function knowsAnyTx(
+  provider: Pick<ChainProvider, "get" | "post">,
+  kind: ProviderSettings["kind"],
+  txHashes: string[],
+): Promise<boolean | null> {
+  if (txHashes.length === 0) return null;
+  if (kind === "koios") {
+    const rows: unknown = await provider.post("tx_status", { _tx_hashes: txHashes });
+    if (!Array.isArray(rows)) throw new Error("Respuesta inesperada del proveedor: tx_status");
+    return rows.some((row: { num_confirmations?: unknown }) => typeof row.num_confirmations === "number");
+  }
+  for (const hash of txHashes) {
     try {
-      const parsed = JSON.parse(error) as { status?: unknown };
-      if (typeof parsed.status === "number") status = parsed.status;
-    } catch {
-      // not one of Mesh's HTTP errors
+      await provider.get(`txs/${hash}`);
+      return true;
+    } catch (error) {
+      if (httpStatus(error) !== 404) throw error;
     }
   }
+  return false;
+}
+
+/** What went wrong reaching the provider, in words for the person running the app. */
+export function describeChainError(error: unknown, providerName: string): string {
+  const status = httpStatus(error);
   if (status === 401 || status === 403) {
     return `${providerName} rechazó la clave (HTTP ${status}). Revisá que sea de la red configurada y que esté completa.`;
   }
