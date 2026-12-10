@@ -73,6 +73,7 @@ describe("loadEnv provider selection", () => {
     expect(get.mock.calls.map(([url]) => url.split("?")[0])).toEqual([
       "asset_txs",
       "assets/aa/transactions",
+      "assets/aa/history",
     ]);
   });
 });
