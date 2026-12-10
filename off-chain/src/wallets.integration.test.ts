@@ -33,7 +33,10 @@ const canRun = indexerUrl !== "";
 // No blueprint gate, so CARDANO_INIT_REQUIRE_DEVNET needs no extra check here:
 // the suite only skips when INDEXER_URL is blank, i.e. no devnet is live.
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Head start given to the other integration file's faucet topups. */
+const FAUCET_HEAD_START_MS = 20_000;
 
 /** Sign a built transaction with its payer and submit it. Returns the tx hash. */
 async function signAndSubmit(built: BuiltTx): Promise<string> {
@@ -67,8 +70,12 @@ const lovelace = (utxo: UTxO): bigint =>
   /**
    * Faucet topup, retried: vitest runs the integration files in parallel and
    * Yaci's faucet answers "Topup failed" while another topup is in flight.
+   * The first call also waits `FAUCET_HEAD_START_MS`, so the gift-card test
+   * (which does not retry) finishes its own topups before this file starts.
    */
+  let faucetReady: Promise<void> | undefined;
   async function topup(address: string, ada: string, tries = 20): Promise<void> {
+    await (faucetReady ??= wait(FAUCET_HEAD_START_MS));
     for (let i = 1; ; i++) {
       try {
         await provider.addressTopup(address, ada);
