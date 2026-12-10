@@ -590,6 +590,28 @@ the wallet unable to pay anywhere else. It closes the first risk in §8.3 for
 that wallet. It is a wallet configuration, not a `cofi` rule. For token
 treasuries, pair it with `asset_allow_list`.
 
+### 9.4 Off-chain: organization wallets (`off-chain/src/wallets.ts`)
+
+- **Creation takes two transactions.** `launchWalletSettings` launches the
+  wallet's own Settings instance (untyped `settings` variant) holding
+  `WalletConfig { members, threshold }`. Once it is confirmed,
+  `mintSmartWallet` mints the wallet NFT. The mint refuses to build if that
+  Settings UTxO is not on chain, since the wallet could never spend without it.
+  The paying key is the wallet `admin` and the Settings propose/apply key. The
+  demo uses 1-of-1 with that same key as the only member.
+- **Identity.** `walletIdentity()` returns `{ policyId, nftName, address }`:
+  `policyId` is `Party.wallet_policy` and `nftName` is `Party.wallet_nft`. The
+  address is for lookups only. A party's `refund_to` must **not** be its Smart
+  Wallet address: an NFT-less output there can never be spent.
+- **Funding** uses the library's wallet `Deposit`. The wallet's `depositors`
+  map is empty, so anyone can fund it (an accepted denial-of-service surface).
+- **Signers before evaluation.** The cofi Deposit builder passes the signing
+  members' key hashes to `walletSpendParts({ signers })`, which places them in
+  `required_signers` before `build()` evaluates the scripts. Members then sign
+  the built body without modifying it.
+- **Delegated spenders.** `mintSmartWallet` accepts delegated spender scripts
+  (§9.3). None are used yet.
+
 ## 10. Out of scope and future work
 
 Out of scope:
