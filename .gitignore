@@ -25,3 +25,8 @@ frontend/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Deployment records: a devnet restarts empty, so its record is not kept
+# (deployments/preprod.json is). Half-written records from an interrupted write.
+deployments/devnet.json
+deployments/*.tmp

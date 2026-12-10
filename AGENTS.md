@@ -33,6 +33,7 @@ energia-devex/
 ├── frontend/                   # Vite + React + MeshJS — the cofi web app, against preprod
 ├── devnet/                     # Yaci DevKit — local throwaway chain
 ├── blueprint/                  # CIP-57 Plutus blueprint (plutus.json lands here after on-chain build)
+├── deployments/                # Deployment records per network (written by off-chain deploy, read by frontend)
 ├── spec/                       # Protocol specification (plain Markdown, not executed)
 └── README.md
 ```

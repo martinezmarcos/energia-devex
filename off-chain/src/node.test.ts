@@ -1,7 +1,13 @@
 import { KoiosProvider } from "@meshsdk/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { assetTxSourceFor, type ChainProvider, createProvider, loadEnv } from "./node.js";
+import {
+  assetTxSourceFor,
+  type ChainProvider,
+  createProvider,
+  demeterUrl,
+  loadEnv,
+} from "./node.js";
 
 // Which provider the environment selects. loadEnv([]) reads no dotenv file,
 // only process.env, which each test sets and the hook restores.
@@ -11,6 +17,7 @@ const KEYS = [
   "INDEXER_URL",
   "YACI_ADMIN_URL",
   "DEMETER_API_KEY",
+  "DEMETER_URL",
   "KOIOS_API_KEY",
 ] as const;
 const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
@@ -75,5 +82,34 @@ describe("loadEnv provider selection", () => {
       "assets/aa/transactions",
       "assets/aa/history",
     ]);
+  });
+});
+
+describe("Demeter URL", () => {
+  it("puts the key in the host of the network's dmtr.host port by default", () => {
+    expect(providerOf({ CARDANO_NETWORK: "preprod", DEMETER_API_KEY: "dmtrkey" })).toEqual({
+      kind: "blockfrost",
+      url: "https://dmtrkey.cardano-preprod.blockfrost-m1.dmtr.host/api/v0",
+    });
+  });
+
+  it("uses DEMETER_URL without its trailing slash", () => {
+    expect(
+      providerOf({
+        CARDANO_NETWORK: "preprod",
+        DEMETER_API_KEY: "dmtrkey",
+        DEMETER_URL: "https://cardano-preprod.blockfrost-m1.example.run/api/v0/",
+      }),
+    ).toEqual({
+      kind: "blockfrost",
+      url: "https://dmtrkey.cardano-preprod.blockfrost-m1.example.run/api/v0",
+    });
+    expect(demeterUrl("https://host.example/api/v0//", "k")).toBe("https://k.host.example/api/v0");
+  });
+
+  it("refuses a DEMETER_URL that is not a URL", () => {
+    setEnv({ DEMETER_API_KEY: "dmtrkey", DEMETER_URL: "not a url" });
+    const env = loadEnv([]);
+    expect(!env.ok && env.missing).toEqual(["DEMETER_URL (an http(s) URL, without the key)"]);
   });
 });

@@ -58,3 +58,8 @@ redeem txhash: _install
 
 clean:
     @rm -rf node_modules dist
+
+# Deploy cofi to <network> (preprod | devnet) and record it in ../deployments/<network>.json. Idempotent.
+deploy network="preprod": _install
+    @npm run --silent bundle-blueprint
+    npx tsx src/deploy-cli.ts {{network}}
