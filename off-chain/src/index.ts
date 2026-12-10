@@ -7,6 +7,7 @@
 // environment variables, persisting the Settings deployment) live behind the
 // "energia-devex-off-chain/node" subpath so they never reach a browser
 // bundle.
+export * from "./agreements.js";
 export * from "./contract.js";
 export * from "./settings.js";
 export * from "./wallets.js";

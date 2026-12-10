@@ -389,6 +389,20 @@ The deadline splits time cleanly: every instant is either strictly before
 Ready agreement that nobody settles before the deadline is refunded in full.
 The keeper exists to make that rare.
 
+Off-chain, `off-chain/src/agreements.ts` derives the same states from the
+datum and a time `now`:
+- with `now < deadline`, the state is Open, Partial or Ready. Open and Partial
+  offer a Deposit for each party that has not deposited, and Ready offers
+  Settle;
+- with `now >= deadline`, a live agreement is **Expired** (shown as
+  "Vencido"), whatever its flags. Its only action is Refund.
+
+An agreement's history is rebuilt from the transactions of its token. The
+transaction that burns the token is Settle if its block time is before the
+deadline, and Refund otherwise: the validity ranges allow nothing else. Its
+outputs tagged with `agreement_id` are the receipt of a paid or refunded
+agreement.
+
 ## 7. Invariants
 
 1. **Unique identity.** At most one agreement token ever exists per
