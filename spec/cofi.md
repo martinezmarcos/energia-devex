@@ -325,7 +325,7 @@ last share lands.
 5. Requirements, aggregated (§5.3):
    - `(d.supplier, d.currency, total)`;
    - `(d.fee_address, d.currency, fee)`, only when `fee > 0`;
-   - `(d.opener_refund, ADA, base)`.
+   - `(d.opener_refund, ADA, base)`. With all shares deposited, the base is the input lovelace minus `total + fee` for ADA agreements, or the entire input lovelace for token agreements.
 
 ### 5.9 Spend `Refund`
 
