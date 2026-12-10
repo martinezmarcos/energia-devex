@@ -1,12 +1,12 @@
 use aiken/collection/dict
 use aiken/collection/list
 use cardano/assets.{AssetName, PolicyId, from_asset}
-use cardano/transaction.{Input, OutputReference, Transaction, placeholder}
+use cardano/transaction.{OutputReference, Transaction, placeholder}
+use contracts_library/settings/utils.{get_settings_datum}
 use helpers.{
-  mock_input, mock_output_reference, test_policy_id, test_settings_policy,
-  test_settings_token_name, test_token_name, with_settings,
+  mock_input, mock_output_reference, mock_settings_input, test_policy_id,
+  test_settings_policy, test_settings_token_name, test_token_name,
 }
-use protocol_settings
 
 // The gift-card minting policy and the redeem spending validator, gated by the
 // contracts-library Settings protocol (beta).
@@ -59,6 +59,20 @@ validator gift_card(token_name: ByteArray, utxo_ref: OutputReference) {
 // ------------------------ REDEEM (SPEND) VALIDATOR ----------------------------
 // ------------------------------------------------------------------------------
 
+type GiftcardSettings {
+  pause_protocol: Bool,
+}
+
+fn read_giftcard_settings(
+  tx: Transaction,
+  settings_policy: PolicyId,
+  settings_token_name: AssetName,
+) -> GiftcardSettings {
+  let datum = get_settings_datum(tx, settings_policy, settings_token_name)
+  expect settings: GiftcardSettings = datum.current
+  settings
+}
+
 /// Spending validator guarding the locked gift assets. It only allows the UTxO
 /// to be spent when the protocol is not paused and the matching gift-card token
 /// is being burned in the same transaction. The Settings instance is fixed by
@@ -75,8 +89,11 @@ validator redeem(
     _input: OutputReference,
     tx: Transaction,
   ) {
-    let settings =
-      protocol_settings.read(tx, settings_policy, settings_token_name)
+    let settings = read_giftcard_settings(
+      tx,
+      settings_policy,
+      settings_token_name,
+    )
     // Extract minted values from the transaction
     let Transaction { mint, .. } = tx
     // Get all tokens of this policy minted/burned in this transaction and
@@ -103,6 +120,11 @@ fn redeem_tx(burn: Int) -> Transaction {
     ..placeholder,
     mint: from_asset(test_policy_id, test_token_name, burn),
   }
+}
+
+fn with_settings(tx: Transaction, pause_protocol: Bool) -> Transaction {
+  let current: Data = GiftcardSettings { pause_protocol }
+  Transaction { ..tx, reference_inputs: [mock_settings_input(current)] }
 }
 
 fn run_redeem(tx: Transaction) -> Bool {

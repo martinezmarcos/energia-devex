@@ -1,10 +1,7 @@
 use cardano/address
 use cardano/assets.{add, from_lovelace, zero}
-use cardano/transaction.{
-  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
-}
+use cardano/transaction.{InlineDatum, Input, NoDatum, Output, OutputReference}
 use contracts_library/settings/types.{SettingsDatum}
-use protocol_settings.{ProtocolSettings}
 
 pub const test_token_name = "hello world"
 
@@ -38,10 +35,8 @@ pub fn mock_input(output_reference: OutputReference) -> Input {
   }
 }
 
-/// The Settings UTxO as a reference input: the settings NFT plus ADA, with
-/// `pause_protocol` as the current value.
-pub fn mock_settings_input(pause_protocol: Bool) -> Input {
-  let current: Data = ProtocolSettings { pause_protocol }
+/// The Settings UTxO as a reference input with the Settings NFT and ADA.
+pub fn mock_settings_input(current: Data) -> Input {
   Input {
     output_reference: mock_output_reference(9),
     output: Output {
@@ -52,9 +47,4 @@ pub fn mock_settings_input(pause_protocol: Bool) -> Input {
       reference_script: None,
     },
   }
-}
-
-/// A transaction carrying the Settings UTxO as a reference input.
-pub fn with_settings(tx: Transaction, pause_protocol: Bool) -> Transaction {
-  Transaction { ..tx, reference_inputs: [mock_settings_input(pause_protocol)] }
 }
