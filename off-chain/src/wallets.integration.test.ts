@@ -64,6 +64,22 @@ const lovelace = (utxo: UTxO): bigint =>
 (canRun ? describe : describe.skip)("Organization Smart Wallets on a Yaci devnet", () => {
   const provider = new YaciProvider(indexerUrl, adminUrl);
 
+  /**
+   * Faucet topup, retried: vitest runs the integration files in parallel and
+   * Yaci's faucet answers "Topup failed" while another topup is in flight.
+   */
+  async function topup(address: string, ada: string, tries = 20): Promise<void> {
+    for (let i = 1; ; i++) {
+      try {
+        await provider.addressTopup(address, ada);
+        return;
+      } catch (error) {
+        if (i >= tries) throw error;
+        await wait(3000);
+      }
+    }
+  }
+
   /** A fresh wallet (faucet-funded unless `fund` is false) and the devnet's network. */
   async function freshWallet(fund = true) {
     const brewed = MeshWallet.brew();
@@ -79,9 +95,9 @@ const lovelace = (utxo: UTxO): bigint =>
 
     if (fund) {
       // NOTE: Yaci's topup amount is in ADA, not lovelace.
-      await provider.addressTopup(address, "10"); // collateral
-      await provider.addressTopup(address, "1000");
-      await provider.addressTopup(address, "1000");
+      await topup(address, "10"); // collateral
+      await topup(address, "1000");
+      await topup(address, "1000");
       await poll(
         () => provider.fetchAddressUTxOs(address),
         (utxos) => utxos.length >= 3,
