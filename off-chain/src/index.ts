@@ -8,6 +8,7 @@
 // "energia-devex-off-chain/node" subpath so they never reach a browser
 // bundle.
 export * from "./agreements.js";
+export * from "./cofi.js";
 export * from "./contract.js";
 export * from "./settings.js";
 export * from "./wallets.js";

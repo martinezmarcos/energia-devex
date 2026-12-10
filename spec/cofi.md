@@ -542,7 +542,8 @@ generates amounts for two to five parties.
   spent. That is the sender's loss and does not affect real agreements.
 - **Slot rounding.** Off-chain code converts the deadline to slots. It must
   pick a validity upper bound whose POSIX time is `<= deadline` for
-  Deposit/Settle, and a lower bound `>= deadline` for Refund.
+  Deposit/Settle, and a lower bound `>= deadline` for Refund. The builders do
+  this (§9.5).
 - **Not audited.** Neither this validator nor ContractsLibrary v0.2.0 has been
   audited. This is for testnets.
 
@@ -625,6 +626,66 @@ treasuries, pair it with `asset_allow_list`.
   the built body without modifying it.
 - **Delegated spenders.** `mintSmartWallet` accepts delegated spender scripts
   (§9.3). None are used yet.
+
+### 9.5 Off-chain: transaction builders (`off-chain/src/cofi.ts`)
+
+Each builder returns an unsigned transaction. Mesh evaluates the cofi and Smart
+Wallet scripts while it builds, so a transaction the validators would refuse
+fails to build.
+
+- **Protocol Settings.** `launchCofiSettings` launches the typed Settings
+  instance holding `ProtocolSettings { params }`. Its `SettingsRef` is the
+  `cofi` parameter. Before that, `validateCofiParams` rejects any parameters
+  that every Open would fail against (§5.4.5).
+  - The library's default 1.5 ADA does not cover that datum. A propose also
+    keeps the UTxO's value while it adds the pending value. So the Settings
+    UTxO is sized for the min-UTxO with a pending value as large as the
+    current one.
+- **Open.**
+  - The seed is the payer's first UTxO, and `agreement_id` is computed
+    off-chain exactly as on-chain.
+  - The rate, the currency's `fee_min` and `fee_address` come from the active
+    Settings. The fee split follows §4.
+  - `base` defaults to the min-UTxO of the agreement once every share is in. A
+    `base` given below that is refused.
+  - The validity range runs from the chain's time to
+    `min(now + TTL, deadline)`, and the deadline must be within
+    `max_duration` of that time.
+- **Deposit.** One transaction holds both the wallet's `Spend` and the cofi
+  `Deposit`:
+  - `walletSpendParts` contributes the wallet's `Spend`, its Settings
+    reference input and the members as `required_signers`. The signers are
+    checked against the `WalletConfig` before building.
+  - The wallet continuation holds exactly `amount + fee` less.
+  - The library's payout output is replaced by the agreement continuation,
+    because `cofi` allows one output at its address and needs the datum on it.
+  - The payer, the operational wallet, pays the network fee and the
+    collateral.
+- **Settle and Refund.**
+  - There is one output per payee address, holding the sum of that address's
+    requirements (§5.3), and each output is tagged with `agreement_id`.
+  - An output below the ledger's min-UTxO is topped up with lovelace from the
+    keeper, since `Paid >= required` allows it. For example, an ADA agreement
+    whose 1 ADA fee goes to `fee_address` pays about 1.02 ADA, and the keeper
+    pays the difference.
+- **Validity (§8.3, slot rounding).** Mesh turns POSIX bounds into slots:
+  - Deposit and Settle use `until = min(now + TTL, deadline)`. That becomes
+    the slot containing it, as an exclusive bound whose start is
+    `<= deadline`, so the range is strictly before the deadline.
+  - Refund uses `from = deadline`, which becomes the first slot starting at or
+    after it.
+  - The builders refuse Deposit and Settle at or after the deadline, and
+    Refund before it.
+  - `now` defaults to the latest block's time. On Koios, which has no
+    `blocks/latest`, the caller passes it.
+  - The default TTL is 3 minutes. A node translates a bound into time only
+    within its horizon, which on the Yaci devnet (600-slot epochs, 300-slot
+    safe zone) can be as little as 300 s. A bound past it is refused
+    (`PastHorizon`). On public networks the horizon is over a day, so `ttlMs`
+    can be raised there when members need longer to sign.
+- **Reference script.** Once `cofi` is deployed (preprod), give the UTxO that
+  holds it as a reference script. Without it, each transaction attaches the
+  script.
 
 ## 10. Out of scope and future work
 
