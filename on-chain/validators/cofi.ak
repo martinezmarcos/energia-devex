@@ -7,13 +7,14 @@ use aiken/primitive/bytearray
 use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{
-  InlineDatum, Output, OutputReference, Transaction, find_input, placeholder,
+  InlineDatum, Input, Output, OutputReference, Transaction, find_input,
+  placeholder,
 }
 use cofi/checks.{continuation, strictly_before}
 use cofi/fee.{fee, split_fee}
 use cofi/types.{
-  AgreementDatum, Close, Currency, MintRedeemer, Open, Party, SpendRedeemer,
-  max_parties,
+  AgreementDatum, Close, Currency, Deposit, MintRedeemer, Open, Party,
+  SpendRedeemer, max_parties,
 }
 use helpers.{
   mock_input, mock_output_reference, mock_settings_input, test_policy_id,
@@ -46,12 +47,54 @@ validator cofi(settings_policy: PolicyId, settings_token_name: AssetName) {
   }
 
   spend(
-    _datum: Option<AgreementDatum>,
-    _redeemer: SpendRedeemer,
-    _input: OutputReference,
-    _tx: Transaction,
+    datum: Option<AgreementDatum>,
+    redeemer: SpendRedeemer,
+    own_ref: OutputReference,
+    tx: Transaction,
   ) {
-    fail
+    expect Some(d) = datum
+    expect Some(input) = find_input(tx.inputs, own_ref)
+    let own = input.output
+    expect Script(policy) = own.address.payment_credential
+    expect checks.single_script_input(tx, policy)
+    expect assets.has_nft(own.value, policy, d.agreement_id)
+    when redeemer is {
+      Deposit { party_ix } -> {
+        expect party_ix >= 0
+        expect Some(party) = list.at(d.parties, party_ix)
+        let amount = party.amount + party.fee
+        let currency = d.currency
+        expect and {
+            !party.deposited,
+            strictly_before(tx.validity_range, d.deadline),
+            dict.is_empty(assets.tokens(tx.mint, policy)),
+            checks.wallet_outflow(
+              tx,
+              party.wallet_policy,
+              party.wallet_nft,
+              currency,
+            ) == amount,
+          }
+        let parties = list.indexed_map(
+          d.parties,
+          fn(i, p) {
+            if i == party_ix {
+              Party { ..p, deposited: True }
+            } else {
+              p
+            }
+          },
+        )
+        let updated = AgreementDatum { ..d, parties }
+        continuation(tx, policy, d.agreement_id) == Output {
+          address: own.address,
+          value: assets.add(own.value, currency.policy, currency.name, amount),
+          datum: InlineDatum(updated),
+          reference_script: None,
+        }
+      }
+      _ -> fail
+    }
   }
 
   else(_) {
@@ -357,4 +400,233 @@ test close_accepts_a_single_burn() {
 
 test close_rejects_any_other_quantity() {
   !close(-2) && !close(1)
+}
+
+// Deposit handler tests use the second party to exercise indexed updates.
+fn deposit_tx(d: AgreementDatum) -> Transaction {
+  expect [first, party] = d.parties
+  expect [own] = opening_tx(d).outputs
+  let wallet = Output {
+    ..own,
+    address: address.from_script(party.wallet_policy),
+    value: assets.from_lovelace(2_000_000)
+      |> assets.add(party.wallet_policy, party.wallet_nft, 1),
+    datum: transaction.NoDatum,
+  }
+  let amount = party.amount + party.fee
+  let funded = Output {
+    ..wallet,
+    value: assets.add(wallet.value, d.currency.policy, d.currency.name, amount),
+  }
+  let updated = AgreementDatum {
+    ..d,
+    parties: [first, Party { ..party, deposited: True }],
+  }
+  Transaction {
+    ..placeholder,
+    validity_range: interval.between(100, 199),
+    inputs: [
+      Input { output_reference: mock_output_reference(0), output: own },
+      Input { output_reference: mock_output_reference(1), output: funded },
+    ],
+    outputs: [
+      Output {
+        ..own,
+        value: assets.add(own.value, d.currency.policy, d.currency.name, amount),
+        datum: InlineDatum(updated),
+      },
+      wallet,
+    ],
+  }
+}
+
+fn deposit(d: AgreementDatum, index: Int, tx: Transaction) -> Bool {
+  cofi.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(d),
+    Deposit { party_ix: index },
+    mock_output_reference(0),
+    tx,
+  )
+}
+
+test deposit_ada() {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(d, 1, tx)
+}
+
+test deposit_native_token() {
+  let d = AgreementDatum { ..agreement(), currency: token }
+  let tx = deposit_tx(d)
+  deposit(d, 1, tx)
+}
+
+test deposit_negative_index() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(d, -1, tx)
+}
+
+test deposit_past_last_index() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(d, 2, tx)
+}
+
+test deposit_other_wallet() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(d, 0, tx)
+}
+
+test deposit_expired() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(d, 1, Transaction { ..tx, validity_range: interval.after(200) })
+}
+
+test deposit_unbounded() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(d, 1, Transaction { ..tx, validity_range: interval.everything })
+}
+
+test deposit_mint() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  deposit(
+    d,
+    1,
+    Transaction { ..tx, mint: assets.from_asset(test_policy_id, "extra", 1) },
+  )
+}
+
+test deposit_extra_lovelace() fail {
+  let d = AgreementDatum { ..agreement(), currency: token }
+  let tx = deposit_tx(d)
+  expect [out, wallet] = tx.outputs
+  deposit(
+    d,
+    1,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output { ..out, value: assets.add(out.value, "", "", 1) },
+        wallet,
+      ],
+    },
+  )
+}
+
+test deposit_missing_fee() fail {
+  let d = AgreementDatum { ..agreement(), currency: token }
+  let tx = deposit_tx(d)
+  expect [out, wallet] = tx.outputs
+  deposit(
+    d,
+    1,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..out,
+          value: assets.add(out.value, token.policy, token.name, -2),
+        },
+        wallet,
+      ],
+    },
+  )
+}
+
+test deposit_other_asset() fail {
+  let d = AgreementDatum { ..agreement(), currency: token }
+  let tx = deposit_tx(d)
+  expect [out, wallet] = tx.outputs
+  deposit(
+    d,
+    1,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..out,
+          value: assets.add(out.value, token.policy, "other", 77)
+            |> assets.add(token.policy, token.name, -77),
+        },
+        wallet,
+      ],
+    },
+  )
+}
+
+test deposit_changed_terms() fail {
+  let d = AgreementDatum { ..agreement(), currency: token }
+  let tx = deposit_tx(d)
+  expect [out, wallet] = tx.outputs
+  expect InlineDatum(data) = out.datum
+  expect updated: AgreementDatum = data
+  deposit(
+    d,
+    1,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..out,
+          datum: InlineDatum(AgreementDatum { ..updated, deadline: 201 }),
+        },
+        wallet,
+      ],
+    },
+  )
+}
+
+test deposit_personal_wallet() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  expect [own, wallet] = tx.inputs
+  deposit(
+    d,
+    1,
+    Transaction {
+      ..tx,
+      inputs: [
+        own,
+        Input {
+          ..wallet,
+          output: Output { ..wallet.output, address: recipient },
+        },
+      ],
+    },
+  )
+}
+
+test deposit_two_agreements() fail {
+  let d = agreement()
+  let tx = deposit_tx(d)
+  expect [own, wallet] = tx.inputs
+  deposit(
+    d,
+    1,
+    Transaction {
+      ..tx,
+      inputs: [
+        own,
+        wallet,
+        Input { ..own, output_reference: mock_output_reference(2) },
+      ],
+    },
+  )
+}
+
+test deposit_already_deposited() fail {
+  let d = {
+    let base = agreement()
+    expect [a, b] = base.parties
+    AgreementDatum { ..base, parties: [a, Party { ..b, deposited: True }] }
+  }
+  let tx = deposit_tx(d)
+  deposit(d, 1, tx)
 }

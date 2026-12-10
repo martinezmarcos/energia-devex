@@ -284,7 +284,7 @@ spend validator. That validator only allows it under `Settle` or `Refund`
 
 ### 5.7 Spend `Deposit { party_ix }`
 
-A party reserves its share plus its share of the fee.
+A party reserves its share plus its share of the fee. The wallet NFT used to authenticate the deposit is the one recorded at the selected party index.
 
 1. `0 <= party_ix < length(d.parties)`. Let `p = d.parties[party_ix]`,
    `deposit = p.amount + p.fee`, and `p.deposited == False`.
