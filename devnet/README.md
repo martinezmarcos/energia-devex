@@ -13,7 +13,7 @@ It is a development/testing tool, never deployed, which is why it fills the
 
 | Command | What it does |
 |---|---|
-| `just test` | **Self-contained.** Spins up a throwaway devnet, runs the integration test against it, then tears it down — one command, no `just dev` first. If `yaci-devkit` isn't installed, it skips and passes (so CI without it stays green). |
+| `just test` | Spins up a throwaway devnet, runs the smoke test and any off-chain tests, then tears it down. Requires `yaci-devkit`. Run `just test` from the project root to also build the blueprint and require the off-chain round trip. |
 | `just dev` | Start a **persistent** devnet (for iterating on transactions with the off-chain `create`/`redeem`) and write its connection details into `../.env`. Long-running — Ctrl-C to stop. |
 | `just clean` | Stop the devnet and clear the connection details from `../.env`. |
 | `just build` | No-op (a devnet has nothing to build). |
@@ -42,10 +42,10 @@ local endpoint.
 
 ## Installing Yaci DevKit
 
-`just dev` uses the npm-distributed CLI:
+`just test` and `just dev` use the npm-distributed CLI:
 
 ```bash
-npm install -g @bloxbean/yaci-devkit
+npm install -g @bloxbean/yaci-devkit@0.12
 ```
 
 Prefer the Docker distribution? Download it and replace the last line of the

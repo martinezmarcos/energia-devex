@@ -19,7 +19,7 @@ import { launchSettings, ProtocolSettings } from "./settings.js";
 //     exported by the devnet component's ephemeral `just test`.
 //   • a bundled blueprint — produced by the on-chain `just build`.
 //
-// Otherwise it skips, so `just test` stays green with no devnet. This file ends
+// The standalone off-chain suite skips it without a devnet. This file ends
 // in `.test.ts`, so it is excluded from the library build (tsconfig) and never
 // reaches the importable package.
 
