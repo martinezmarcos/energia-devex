@@ -171,8 +171,7 @@ allowlist of currencies the protocol accepts.
 
 `cofi.cofi.mint` and `cofi.cofi.spend` expose the datum and redeemer schemas in
 the generated `blueprint/plutus.json`. The mint handler implements `Open` and
-`Close`. The spend handler rejects every transaction until the spending rules
-are implemented.
+`Close`. The spend handler implements `Deposit`, `Settle` and `Refund`.
 
 ### 5.1 Parameters
 
@@ -202,8 +201,9 @@ pub type SpendRedeemer {
 ### 5.3 Shared definitions
 
 `on-chain/lib/cofi/checks.ak` implements the shared validity, wallet outflow,
-single input, continuation and payment checks. `on-chain/lib/cofi/fee.ak`
-computes the fee and returns its shares in party order.
+single input, continuation, closing (burn without a cofi output) and payment
+checks. `on-chain/lib/cofi/fee.ak` computes the fee and returns its shares in
+party order.
 
 - **Cofi inputs / outputs:** inputs or outputs whose address has payment
   credential `Script(own_policy)`.
@@ -339,7 +339,9 @@ it once the deadline passes.
    - for every party with `deposited == True`:
      `(p.refund_to, d.currency, p.amount + p.fee)`. The fee comes back too:
      it is charged only on settlement;
-   - `(d.opener_refund, ADA, base)`.
+   - `(d.opener_refund, ADA, base)`. The base is the input lovelace minus
+     `reserved` (the deposited `amount + fee`) for ADA agreements, or the
+     entire input lovelace for token agreements.
 
 A refund with no deposits is valid. It only returns `base` and burns the token.
 

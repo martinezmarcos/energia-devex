@@ -5,7 +5,7 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, Transaction, placeholder,
 }
 use cofi/checks.{
-  at_or_after, continuation, requirements_met, single_script_input,
+  at_or_after, closes, continuation, requirements_met, single_script_input,
   strictly_before, wallet_outflow,
 }
 use cofi/fee.{fee, split_fee}
@@ -189,5 +189,43 @@ test first_party_receives_the_rounding_remainder() {
   and {
     split_fee(5, parties) == [2, 2, 1],
     split_fee(0, parties) == [0, 0, 0],
+  }
+}
+
+test closes_requires_a_single_burn_of_the_agreement_token() {
+  let burn = Transaction {
+    ..placeholder,
+    mint: assets.from_asset(test_policy_id, test_token_name, -1),
+  }
+  let kept = script_output(2_000_000, 0)
+  and {
+    closes(burn, test_policy_id, test_token_name),
+    !closes(burn, test_policy_id, "other"),
+    !closes(
+      Transaction { ..burn, outputs: [kept] },
+      test_policy_id,
+      test_token_name,
+    ),
+    !closes(
+      Transaction {
+        ..burn,
+        mint: assets.from_asset(test_policy_id, test_token_name, -2),
+      },
+      test_policy_id,
+      test_token_name,
+    ),
+    !closes(
+      Transaction { ..burn, mint: assets.zero },
+      test_policy_id,
+      test_token_name,
+    ),
+    !closes(
+      Transaction {
+        ..burn,
+        mint: assets.add(burn.mint, test_policy_id, "other", -1),
+      },
+      test_policy_id,
+      test_token_name,
+    ),
   }
 }
