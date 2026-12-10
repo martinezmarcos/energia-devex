@@ -169,6 +169,10 @@ allowlist of currencies the protocol accepts.
 
 ## 5. Validator `cofi`
 
+`cofi.cofi.mint` and `cofi.cofi.spend` expose the datum and redeemer schemas in
+the generated `blueprint/plutus.json`. Both handlers reject every transaction
+until their validation rules are implemented.
+
 ### 5.1 Parameters
 
 | Parameter | Type | Meaning |
