@@ -128,7 +128,7 @@ type PlutusJson = {
  * A Plutus constructor index, or null for any other value. Every JS object
  * inherits a `constructor` property, so check its type, not its presence.
  */
-function constrIndex(value: PlutusJson | undefined): number | null {
+export function constrIndex(value: PlutusJson | undefined): number | null {
   const index = value?.constructor;
   return typeof index === "number" || typeof index === "bigint" ? Number(index) : null;
 }
@@ -171,7 +171,7 @@ export function decodeSettings(datumCbor: string): {
 }
 
 /** The payment key hash behind a change address. */
-function paymentKeyHash(address: string): string {
+export function paymentKeyHash(address: string): string {
   const { pubKeyHash } = deserializeAddress(address);
   if (!pubKeyHash) throw new Error("The wallet's change address has no payment key");
   return pubKeyHash;
