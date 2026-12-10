@@ -13,6 +13,23 @@ import {
 
 import { bundledBlueprint } from "./blueprint.generated.js";
 import { type Blueprint, findValidator, LANGUAGE_VERSION } from "./contract.js";
+import {
+  address,
+  bool,
+  bytes,
+  type Currency,
+  currency,
+  decodeAs,
+  int,
+  list,
+  type PlutusAddress,
+  type PlutusJson,
+  record,
+  safeInt,
+} from "./plutus-data.js";
+
+export type { Credential, Currency, PlutusAddress, StakeCredential } from "./plutus-data.js";
+export { plutusAddressFromBech32 } from "./plutus-data.js";
 
 // Read side of the co-financing protocol `cofi` (spec/cofi.md): list the live
 // agreements, decode their datum, derive their state and the actions it
@@ -79,21 +96,6 @@ export function cofiScript(
 // the off-chain tests until this decoder follows it. Byte strings are lowercase
 // hex. Amounts are bigint, because a token's smallest unit can exceed 2^53.
 
-export type Credential = { type: "key" | "script"; hash: string };
-
-export type StakeCredential =
-  | { type: "inline"; credential: Credential }
-  | { type: "pointer"; slotNumber: bigint; transactionIndex: bigint; certificateIndex: bigint };
-
-/** A Plutus `Address`, as it sits in the datum. See `addressToBech32`. */
-export type PlutusAddress = {
-  paymentCredential: Credential;
-  stakeCredential: StakeCredential | null;
-};
-
-/** The agreement's asset. ADA is `{ policy: "", name: "" }`. */
-export type Currency = { policy: string; name: string };
-
 export type Party = {
   /** Smart Wallet script hash, which is also its NFT policy. */
   walletPolicy: string;
@@ -120,101 +122,6 @@ export type AgreementDatum = {
   openerRefund: PlutusAddress;
 };
 
-type PlutusJson = {
-  constructor?: number | bigint;
-  fields?: PlutusJson[];
-  int?: number | bigint;
-  bytes?: string;
-  list?: PlutusJson[];
-};
-
-function invalid(path: string, expected: string): never {
-  throw new Error(`Not an AgreementDatum: ${path} is not ${expected}`);
-}
-
-/**
- * A constructor's index and fields. Every JS object inherits a `constructor`
- * property, so check its type, not its presence.
- */
-function constr(value: PlutusJson | undefined, path: string) {
-  const index = value?.constructor;
-  if ((typeof index !== "number" && typeof index !== "bigint") || !Array.isArray(value?.fields)) {
-    invalid(path, "a constructor");
-  }
-  return { index: Number(index), fields: value.fields };
-}
-
-function record(value: PlutusJson | undefined, path: string, arity: number): PlutusJson[] {
-  const { index, fields } = constr(value, path);
-  if (index !== 0 || fields.length !== arity) invalid(path, `a record of ${arity} fields`);
-  return fields;
-}
-
-function bytes(value: PlutusJson | undefined, path: string): string {
-  if (typeof value?.bytes !== "string") invalid(path, "a byte string");
-  return value.bytes.toLowerCase();
-}
-
-function int(value: PlutusJson | undefined, path: string): bigint {
-  const n = value?.int;
-  if (typeof n !== "number" && typeof n !== "bigint") invalid(path, "an integer");
-  return BigInt(n);
-}
-
-function safeInt(value: PlutusJson | undefined, path: string): number {
-  const n = int(value, path);
-  if (n > BigInt(Number.MAX_SAFE_INTEGER) || n < BigInt(Number.MIN_SAFE_INTEGER)) {
-    invalid(path, "a safe integer");
-  }
-  return Number(n);
-}
-
-/** `False` is `Constr 0 []`, `True` is `Constr 1 []`. */
-function bool(value: PlutusJson | undefined, path: string): boolean {
-  const { index, fields } = constr(value, path);
-  if (index > 1 || fields.length !== 0) invalid(path, "a Bool");
-  return index === 1;
-}
-
-function credential(value: PlutusJson | undefined, path: string): Credential {
-  const { index, fields } = constr(value, path);
-  if (index > 1 || fields.length !== 1) invalid(path, "a Credential");
-  return { type: index === 0 ? "key" : "script", hash: bytes(fields[0], `${path}.hash`) };
-}
-
-function stakeCredential(value: PlutusJson | undefined, path: string): StakeCredential | null {
-  // Option: `Some(x)` is `Constr 0 [x]`, `None` is `Constr 1 []`.
-  const option = constr(value, path);
-  if (option.index === 1 && option.fields.length === 0) return null;
-  if (option.index !== 0 || option.fields.length !== 1) invalid(path, "an Option");
-  const { index, fields } = constr(option.fields[0], path);
-  if (index === 0 && fields.length === 1) {
-    return { type: "inline", credential: credential(fields[0], `${path}.credential`) };
-  }
-  if (index === 1 && fields.length === 3) {
-    return {
-      type: "pointer",
-      slotNumber: int(fields[0], `${path}.slotNumber`),
-      transactionIndex: int(fields[1], `${path}.transactionIndex`),
-      certificateIndex: int(fields[2], `${path}.certificateIndex`),
-    };
-  }
-  return invalid(path, "a StakeCredential");
-}
-
-function address(value: PlutusJson | undefined, path: string): PlutusAddress {
-  const [payment, stake] = record(value, path, 2);
-  return {
-    paymentCredential: credential(payment, `${path}.paymentCredential`),
-    stakeCredential: stakeCredential(stake, `${path}.stakeCredential`),
-  };
-}
-
-function currency(value: PlutusJson | undefined, path: string): Currency {
-  const [policy, name] = record(value, path, 2);
-  return { policy: bytes(policy, `${path}.policy`), name: bytes(name, `${path}.name`) };
-}
-
 function party(value: PlutusJson | undefined, path: string): Party {
   const [walletPolicy, walletNft, amount, fee, refundTo, deposited] = record(value, path, 6);
   return {
@@ -230,31 +137,32 @@ function party(value: PlutusJson | undefined, path: string): Party {
 /** Decode the agreement UTxO's inline datum (CBOR hex). Throws if it does not fit. */
 export function decodeAgreementDatum(datumCbor: string): AgreementDatum {
   const json = deserializeDatum<PlutusJson>(datumCbor);
-  const [
-    agreementId,
-    invoiceHash,
-    supplier,
-    cur,
-    parties,
-    deadline,
-    feeBps,
-    feeMin,
-    feeAddress,
-    openerRefund,
-  ] = record(json, "datum", 10);
-  if (!Array.isArray(parties?.list)) invalid("datum.parties", "a list");
-  return {
-    agreementId: bytes(agreementId, "datum.agreementId"),
-    invoiceHash: bytes(invoiceHash, "datum.invoiceHash"),
-    supplier: address(supplier, "datum.supplier"),
-    currency: currency(cur, "datum.currency"),
-    parties: parties.list.map((p, i) => party(p, `datum.parties[${i}]`)),
-    deadline: safeInt(deadline, "datum.deadline"),
-    feeBps: safeInt(feeBps, "datum.feeBps"),
-    feeMin: int(feeMin, "datum.feeMin"),
-    feeAddress: address(feeAddress, "datum.feeAddress"),
-    openerRefund: address(openerRefund, "datum.openerRefund"),
-  };
+  return decodeAs("an AgreementDatum", () => {
+    const [
+      agreementId,
+      invoiceHash,
+      supplier,
+      cur,
+      parties,
+      deadline,
+      feeBps,
+      feeMin,
+      feeAddress,
+      openerRefund,
+    ] = record(json, "datum", 10);
+    return {
+      agreementId: bytes(agreementId, "datum.agreementId"),
+      invoiceHash: bytes(invoiceHash, "datum.invoiceHash"),
+      supplier: address(supplier, "datum.supplier"),
+      currency: currency(cur, "datum.currency"),
+      parties: list(parties, "datum.parties").map((p, i) => party(p, `datum.parties[${i}]`)),
+      deadline: safeInt(deadline, "datum.deadline"),
+      feeBps: safeInt(feeBps, "datum.feeBps"),
+      feeMin: int(feeMin, "datum.feeMin"),
+      feeAddress: address(feeAddress, "datum.feeAddress"),
+      openerRefund: address(openerRefund, "datum.openerRefund"),
+    };
+  });
 }
 
 /**
