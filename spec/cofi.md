@@ -139,7 +139,7 @@ Derived values:
 - `base` is the lovelace of the agreement UTxO minus `reserved` when the
   currency is ADA, and simply its lovelace when the currency is a token.
 
-`MAX_PARTIES = 5` is a compile-time constant of the validator. It bounds the
+`max_parties = 5` is a compile-time constant of the validator. It bounds the
 execution cost of the per-party loops (§5.11).
 
 Protocol Settings value (the `current` field of the Settings datum). It is
@@ -237,7 +237,7 @@ Creates an agreement.
    - has `InlineDatum(d)` with `d: AgreementDatum`, and no reference script.
 4. The datum is well formed:
    - `d.agreement_id == agreement_id`, and `length(d.invoice_hash) == 32`;
-   - `2 <= length(d.parties) <= MAX_PARTIES`;
+   - `2 <= length(d.parties) <= max_parties`;
    - every party has `amount > 0` and `deposited == False`;
    - the parties' `(wallet_policy, wallet_nft)` pairs are pairwise distinct;
    - the `fee` fields follow the pro-rata rule of §4 exactly;
@@ -551,12 +551,11 @@ Property tests (fuzz), where reasonable:
 
 ### 9.2 Settings
 
-- **Reading.** `contracts_library/settings/utils.get_settings_datum(tx,
-  settings_policy, settings_token_name)` returns the `SettingsDatum` of the
-  reference input that holds the NFT. Then `expect settings: ProtocolSettings =
-  datum.current`. This is the same pattern as the scaffold's
-  `on-chain/lib/protocol_settings.ak`. Only `current` is read; a pending
-  `next` is ignored.
+- **Reading.** `read_protocol_settings` in `on-chain/lib/protocol_settings.ak`
+  calls `contracts_library/settings/utils.get_settings_datum` to find the
+  reference input by its NFT and decode its inline `SettingsDatum`. The helper
+  decodes `current` as `ProtocolSettings`. Pending `next` values take effect
+  after Apply. Open checks the active terms against the agreement (§5.4).
 - **Not `settings/reference`.** Despite its name, the module
   `contracts_library/settings/reference` is the **body of the Settings
   validator itself** (`reference_spend` / `reference_mint`). It is not a
