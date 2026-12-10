@@ -1,11 +1,48 @@
+use aiken/cbor
+use aiken/collection/dict
+use aiken/collection/list
+use aiken/crypto.{blake2b_224}
+use aiken/interval.{Finite}
+use aiken/primitive/bytearray
+use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId}
-use cardano/transaction.{OutputReference, Transaction}
-use cofi/types.{AgreementDatum, MintRedeemer, SpendRedeemer}
+use cardano/transaction.{
+  InlineDatum, Output, OutputReference, Transaction, find_input, placeholder,
+}
+use cofi/checks.{continuation, strictly_before}
+use cofi/fee.{fee, split_fee}
+use cofi/types.{
+  AgreementDatum, Close, Currency, MintRedeemer, Open, Party, SpendRedeemer,
+  max_parties,
+}
+use helpers.{
+  mock_input, mock_output_reference, mock_settings_input, test_policy_id,
+  test_settings_policy, test_settings_token_name,
+}
+use protocol_settings.{
+  AcceptedCurrency, CofiParams, ProtocolSettings, read_protocol_settings,
+}
 
-// Publish the datum and redeemer schemas while the transaction rules are built.
-validator cofi(_settings_policy: PolicyId, _settings_token_name: AssetName) {
-  mint(_redeemer: MintRedeemer, _policy: PolicyId, _tx: Transaction) {
-    fail
+validator cofi(settings_policy: PolicyId, settings_token_name: AssetName) {
+  mint(redeemer: MintRedeemer, policy: PolicyId, tx: Transaction) {
+    expect [Pair(name, amount)] = tx.mint
+      |> assets.tokens(policy)
+      |> dict.to_pairs
+    when redeemer is {
+      Open { seed } -> and {
+          amount == 1,
+          name == blake2b_224(cbor.serialise(seed)),
+          validate_open(
+            tx,
+            policy,
+            name,
+            seed,
+            settings_policy,
+            settings_token_name,
+          ),
+        }
+      Close -> amount == -1
+    }
   }
 
   spend(
@@ -20,4 +57,304 @@ validator cofi(_settings_policy: PolicyId, _settings_token_name: AssetName) {
   else(_) {
     fail
   }
+}
+
+fn validate_open(
+  tx: Transaction,
+  policy: PolicyId,
+  agreement_id: AssetName,
+  seed: OutputReference,
+  settings_policy: PolicyId,
+  settings_token_name: AssetName,
+) -> Bool {
+  expect Some(_) = find_input(tx.inputs, seed)
+  expect
+    !list.any(
+      tx.inputs,
+      fn(input) { input.output.address.payment_credential == Script(policy) },
+    )
+  let output = continuation(tx, policy, agreement_id)
+  expect and {
+      output.address == address.from_script(policy),
+      output.reference_script == None,
+      assets.has_nft_strict(output.value, policy, agreement_id),
+    }
+  expect InlineDatum(data) = output.datum
+  expect datum: AgreementDatum = data
+  let party_count = list.length(datum.parties)
+  expect and {
+      datum.agreement_id == agreement_id,
+      bytearray.length(datum.invoice_hash) == 32,
+      party_count >= 2,
+      party_count <= max_parties,
+      list.all(
+        datum.parties,
+        fn(party) { party.amount > 0 && !party.deposited },
+      ),
+      datum.currency.policy != policy,
+      datum.currency.policy != assets.ada_policy_id || datum.currency.name == assets.ada_asset_name,
+    }
+  let wallets = list.map(
+    datum.parties,
+    fn(party) { (party.wallet_policy, party.wallet_nft) },
+  )
+  expect list.length(list.unique(wallets)) == party_count
+
+  let settings = read_protocol_settings(
+    tx,
+    settings_policy,
+    settings_token_name,
+  )
+  let params = settings.params
+  let accepted = list.expect_find(
+    params.currencies,
+    fn(entry) { entry.currency == datum.currency },
+  )
+  expect and {
+      params.fee_bps >= 0,
+      params.fee_bps <= 10_000,
+      accepted.fee_min >= 0,
+      params.max_duration > 0,
+      datum.fee_bps == params.fee_bps,
+      datum.fee_address == params.fee_address,
+      datum.fee_min == accepted.fee_min,
+    }
+  expect Finite(lower) = tx.validity_range.lower_bound.bound_type
+  expect and {
+      strictly_before(tx.validity_range, datum.deadline),
+      datum.deadline <= lower + params.max_duration,
+    }
+
+  let total = list.foldl(
+    datum.parties,
+    0,
+    fn(party, sum) { sum + party.amount },
+  )
+  let shares = split_fee(
+    fee(total, params.fee_bps, accepted.fee_min),
+    datum.parties,
+  )
+  list.map(datum.parties, fn(party) { party.fee }) == shares
+}
+
+// Mint handler tests
+
+const ada = Currency { policy: "", name: "" }
+
+const token = Currency { policy: test_settings_policy, name: "currency" }
+
+const recipient = address.from_verification_key(test_policy_id)
+
+// BLAKE2b-224 of Constr 0 [B <32 zero bytes>, I 0] in Plutus Data CBOR.
+const agreement_id = #"c8e6190438a19f746cd5f54280afe11004c93806d2b87792201eb680"
+
+fn settings() -> ProtocolSettings {
+  ProtocolSettings {
+    params: CofiParams {
+      fee_bps: 125,
+      fee_address: recipient,
+      max_duration: 100,
+      currencies: [
+        AcceptedCurrency { currency: ada, fee_min: 7 },
+        AcceptedCurrency { currency: token, fee_min: 7 },
+      ],
+    },
+  }
+}
+
+fn agreement() -> AgreementDatum {
+  let party = Party {
+    wallet_policy: test_settings_policy,
+    wallet_nft: "wallet 1",
+    amount: 125,
+    fee: 5,
+    refund_to: recipient,
+    deposited: False,
+  }
+  AgreementDatum {
+    agreement_id,
+    invoice_hash: #"0000000000000000000000000000000000000000000000000000000000000000",
+    supplier: recipient,
+    currency: ada,
+    parties: [
+      party,
+      Party { ..party, wallet_nft: "wallet 2", amount: 75, fee: 2 },
+    ],
+    deadline: 200,
+    fee_bps: 125,
+    fee_min: 7,
+    fee_address: recipient,
+    opener_refund: recipient,
+  }
+}
+
+fn opening_tx(datum: AgreementDatum) -> Transaction {
+  Transaction {
+    ..placeholder,
+    inputs: [mock_input(mock_output_reference(0))],
+    reference_inputs: [mock_settings_input(settings())],
+    mint: assets.from_asset(test_policy_id, agreement_id, 1),
+    validity_range: interval.between(100, 199),
+    outputs: [
+      Output {
+        address: address.from_script(test_policy_id),
+        value: assets.from_lovelace(3_000_000)
+          |> assets.add(test_policy_id, agreement_id, 1),
+        datum: InlineDatum(datum),
+        reference_script: None,
+      },
+    ],
+  }
+}
+
+fn open(tx: Transaction) -> Bool {
+  cofi.mint(
+    test_settings_policy,
+    test_settings_token_name,
+    Open { seed: mock_output_reference(0) },
+    test_policy_id,
+    tx,
+  )
+}
+
+test opens_with_the_ada_terms_and_exact_max_duration() {
+  open(opening_tx(agreement()))
+}
+
+test opens_with_five_parties_in_an_allowed_token() {
+  let datum = agreement()
+  expect [first, second] = datum.parties
+  let added = Party { ..second, amount: 100, fee: 1 }
+  let parties = [
+    Party { ..first, fee: 3 },
+    Party { ..second, fee: 1 },
+    Party { ..added, wallet_nft: "wallet 3" },
+    Party { ..added, wallet_nft: "wallet 4" },
+    Party { ..added, wallet_nft: "wallet 5" },
+  ]
+  open(opening_tx(AgreementDatum { ..datum, parties, currency: token }))
+}
+
+test opening_requires_one_agreement_token() fail {
+  let tx = opening_tx(agreement())
+  open(
+    Transaction {
+      ..tx,
+      mint: assets.from_asset(test_policy_id, agreement_id, 2),
+    },
+  )
+}
+
+test opening_requires_the_seed_among_spent_inputs() fail {
+  let tx = opening_tx(agreement())
+  open(Transaction { ..tx, inputs: [mock_input(mock_output_reference(1))] })
+}
+
+test opening_requires_the_fee_rate_from_settings() fail {
+  let datum = agreement()
+  open(opening_tx(AgreementDatum { ..datum, fee_bps: 126 }))
+}
+
+test opening_requires_the_currency_minimum_from_settings() fail {
+  let datum = agreement()
+  open(opening_tx(AgreementDatum { ..datum, fee_min: 8 }))
+}
+
+test opening_requires_the_exact_fee_split() fail {
+  let datum = agreement()
+  expect [first, second] = datum.parties
+  let parties = [Party { ..first, fee: 4 }, Party { ..second, fee: 3 }]
+  open(opening_tx(AgreementDatum { ..datum, parties }))
+}
+
+test opening_requires_at_least_two_parties() fail {
+  let datum = agreement()
+  expect [first, ..] = datum.parties
+  open(
+    opening_tx(AgreementDatum { ..datum, parties: [Party { ..first, fee: 7 }] }),
+  )
+}
+
+test opening_accepts_at_most_five_parties() fail {
+  let datum = agreement()
+  expect [first, second] = datum.parties
+  let parties = [
+    Party { ..first, fee: 2 },
+    Party { ..second, fee: 1 },
+    Party { ..second, fee: 1, wallet_nft: "wallet 3" },
+    Party { ..second, fee: 1, wallet_nft: "wallet 4" },
+    Party { ..second, fee: 1, wallet_nft: "wallet 5" },
+    Party { ..second, fee: 1, wallet_nft: "wallet 6" },
+  ]
+  open(opening_tx(AgreementDatum { ..datum, parties }))
+}
+
+test opening_requires_distinct_wallets() fail {
+  let datum = agreement()
+  expect [first, second] = datum.parties
+  let parties = [first, Party { ..second, wallet_nft: first.wallet_nft }]
+  open(opening_tx(AgreementDatum { ..datum, parties }))
+}
+
+test opening_requires_an_allowed_currency() fail {
+  let datum = agreement()
+  let currency = Currency { ..token, name: "unlisted" }
+  open(opening_tx(AgreementDatum { ..datum, currency }))
+}
+
+test opening_excludes_currencies_from_the_agreement_policy() fail {
+  let datum = agreement()
+  let currency = Currency { policy: test_policy_id, name: agreement_id }
+  let current = settings()
+  let params = CofiParams {
+    ..current.params,
+    currencies: [AcceptedCurrency { currency, fee_min: 7 }],
+  }
+  let tx = opening_tx(AgreementDatum { ..datum, currency })
+  open(
+    Transaction {
+      ..tx,
+      reference_inputs: [mock_settings_input(ProtocolSettings { params })],
+    },
+  )
+}
+
+test opening_deadline_must_be_within_the_max_duration() fail {
+  let tx = opening_tx(agreement())
+  open(Transaction { ..tx, validity_range: interval.between(99, 199) })
+}
+
+test opening_output_contains_only_lovelace_and_the_agreement_token() fail {
+  let tx = opening_tx(agreement())
+  expect [output] = tx.outputs
+  let value = assets.add(output.value, token.policy, token.name, 1)
+  open(Transaction { ..tx, outputs: [Output { ..output, value }] })
+}
+
+test opening_uses_the_script_address_without_stake_credentials() fail {
+  let tx = opening_tx(agreement())
+  expect [output] = tx.outputs
+  let address = address.with_delegation_key(output.address, test_policy_id)
+  open(Transaction { ..tx, outputs: [Output { ..output, address }] })
+}
+
+fn close(quantity: Int) -> Bool {
+  cofi.mint(
+    test_settings_policy,
+    test_settings_token_name,
+    Close,
+    test_policy_id,
+    Transaction {
+      ..placeholder,
+      mint: assets.from_asset(test_policy_id, agreement_id, quantity),
+    },
+  )
+}
+
+test close_accepts_a_single_burn() {
+  close(-1)
+}
+
+test close_rejects_any_other_quantity() {
+  !close(-2) && !close(1)
 }
