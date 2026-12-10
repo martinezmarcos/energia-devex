@@ -38,3 +38,12 @@ Without a key the app still opens and says which variable to fill in.
 
 Every `VITE_` value, the key included, ends up in the JavaScript the browser
 downloads. Use a key that only serves preprod.
+
+## Test stablecoin (tUSD)
+
+`tUSD` is a test token with no value. It exists only to show agreements
+denominated in a token on the local devnet and on preprod. Its minting policy
+is a native script signed by the deployer's payment key, so only that key can
+mint it, and the supply is unlimited. Amounts use 6 decimals by an off-chain
+convention (`1 tUSD = 1_000_000` units). See `off-chain/src/test-token.ts` and
+`spec/cofi.md` §9.6.

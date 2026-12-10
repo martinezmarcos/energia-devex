@@ -11,4 +11,5 @@ export * from "./agreements.js";
 export * from "./cofi.js";
 export * from "./contract.js";
 export * from "./settings.js";
+export * from "./test-token.js";
 export * from "./wallets.js";
