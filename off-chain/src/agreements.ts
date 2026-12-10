@@ -326,21 +326,55 @@ function assetTx(row: unknown, source: string): AssetTx {
   return { txHash: r.tx_hash, blockHeight, blockTime: blockTime * 1000 };
 }
 
+/** Every row of a paged Blockfrost-compatible list, oldest first. */
+async function allPages(
+  fetcher: Pick<IFetcher, "get">,
+  path: string,
+  pageSize: number,
+): Promise<unknown[]> {
+  const all: unknown[] = [];
+  for (let page = 1; ; page++) {
+    const rows: unknown = await fetcher.get(`${path}?count=${pageSize}&page=${page}&order=asc`);
+    if (!Array.isArray(rows)) throw new Error(`Unexpected ${path} page: ${JSON.stringify(rows)}`);
+    all.push(...rows);
+    if (rows.length < pageSize) return all;
+  }
+}
+
 /**
  * Asset transactions from a Blockfrost-compatible API: Blockfrost itself
- * (Demeter) and Yaci Store, through the provider's `get`.
+ * (Demeter) and Yaci Store, through the provider's `get`. The asset's
+ * transactions are completed with its mint and burn history: Yaci Store lists
+ * only the transactions with an output holding the token, which leaves out the
+ * one that burns it (Settle or Refund).
  */
 export function blockfrostAssetTxs(fetcher: Pick<IFetcher, "get">, pageSize = 100): AssetTxSource {
   return async (unit) => {
-    const txs: AssetTx[] = [];
-    for (let page = 1; ; page++) {
-      const rows: unknown = await fetcher.get(
-        `assets/${unit}/transactions?count=${pageSize}&page=${page}&order=asc`,
-      );
-      if (!Array.isArray(rows)) throw new Error(`Unexpected asset transactions page: ${JSON.stringify(rows)}`);
-      txs.push(...rows.map((row) => assetTx(row, "Blockfrost")));
-      if (rows.length < pageSize) return txs;
+    const txs = (await allPages(fetcher, `assets/${unit}/transactions`, pageSize)).map((row) =>
+      assetTx(row, "Blockfrost"),
+    );
+    const seen = new Set(txs.map((tx) => tx.txHash));
+    for (const row of await allPages(fetcher, `assets/${unit}/history`, pageSize)) {
+      const r = row as {
+        tx_hash?: unknown;
+        block_height?: unknown;
+        block_number?: unknown;
+        block_time?: unknown;
+      };
+      if (typeof r.tx_hash !== "string") {
+        throw new Error(`Unexpected Blockfrost asset history: ${JSON.stringify(row)}`);
+      }
+      if (seen.has(r.tx_hash)) continue;
+      seen.add(r.tx_hash);
+      // Yaci Store's rows carry their block; Blockfrost's do not, so read it
+      // from the transaction.
+      const block =
+        r.block_time !== undefined && (r.block_height ?? r.block_number) !== undefined
+          ? { block_height: r.block_height ?? r.block_number, block_time: r.block_time }
+          : ((await fetcher.get(`txs/${r.tx_hash}`)) as object);
+      txs.push(assetTx({ ...block, tx_hash: r.tx_hash }, "Blockfrost"));
     }
+    return txs;
   };
 }
 

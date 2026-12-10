@@ -1,0 +1,368 @@
+/*
+ * cofi — visual tokens.
+ * Pine ink on a pale sage page; the sun yellow of the mark is the only bright
+ * colour; amber says "test network", brick says "something to fix".
+ */
+:root {
+  --ink: #17312b;
+  --ink-soft: #4a5f59;
+  --page: #f6f7f3;
+  --surface: #ffffff;
+  --rule: #d5dcd6;
+  --pine: #1f6f54;
+  --sun: #f2c14e;
+  --amber-ink: #7a5410;
+  --amber-wash: #fcefcb;
+  --brick: #a23b2a;
+  --brick-wash: #fbe7e2;
+
+  --display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+
+  /* A modular scale of 1.25 from a 17px body. */
+  --step--1: 0.85rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.33rem;
+  --step-2: 1.66rem;
+  --step-3: 2.07rem;
+  --step-4: 2.59rem;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--pine);
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pine);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: rgba(23, 49, 43, 0.07);
+  padding: 0.08em 0.35em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.shell {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 4rem;
+}
+
+/* Masthead: the brand on the left, the network it reads on the right. */
+.masthead {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 1.5rem 0 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.brand-mark rect {
+  fill: var(--ink);
+}
+
+.brand-mark path {
+  fill: none;
+  stroke: var(--sun);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.brand-name {
+  font-family: var(--display);
+  font-size: var(--step-3);
+  font-weight: 760;
+  font-variation-settings: "wdth" 82, "opsz" 96;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.brand-line {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.network-badge {
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--amber-wash);
+  color: var(--amber-ink);
+  font-size: var(--step--1);
+}
+
+.network-badge strong {
+  font-weight: 700;
+}
+
+.content {
+  display: grid;
+  gap: 1.5rem;
+  padding-top: 2.5rem;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 1.75rem 2rem;
+}
+
+.panel h1,
+.panel h2 {
+  font-family: var(--display);
+  font-variation-settings: "wdth" 90, "opsz" 48;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.panel h1 {
+  font-size: var(--step-3);
+  font-weight: 700;
+}
+
+.panel h2 {
+  font-size: var(--step-1);
+  font-weight: 650;
+  margin-bottom: 0.5rem;
+}
+
+.panel p {
+  max-width: 62ch;
+}
+
+/* The chain's tip: the one live thing on the page. */
+.chain {
+  padding-top: 2rem;
+}
+
+.chain-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.9rem;
+  align-items: center;
+}
+
+.chain-via {
+  grid-column: 2;
+  margin: 0.2rem 0 0;
+  color: var(--ink-soft);
+}
+
+.signal {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: var(--rule);
+}
+
+.signal-ok {
+  background: var(--pine);
+  box-shadow: 0 0 0 0 rgba(31, 111, 84, 0.45);
+  animation: beat 2.4s ease-out infinite;
+}
+
+.signal-error {
+  background: var(--brick);
+}
+
+@keyframes beat {
+  0% {
+    box-shadow: 0 0 0 0 rgba(31, 111, 84, 0.45);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.6rem rgba(31, 111, 84, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-ok {
+    animation: none;
+  }
+}
+
+.tip {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 1.25rem 2rem;
+  margin: 2rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.tip div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.tip dt {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.tip dd {
+  margin: 0;
+  font-size: var(--step-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.tip dd.tip-height {
+  font-family: var(--display);
+  font-size: var(--step-4);
+  font-weight: 700;
+  font-variation-settings: "wdth" 78, "opsz" 96;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.notice {
+  margin: 1.25rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+}
+
+.notice-error {
+  background: var(--brick-wash);
+  color: var(--brick);
+}
+
+/* Setup: what to fill in before the app can read the chain. */
+.setup {
+  border-color: var(--brick);
+}
+
+.setup-lead {
+  margin: 0.6rem 0 1.25rem;
+  color: var(--ink-soft);
+}
+
+.problems {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: var(--brick-wash);
+  color: var(--brick);
+}
+
+.problems li + li {
+  margin-top: 0.35rem;
+}
+
+.problems code {
+  background: rgba(162, 59, 42, 0.1);
+  color: var(--brick);
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.steps li + li {
+  margin-top: 0.5rem;
+}
+
+.steps li::marker {
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--pine);
+}
+
+.setup-alt {
+  margin: 1.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+}
+
+.deployment {
+  background: transparent;
+  border-style: dashed;
+}
+
+.deployment p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 720px) {
+  .shell {
+    padding: 0 1rem 3rem;
+  }
+
+  .masthead {
+    grid-template-columns: auto 1fr;
+  }
+
+  .brand-line {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .network-badge {
+    justify-self: end;
+  }
+
+  .panel {
+    padding: 1.4rem 1.25rem;
+  }
+
+  .panel h1 {
+    font-size: var(--step-2);
+  }
+
+  .tip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .tip div:first-child {
+    grid-column: 1 / -1;
+  }
+}

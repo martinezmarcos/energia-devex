@@ -402,7 +402,10 @@ An agreement's history is rebuilt from the transactions of its token. The
 transaction that burns the token is Settle if its block time is before the
 deadline, and Refund otherwise: the validity ranges allow nothing else. Its
 outputs tagged with `agreement_id` are the receipt of a paid or refunded
-agreement.
+agreement. On a Blockfrost-compatible indexer, the off-chain code also reads
+the token's mint history (`assets/{unit}/history`) to find that transaction:
+Yaci Store lists under an asset's transactions only the ones with an output
+holding it, which leaves the burn out.
 
 ## 7. Invariants
 
@@ -547,6 +550,42 @@ generates amounts for two to five parties.
   this (§9.5).
 - **Not audited.** Neither this validator nor ContractsLibrary v0.2.0 has been
   audited. This is for testnets.
+
+### 8.4 End-to-end tests on a devnet
+
+`off-chain/src/cofi.integration.test.ts` runs the protocol on a real Yaci
+devnet as part of `just test`. Without a devnet, or without the on-chain
+blueprint, it is skipped. Its setup:
+
+- the protocol Settings, with `fee_bps` 25, `max_duration` 90 days, and two
+  currencies on the allowlist: ADA (`fee_min` 2 ADA) and a test stablecoin,
+  tUSD (`fee_min` 1 tUSD). tUSD is a native-script token signed by the
+  issuer's key;
+- three 1-of-1 organization Smart Wallets (A, B, C), funded through their
+  Deposit with ADA and tUSD;
+- an operational wallet that pays the deposits' network fees and collateral.
+
+Each flow opens a 1,000 invoice, deposits every share from the Smart Wallets
+and settles (SCRUM-32):
+
+| Currency | Shares | Deposit order |
+|---|---|---|
+| ADA | A 800, B 200 | A, B |
+| ADA | A 800, B 200 | B, A |
+| tUSD | A 800, B 200 | A, B |
+| tUSD | A 800, B 200 | B, A |
+| tUSD | A 500, B 300, C 200 | C, A, B |
+
+Every flow checks the following:
+
+- The fee is 2.5, split pro rata (2 / 0.5, or 1.25 / 0.75 / 0.5).
+- Each Smart Wallet loses exactly `amount + fee_i` of the currency. On a token
+  deposit, its lovelace does not change.
+- The supplier receives the invoice total, and the fee address receives the
+  fee.
+- The opener gets `base` back in a tagged output.
+- The token is burned: the mint history shows +1 at Open and −1 at Settle.
+- The history (§6) reads `paid`, with the deposits in their order.
 
 ## 9. Interaction with ContractsLibrary v0.2.0
 

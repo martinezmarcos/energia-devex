@@ -1,0 +1,243 @@
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import deployment, { path as deploymentPath } from "virtual:cofi-deployment";
+
+import {
+  createProvider,
+  describeChainError,
+  fetchChainTip,
+  type ChainProvider,
+  type ChainTip,
+} from "./chain";
+import {
+  type ConfigProblem,
+  NETWORK_MAGIC,
+  type Network,
+  providerLabel,
+  type ProviderSettings,
+  readConfig,
+} from "./config";
+
+/** How often the app reads the chain again (the agreement list uses the same pace). */
+const REFRESH_MS = 20_000;
+
+const config = readConfig(import.meta.env);
+
+const formatInt = new Intl.NumberFormat("es-AR");
+
+export function App() {
+  const network = config.ok ? config.config.network : config.network;
+  return (
+    <div className="shell">
+      <header className="masthead">
+        <a className="brand" href="/" aria-label="cofi, inicio">
+          <BrandMark />
+          <span className="brand-name">cofi</span>
+        </a>
+        <p className="brand-line">Cofinanciamiento de facturas entre instituciones</p>
+        <NetworkBadge network={network} />
+      </header>
+
+      <main className="content">
+        {config.ok ? (
+          <ChainStatus network={config.config.network} settings={config.config.provider} />
+        ) : (
+          <MissingConfig provider={config.provider} problems={config.problems} />
+        )}
+        <DeploymentStatus />
+      </main>
+    </div>
+  );
+}
+
+function BrandMark() {
+  // Two arcs that close one coin: the parties that fund one invoice.
+  return (
+    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" />
+      <path d="M9 20.5a6 6 0 1 1 0-9M23 11.5a6 6 0 1 1 0 9" />
+    </svg>
+  );
+}
+
+function NetworkBadge({ network }: { network: Network }) {
+  return (
+    <p className="network-badge">
+      Red de prueba <strong>{network}</strong>
+    </p>
+  );
+}
+
+type TipState =
+  | { kind: "loading" }
+  | { kind: "ok"; tip: ChainTip; readAt: number }
+  | { kind: "error"; message: string; last?: ChainTip };
+
+function useChainTip(provider: ChainProvider, settings: ProviderSettings): TipState {
+  const [state, setState] = useState<TipState>({ kind: "loading" });
+  useEffect(() => {
+    let active = true;
+    const read = async () => {
+      try {
+        const tip = await fetchChainTip(provider, settings.kind);
+        if (active) setState({ kind: "ok", tip, readAt: Date.now() });
+      } catch (error) {
+        if (!active) return;
+        const message = describeChainError(error, providerLabel(settings.kind));
+        setState((previous) => ({
+          kind: "error",
+          message,
+          last: previous.kind === "ok" ? previous.tip : previous.kind === "error" ? previous.last : undefined,
+        }));
+      }
+    };
+    void read();
+    const timer = setInterval(read, REFRESH_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [provider, settings]);
+  return state;
+}
+
+/** Seconds since `time`, refreshed every few seconds. */
+function useAge(time: number | undefined): number | undefined {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5_000);
+    return () => clearInterval(timer);
+  }, []);
+  return time === undefined ? undefined : Math.max(0, Math.round((now - time) / 1000));
+}
+
+function ChainStatus({ network, settings }: { network: Network; settings: ProviderSettings }) {
+  const provider = useMemo(() => createProvider(settings), [settings]);
+  const state = useChainTip(provider, settings);
+  const name = providerLabel(settings.kind);
+  const tip = state.kind === "ok" ? state.tip : state.kind === "error" ? state.last : undefined;
+  const age = useAge(tip?.time);
+  const wrongNetwork = tip !== undefined && tip.networkMagic !== NETWORK_MAGIC[network];
+
+  return (
+    <section className="panel chain" aria-labelledby="chain-title">
+      <div className="chain-head">
+        <span className={`signal signal-${wrongNetwork ? "error" : state.kind}`} aria-hidden="true" />
+        <h1 id="chain-title" aria-live="polite">
+          {state.kind === "loading" && `Conectando con Cardano ${network}…`}
+          {state.kind === "ok" && !wrongNetwork && `Conectado a Cardano ${network}`}
+          {state.kind === "ok" && wrongNetwork && "El proveedor está en otra red"}
+          {state.kind === "error" && `Sin conexión con ${name}`}
+        </h1>
+        <p className="chain-via">vía {name}</p>
+      </div>
+
+      {wrongNetwork && (
+        <p className="notice notice-error">
+          {name} responde por la red con magic {tip.networkMagic}, y {network} es la {NETWORK_MAGIC[network]}.
+          Revisá que la URL y la clave sean de {network}.
+        </p>
+      )}
+      {state.kind === "error" && <p className="notice notice-error">{state.message}</p>}
+
+      {tip !== undefined && (
+        <dl className="tip">
+          <div>
+            <dt>Bloque</dt>
+            <dd className="tip-height">{formatInt.format(tip.height)}</dd>
+          </div>
+          <div>
+            <dt>Época</dt>
+            <dd>{formatInt.format(tip.epoch)}</dd>
+          </div>
+          <div>
+            <dt>Slot</dt>
+            <dd>{formatInt.format(tip.slot)}</dd>
+          </div>
+          <div>
+            <dt>Último bloque</dt>
+            <dd>{age === undefined ? "…" : age < 60 ? `hace ${age} s` : `hace ${Math.round(age / 60)} min`}</dd>
+          </div>
+        </dl>
+      )}
+    </section>
+  );
+}
+
+const PROVIDER_HELP: Record<"demeter" | "koios", { title: string; steps: ReactNode[] }> = {
+  demeter: {
+    title: "Falta la clave de Demeter",
+    steps: [
+      <>
+        Copiá <code>frontend/.env.example</code> a <code>frontend/.env</code>.
+      </>,
+      <>
+        Creá una clave en <a href="https://console.demeter.run">console.demeter.run</a> (puerto
+        Blockfrost, red Preprod) y pegala en <code>VITE_DEMETER_KEY</code>.
+      </>,
+      <>
+        Reiniciá <code>just frontend</code>.
+      </>,
+    ],
+  },
+  koios: {
+    title: "Falta configurar Koios",
+    steps: [
+      <>
+        Copiá <code>frontend/.env.example</code> a <code>frontend/.env</code>.
+      </>,
+      <>
+        Corregí las variables de abajo en <code>frontend/.env</code>.
+      </>,
+      <>
+        Reiniciá <code>just frontend</code>.
+      </>,
+    ],
+  },
+};
+
+function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; problems: ConfigProblem[] }) {
+  const onlyKey = problems.length === 1 && problems[0]?.variable === "VITE_DEMETER_KEY";
+  const help = PROVIDER_HELP[provider];
+  return (
+    <section className="panel setup" aria-labelledby="setup-title">
+      <h1 id="setup-title">{onlyKey ? help.title : "La configuración tiene errores"}</h1>
+      <p className="setup-lead">La app necesita un proveedor para leer la red. Por ahora no puede conectarse.</p>
+      <ul className="problems">
+        {problems.map((p) => (
+          <li key={p.variable}>
+            <code>{p.variable}</code> {p.message}
+          </li>
+        ))}
+      </ul>
+      <ol className="steps">
+        {help.steps.map((step, i) => (
+          <li key={i}>{step}</li>
+        ))}
+      </ol>
+      {provider === "demeter" && (
+        <p className="setup-alt">
+          Sin clave de Demeter podés usar Koios: poné <code>VITE_PROVIDER=koios</code>. Su instancia
+          pública no pide token.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DeploymentStatus() {
+  return (
+    <section className="panel deployment" aria-labelledby="deployment-title">
+      <h2 id="deployment-title">Contratos de cofi</h2>
+      {deployment === null ? (
+        <p>
+          Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de{" "}
+          <code>{deploymentPath}</code>; se genera con <code>just deploy-preprod</code>.
+        </p>
+      ) : (
+        <p>
+          Despliegue cargado de <code>{deploymentPath}</code>.
+        </p>
+      )}
+    </section>
+  );
+}
