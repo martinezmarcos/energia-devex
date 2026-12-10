@@ -1,3 +1,5 @@
+use aiken/collection/list
+use aiken/fuzz
 use aiken/interval
 use cardano/address
 use cardano/assets
@@ -9,7 +11,7 @@ use cofi/checks.{
   strictly_before, wallet_outflow,
 }
 use cofi/fee.{fee, split_fee}
-use cofi/types.{Currency, Party}
+use cofi/types.{Currency, Party, max_parties}
 use helpers.{mock_input, mock_output_reference, test_policy_id, test_token_name}
 
 const ada = Currency { policy: "", name: "" }
@@ -189,6 +191,44 @@ test first_party_receives_the_rounding_remainder() {
   and {
     split_fee(5, parties) == [2, 2, 1],
     split_fee(0, parties) == [0, 0, 0],
+  }
+}
+
+test fee_shares_preserve_the_total_and_round_down(
+  sample via fuzz.tuple(
+    fuzz.int_between(0, 1_000_000),
+    fuzz.list_between(fuzz.int_between(1, 1_000_000), 2, max_parties),
+  ),
+) {
+  let (commission, amounts) = sample
+  let parties = list.map(
+    amounts,
+    fn(amount) {
+      Party {
+        amount,
+        wallet_policy: test_policy_id,
+        wallet_nft: test_token_name,
+        fee: 0,
+        refund_to: address.from_verification_key(test_policy_id),
+        deposited: False,
+      }
+    },
+  )
+  let shares = split_fee(commission, parties)
+  let total = list.foldl(amounts, 0, fn(amount, sum) { sum + amount })
+  expect [_, ..remaining] = list.zip(amounts, shares)
+  and {
+    list.length(shares) == list.length(amounts),
+    list.foldl(shares, 0, fn(share, sum) { sum + share }) == commission,
+    list.all(shares, fn(share) { share >= 0 }),
+    list.all(
+      remaining,
+      fn(pair) {
+        let (amount, share) = pair
+        let remainder = commission * amount - share * total
+        remainder >= 0 && remainder < total
+      },
+    ),
   }
 }
 

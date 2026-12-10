@@ -491,6 +491,11 @@ Property tests (fuzz), where reasonable:
 - for any valid deposit amount, the continuation value check accepts exactly
   `+deposit` and rejects `±1`.
 
+Run the Aiken suite with `just test-on-chain`. The three-party test passes each
+mock transaction's agreement output into the next validator call. The deposit
+amount properties exercise both ADA and native tokens. The fee split property
+generates amounts for two to five parties.
+
 ### 8.3 Assumptions and accepted risks
 
 - **Wallet members are trusted with their own funds.** `cofi` checks that the
