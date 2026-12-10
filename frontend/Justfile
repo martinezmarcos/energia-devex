@@ -1,0 +1,25 @@
+# Frontend component (Vite + React + MeshJS) — the cofi web app, against
+# Cardano preprod. Part of energia-devex.
+#
+# Configuration lives in frontend/.env (copy .env.example): the network, the
+# chain provider (Demeter or Koios) and its key. Without a key the app opens
+# and says which variable to fill in.
+
+# Install dependencies only when node_modules is missing or package.json
+# changed since the last install.
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Typecheck and bundle the app into dist/.
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent test
+
+# Start the dev server (http://localhost:5173). Long-running: Ctrl-C to stop.
+dev: _install
+    npm run dev
+
+clean:
+    @rm -rf node_modules dist
