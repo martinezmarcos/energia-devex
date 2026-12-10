@@ -4,11 +4,14 @@ import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
+  KoiosProvider,
+  type KoiosSupportedNetworks,
   MeshWallet,
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
 
+import { type AssetTxSource, blockfrostAssetTxs, koiosAssetTxs } from "./agreements.js";
 import { GiftCardContract } from "./contract.js";
 import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
@@ -25,20 +28,31 @@ export type Network = keyof typeof NETWORK_IDS;
 const demeterUrl = (network: Network, apiKey: string) =>
   `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
 
+// Koios's public instance per network (https://<name>.koios.rest/api/v1).
+const KOIOS_NETWORKS: Record<Network, KoiosSupportedNetworks> = {
+  preview: "preview",
+  preprod: "preprod",
+  mainnet: "api",
+};
+
 // How this project reaches the chain. The choice is driven entirely by the
-// shared ../.env, which is the cardano-init interface contract's connection
-// seam — this code never names the tool that wrote it:
+// environment: the shared ../.env, which is the cardano-init interface
+// contract's connection seam, and the secrets in .env.local. This code never
+// names the tool that wrote a key:
 //
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
-//     DEMETER_API_KEY.
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+//   • else DEMETER_API_KEY set → Demeter's Blockfrost-compatible API.
+//   • else KOIOS_API_KEY set → Koios. Mesh's KoiosProvider always sends a
+//     bearer token, and Koios rejects an empty one, so the free key is
+//     required (https://koios.rest/Profile.html).
+export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
-  | { kind: "blockfrost"; url: string };
+  | { kind: "blockfrost"; url: string }
+  | { kind: "koios"; network: Network; apiKey: string };
 
 export type GiftCardEnv = {
   network: Network;
@@ -58,9 +72,8 @@ export type EnvResult =
  * already set in `process.env`.
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
- * default preview).
+ * Otherwise: requires DEMETER_API_KEY or KOIOS_API_KEY, and MNEMONIC.
+ * CARDANO_NETWORK is optional (preview | preprod | mainnet; default preview).
  */
 export function loadEnv(
   envFiles = ["../.env", ".env.local", ".env"],
@@ -78,17 +91,22 @@ export function loadEnv(
     missing.push("CARDANO_NETWORK (one of preview|preprod|mainnet)");
 
   // The connection seam: a local devnet (INDEXER_URL) wins over Demeter.
+  const knownNetwork = network in NETWORK_IDS ? network : "preview";
   let provider: ProviderConfig;
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
   } else {
     const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
-    provider = {
-      kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
-    };
+    const koiosKey = (process.env.KOIOS_API_KEY ?? "").trim();
+    if (!apiKey && koiosKey) {
+      provider = { kind: "koios", network: knownNetwork, apiKey: koiosKey };
+    } else {
+      if (!apiKey) {
+        missing.push("DEMETER_API_KEY or KOIOS_API_KEY (or start a local devnet: INDEXER_URL)");
+      }
+      provider = { kind: "blockfrost", url: demeterUrl(knownNetwork, apiKey) };
+    }
   }
 
   // A signing wallet is needed in both modes.
@@ -114,8 +132,23 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
   }
+  if (config.kind === "koios") {
+    return new KoiosProvider(KOIOS_NETWORKS[config.network], config.apiKey);
+  }
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
   return new BlockfrostProvider(config.url);
+}
+
+/**
+ * Where the agreement history (`agreementHistory` in ./agreements.ts) finds
+ * the transactions of a token: Koios has its own query, while Blockfrost and
+ * the devnet's Yaci Store share the Blockfrost-compatible one.
+ */
+export function assetTxSourceFor(
+  config: ProviderConfig,
+  provider: ChainProvider,
+): AssetTxSource {
+  return config.kind === "koios" ? koiosAssetTxs(provider) : blockfrostAssetTxs(provider);
 }
 
 /**
