@@ -10,11 +10,11 @@ use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction, find_input,
   placeholder,
 }
-use cofi/checks.{continuation, strictly_before}
+use cofi/checks.{at_or_after, closes, continuation, strictly_before}
 use cofi/fee.{fee, split_fee}
 use cofi/types.{
-  AgreementDatum, Close, Currency, Deposit, MintRedeemer, Open, Party, Settle,
-  SpendRedeemer, max_parties,
+  AgreementDatum, Close, Currency, Deposit, MintRedeemer, Open, Party, Refund,
+  Settle, SpendRedeemer, max_parties,
 }
 use helpers.{
   mock_input, mock_output_reference, mock_settings_input, test_policy_id,
@@ -96,11 +96,11 @@ validator cofi(settings_policy: PolicyId, settings_token_name: AssetName) {
         }
       }
       Settle -> {
-        expect list.all(d.parties, fn(p) { p.deposited })
-        expect strictly_before(tx.validity_range, d.deadline)
-        expect [Pair(name, -1)] = dict.to_pairs(assets.tokens(tx.mint, policy))
-        expect name == d.agreement_id
-        expect [] = transaction.find_script_outputs(tx.outputs, policy)
+        expect and {
+            list.all(d.parties, fn(p) { p.deposited }),
+            strictly_before(tx.validity_range, d.deadline),
+            closes(tx, policy, d.agreement_id),
+          }
         let total = list.foldl(d.parties, 0, fn(p, sum) { sum + p.amount })
         let commission = fee(total, d.fee_bps, d.fee_min)
         let lovelace = assets.lovelace_of(own.value)
@@ -120,7 +120,37 @@ validator cofi(settings_policy: PolicyId, settings_token_name: AssetName) {
         }
         checks.requirements_met(tx.outputs, d.agreement_id, required)
       }
-      _ -> fail
+      Refund -> {
+        expect and {
+            at_or_after(tx.validity_range, d.deadline),
+            closes(tx, policy, d.agreement_id),
+          }
+        // Each deposited party gets back its share and its fee (§5.9.4).
+        let (refunds, reserved) = list.foldr(
+          d.parties,
+          ([], 0),
+          fn(p, acc) {
+            let (required, sum) = acc
+            if p.deposited {
+              let share = p.amount + p.fee
+              ([(p.refund_to, d.currency, share), ..required], sum + share)
+            } else {
+              acc
+            }
+          },
+        )
+        let lovelace = assets.lovelace_of(own.value)
+        let base = if d.currency == ada {
+          lovelace - reserved
+        } else {
+          lovelace
+        }
+        checks.requirements_met(
+          tx.outputs,
+          d.agreement_id,
+          [(d.opener_refund, ada, base), ..refunds],
+        )
+      }
     }
   }
 
@@ -850,4 +880,242 @@ test settle_pays_each_distinct_recipient() {
     },
   ]
   settle(d, Transaction { ..tx, outputs })
+}
+
+// Refund handler tests. The first party has deposited and the second has not,
+// and every payout goes to its own address.
+fn refundable(currency: Currency) -> AgreementDatum {
+  let d = agreement()
+  expect [first, second] = d.parties
+  AgreementDatum {
+    ..d,
+    currency,
+    opener_refund: address.from_script(test_settings_policy),
+    parties: [
+      Party { ..first, refund_to: refund_address(first), deposited: True },
+      Party { ..second, refund_to: refund_address(second) },
+    ],
+  }
+}
+
+fn refund_address(party: Party) -> address.Address {
+  address.from_verification_key(party.wallet_nft)
+}
+
+fn refund_tx(d: AgreementDatum) -> Transaction {
+  expect [own] = opening_tx(d).outputs
+  let deposited = list.filter(d.parties, fn(p) { p.deposited })
+  let value = list.foldl(
+    deposited,
+    own.value,
+    fn(p, v) {
+      assets.add(v, d.currency.policy, d.currency.name, p.amount + p.fee)
+    },
+  )
+  let tagged = Output { ..own, datum: InlineDatum(d.agreement_id) }
+  let shares = list.map(
+    deposited,
+    fn(p) {
+      Output {
+        ..tagged,
+        address: p.refund_to,
+        value: assets.from_asset(
+          d.currency.policy,
+          d.currency.name,
+          p.amount + p.fee,
+        ),
+      }
+    },
+  )
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: mock_output_reference(0),
+        output: Output { ..own, value },
+      },
+    ],
+    outputs: [
+      Output {
+        ..tagged,
+        address: d.opener_refund,
+        value: assets.from_lovelace(3_000_000),
+      },
+      ..shares
+    ],
+    mint: assets.from_asset(test_policy_id, agreement_id, -1),
+    validity_range: interval.after(200),
+  }
+}
+
+fn refund(d: AgreementDatum, tx: Transaction) -> Bool {
+  cofi.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(d),
+    Refund,
+    mock_output_reference(0),
+    tx,
+  )
+}
+
+test refund_ada() {
+  let d = refundable(ada)
+  refund(d, refund_tx(d))
+}
+
+test refund_token() {
+  let d = refundable(token)
+  refund(d, refund_tx(d))
+}
+
+test refund_without_deposits_returns_only_base() {
+  let d = agreement()
+  let tx = refund_tx(d)
+  expect [_] = tx.outputs
+  refund(d, tx)
+}
+
+test refund_five_parties_three_deposited() {
+  let d = refundable(token)
+  expect [first, second] = d.parties
+  let party = fn(nft, deposited) {
+    let p = Party { ..second, wallet_nft: nft, deposited }
+    Party { ..p, refund_to: refund_address(p) }
+  }
+  let parties = [
+    first,
+    second,
+    party("wallet 3", True),
+    party("wallet 4", False),
+    party("wallet 5", True),
+  ]
+  let d = AgreementDatum { ..d, parties }
+  let tx = refund_tx(d)
+  expect [_, _, _, _] = tx.outputs
+  refund(d, tx)
+}
+
+test refund_at_the_deadline_with_finite_upper_bound() {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  refund(d, Transaction { ..tx, validity_range: interval.between(200, 260) })
+}
+
+test refund_rejects_before_deadline() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  refund(d, Transaction { ..tx, validity_range: interval.between(199, 260) })
+}
+
+test refund_rejects_unbounded_lower_bound() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  refund(d, Transaction { ..tx, validity_range: interval.before(260) })
+}
+
+test refund_rejects_missing_share() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [base, _] = tx.outputs
+  refund(d, Transaction { ..tx, outputs: [base] })
+}
+
+test refund_rejects_share_without_fee() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [base, share] = tx.outputs
+  let value = assets.add(share.value, token.policy, token.name, -5)
+  refund(d, Transaction { ..tx, outputs: [base, Output { ..share, value }] })
+}
+
+test refund_rejects_share_to_another_address() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [base, share] = tx.outputs
+  let address = address.from_verification_key(test_settings_policy)
+  refund(d, Transaction { ..tx, outputs: [base, Output { ..share, address }] })
+}
+
+test refund_rejects_share_in_another_asset() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [base, share] = tx.outputs
+  let value = assets.from_lovelace(130)
+  refund(d, Transaction { ..tx, outputs: [base, Output { ..share, value }] })
+}
+
+test refund_rejects_missing_base() fail {
+  let d = refundable(ada)
+  let tx = refund_tx(d)
+  expect [base, share] = tx.outputs
+  let value = assets.add(base.value, "", "", -1)
+  refund(d, Transaction { ..tx, outputs: [Output { ..base, value }, share] })
+}
+
+test refund_rejects_missing_tag() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [base, share] = tx.outputs
+  refund(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [base, Output { ..share, datum: transaction.NoDatum }],
+    },
+  )
+}
+
+test refund_rejects_missing_burn() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  refund(d, Transaction { ..tx, mint: assets.zero })
+}
+
+test refund_rejects_wrong_burn() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  refund(
+    d,
+    Transaction { ..tx, mint: assets.from_asset(test_policy_id, "other", -1) },
+  )
+}
+
+test refund_rejects_cofi_output() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [base, share] = tx.outputs
+  let kept = Output { ..base, address: address.from_script(test_policy_id) }
+  refund(d, Transaction { ..tx, outputs: [base, share, kept] })
+}
+
+test refund_rejects_two_agreements() fail {
+  let d = refundable(token)
+  let tx = refund_tx(d)
+  expect [own] = tx.inputs
+  let other = Input { ..own, output_reference: mock_output_reference(1) }
+  refund(d, Transaction { ..tx, inputs: [own, other] })
+}
+
+// With an ADA agreement and refund_to == opener_refund, one output must cover
+// base and the share together (§5.3, T3).
+fn shared_refund() -> AgreementDatum {
+  let d = agreement()
+  expect [first, second] = d.parties
+  AgreementDatum { ..d, parties: [Party { ..first, deposited: True }, second] }
+}
+
+test refund_aggregates_a_shared_address() {
+  let d = shared_refund()
+  let tx = refund_tx(d)
+  expect [base, _] = tx.outputs
+  let value = assets.from_lovelace(3_000_130)
+  refund(d, Transaction { ..tx, outputs: [Output { ..base, value }] })
+}
+
+test refund_rejects_one_output_for_two_requirements() fail {
+  let d = shared_refund()
+  let tx = refund_tx(d)
+  expect [base, _] = tx.outputs
+  refund(d, Transaction { ..tx, outputs: [base] })
 }

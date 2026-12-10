@@ -68,6 +68,18 @@ pub fn continuation(
   output
 }
 
+pub fn closes(
+  tx: Transaction,
+  cofi_hash: PolicyId,
+  agreement_id: AssetName,
+) -> Bool {
+  when dict.to_pairs(assets.tokens(tx.mint, cofi_hash)) is {
+    [Pair(name, -1)] ->
+      name == agreement_id && find_script_outputs(tx.outputs, cofi_hash) == []
+    _ -> False
+  }
+}
+
 pub fn requirements_met(
   outputs: List<Output>,
   agreement_id: AssetName,
