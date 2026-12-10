@@ -21,5 +21,8 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`cofi.md`](cofi.md): the co-financing protocol. Two organizations reserve
+  shares of one invoice from their Smart Wallets; the supplier is paid in full
+  or each share is refunded after the deadline.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project. Replace it with your own protocol's spec.
