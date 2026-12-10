@@ -6,19 +6,24 @@
 
 ## 1. Summary
 
-Two organizations agree to pay one invoice together. Each one reserves its
-share **from the treasury it already controls**: a Smart Wallet from
-[ContractsLibrary](https://github.com/input-output-hk/contracts-library)
-v0.2.0. The supplier is paid the full amount in a single transaction, and only
-once both shares are in. If the deadline passes first, each organization gets
-back exactly what it put in.
+Several organizations (2 to 5) agree to pay one invoice together. Each one
+reserves its share **from the treasury it already controls**: a Smart Wallet
+from [ContractsLibrary](https://github.com/input-output-hk/contracts-library)
+v0.2.0. The supplier receives **the full invoice** in a single transaction, and
+only once every share is in. If the deadline passes first, every organization
+gets back exactly what it put in, protocol fee included.
 
-Example: an auditor invoices 1,000 ADA. A sponsor reserves 800 ADA from its
-treasury, the community reserves 200 ADA from its own. Before the deadline,
-anyone can settle: the auditor receives 1,000 ADA minus the protocol fee, the
-protocol treasury receives the fee. If the community never deposits, after the
-deadline anyone can trigger the refund and the sponsor's 800 ADA go back to the
-refund address it agreed to.
+An agreement is denominated in one asset, fixed when it is opened: ADA, or one
+fungible native token such as a stablecoin.
+
+Example: an auditor invoices 1,000 USDx (a stablecoin). A sponsor covers 800,
+a community covers 200, and the protocol fee is 0.25% (2.5 USDx), split pro
+rata. The sponsor reserves 802 USDx from its treasury and the community
+reserves 200.5 USDx from its own. Before the deadline, anyone can settle: the
+auditor receives 1,000 USDx and the protocol treasury receives 2.5 USDx. If the
+community never deposits, after the deadline anyone can trigger the refund, and
+the sponsor's 802 USDx go back to the refund address it agreed to. No fee is
+kept on a refund.
 
 The protocol is one Aiken **multivalidator**, `cofi`: a minting policy and a
 spending validator that share one script hash. That hash is both the policy id
@@ -34,11 +39,12 @@ person, or funds from a personal wallet, are not enough.
 
 | Actor | Role | Trust |
 |---|---|---|
-| Opener | Builds the agreement: pays the min-ADA of the agreement UTxO and mints its token. Usually one of the two organizations. | None. A badly built agreement just expires and refunds. |
-| Party (×2) | An organization with a Smart Wallet. Its wallet members authorize the deposit of its share. Depositing means accepting the terms in the datum. | Its own wallet's M-of-N rules. |
-| Supplier | Receives `total - fee` on settlement. Never signs anything in this protocol. | None. |
-| Protocol admin | Owns the protocol Settings instance (`fee_bps`, `fee_min`, `fee_address`, `max_duration`). | Can change terms for **future** agreements only. |
-| Anyone | May submit `Settle` (before the deadline, both shares in) or `Refund` (at or after the deadline). Funds can only go to the addresses fixed in the datum. | None. |
+| Opener | Builds the agreement: pays the min-ADA of the agreement UTxO (`base`) and mints its token. Usually one of the parties. | None. A badly built agreement just expires and refunds. |
+| Party (2 to 5) | An organization with a Smart Wallet. Its wallet members authorize the deposit of its share plus its share of the fee. Depositing means accepting the terms in the datum. | Its own wallet's M-of-N rules. |
+| Supplier | Receives the invoice total on settlement. Never signs anything in this protocol. | None. |
+| Protocol admin | Owns the protocol Settings instance: fee rate, accepted currencies with their minimum fee, fee address, maximum duration. | Can change terms for **future** agreements only. |
+| Keeper | Off-chain service run by the protocol operator. It watches agreements, submits `Settle` as soon as every share is in, and `Refund` once the deadline passes. Part of the SaaS offer. | None: it can only trigger transitions whose destinations are fixed in the datum. No on-chain incentive in the MVP; the operator pays its network fees. |
+| Anyone | May submit `Settle` or `Refund` exactly like the keeper. | None. |
 
 ## 3. Assets and their identity
 
@@ -50,11 +56,22 @@ person, or funds from a personal wallet, are not enough.
     gets a distinct name without the script hash changing.
   - It is minted once (`Open`) and burned once (`Close`, together with
     `Settle` or `Refund`). In between it never leaves the agreement UTxO.
+- **Agreement currency.** The asset every amount and fee is denominated in,
+  fixed in the datum as `Currency { policy, name }`. ADA is
+  `Currency { policy: "", name: "" }` (stdlib `ada_policy_id`,
+  `ada_asset_name`), so `assets.quantity_of(value, currency.policy,
+  currency.name)` reads both cases uniformly. It must be one of the currencies
+  the protocol Settings accepts (§4). For the demo, it is a test stablecoin
+  minted by the team on the devnet and preprod.
 - **Agreement UTxO.** It lives at the `cofi` address
   `Address { payment_credential: Script(cofi_hash), stake_credential: None }`.
-  It carries the agreement token, lovelace, and an inline `AgreementDatum`
-  (§4), and nothing else. Its lovelace is always `base + Σ amount of deposited
-  parties`, where `base` is the min-ADA the opener paid.
+  It carries the agreement token, the opener's `base` lovelace, the reserved
+  currency, and an inline `AgreementDatum` (§4), and nothing else.
+  - If the currency is a token, its value is
+    `base lovelace + 1 agreement token + reserved tokens`.
+  - If the currency is ADA, its value is
+    `(base + reserved) lovelace + 1 agreement token`.
+  - `reserved` is `Σ (amount + fee)` of the parties that have deposited.
 - **Smart Wallet NFT (per party).** ContractsLibrary mints it once under the
   wallet's own policy. That policy is the wallet script hash, and the wallet
   address has payment credential `Script(wallet_hash)` (Smart Wallet spec
@@ -71,53 +88,84 @@ person, or funds from a personal wallet, are not enough.
 
 ## 4. Datum
 
-Inline datum of the agreement UTxO. Times are POSIX **milliseconds**, amounts
-are **lovelace**.
+Inline datum of the agreement UTxO. Times are POSIX **milliseconds**. Amounts
+and fees are in the **smallest unit of the agreement currency** (lovelace for
+ADA). `base` is always lovelace.
 
 ```aiken
+pub type Currency {
+  policy: PolicyId,          // "" for ADA
+  name: AssetName,           // "" for ADA
+}
+
 pub type Party {
   wallet_policy: PolicyId,   // Smart Wallet script hash = its NFT policy
   wallet_nft: AssetName,     // Smart Wallet NFT asset name
-  amount: Int,               // share of this party, lovelace, > 0
-  refund_to: Address,        // where this share goes on Refund
+  amount: Int,               // this party's share of the invoice, > 0
+  fee: Int,                  // this party's share of the protocol fee, >= 0
+  refund_to: Address,        // where amount + fee go on Refund
   deposited: Bool,           // False at Open, True after its Deposit
 }
 
 pub type AgreementDatum {
   agreement_id: AssetName,   // = the agreement token's asset name
   invoice_hash: ByteArray,   // sha256 of the invoice document, 32 bytes
-  supplier: Address,         // receives total - fee on Settle
-  parties: List<Party>,      // exactly 2
+  supplier: Address,         // receives the invoice total on Settle
+  currency: Currency,        // asset of every amount and fee
+  parties: List<Party>,      // 2..=5 entries, distinct wallets
   deadline: Int,             // POSIX ms
   fee_bps: Int,              // copied from protocol Settings at Open
-  fee_min: Int,              // copied from protocol Settings at Open, lovelace
+  fee_min: Int,              // copied from protocol Settings at Open
   fee_address: Address,      // copied from protocol Settings at Open
-  opener_refund: Address,    // receives `base` on Settle or Refund
+  opener_refund: Address,    // receives `base` lovelace on Settle or Refund
 }
 ```
 
 Derived values:
 
-- `total = Σ parties[i].amount`
-- `fee = max(fee_min, total * fee_bps / 10000)` (integer division, rounds down)
-- `deposited_sum = Σ amount of parties with deposited = True`
-- `base = lovelace(agreement UTxO) - deposited_sum`
+- `total = Σ parties[i].amount`: the invoice.
+- `fee = max(fee_min, total * fee_bps / 10000)`: the protocol fee. `/` is
+  integer division and rounds down; all operands are non-negative.
+- **Pro-rata split of `fee`, deterministic:**
+  - for every `i >= 1`, `parties[i].fee == fee * parties[i].amount / total`
+    (rounded down);
+  - `parties[0].fee == fee - Σ_{i>=1} parties[i].fee`.
+
+  Party 0 absorbs the rounding remainder. That remainder is smaller than `N`
+  units of the currency, at most 4 smallest units.
+- `deposit_i = parties[i].amount + parties[i].fee`: what party `i` deposits
+  and, on refund, gets back.
+- `reserved = Σ deposit_i` over parties with `deposited = True`.
+- `base` is the lovelace of the agreement UTxO minus `reserved` when the
+  currency is ADA, and simply its lovelace when the currency is a token.
+
+`MAX_PARTIES = 5` is a compile-time constant of the validator. It bounds the
+execution cost of the per-party loops (§5.11).
 
 Protocol Settings value (the `current` field of the Settings datum). It is
 wrapped in a single field because `settings_typed` requires `Constr(0, [_])`:
 
 ```aiken
+pub type AcceptedCurrency {
+  currency: Currency,
+  fee_min: Int,          // minimum fee in this currency's smallest unit, >= 0
+}
+
 pub type CofiParams {
-  fee_bps: Int,          // 0..=10000
-  fee_min: Int,          // lovelace, >= 0
+  fee_bps: Int,                          // 0..=10000
   fee_address: Address,
-  max_duration: Int,     // ms, > 0: longest allowed span from Open to deadline
+  max_duration: Int,                     // ms, > 0
+  currencies: List<AcceptedCurrency>,    // allowlist, one entry per currency
 }
 
 pub type ProtocolSettings {
   params: CofiParams,
 }
 ```
+
+`fee_min` lives with each currency because a minimum fee only makes sense in a
+given unit: 1 ADA and 1 USDx are different amounts. The list is also the
+allowlist of currencies the protocol accepts.
 
 ## 5. Validator `cofi`
 
@@ -150,19 +198,26 @@ pub type SpendRedeemer {
 
 - **Cofi inputs / outputs:** inputs or outputs whose address has payment
   credential `Script(own_policy)`.
+- **qty(value, c):** `assets.quantity_of(value, c.policy, c.name)`.
 - **Strictly before the deadline:** the validity range's upper bound is
   `Finite(u)` and either `u < deadline`, or `u == deadline` with an exclusive
   bound. Every instant of the range is then `< deadline`. An infinite upper
   bound is rejected.
 - **At or after the deadline:** the validity range's lower bound is `Finite(l)`
   and `l >= deadline`. An infinite lower bound is rejected.
-- **Paid to `a`:** the sum of the lovelace of every output whose address equals
-  `a` (payment **and** stake credential) **and** whose datum is
-  `InlineDatum(agreement_id)`. The tag binds each payout to this agreement (see
-  §8, T2). When several roles share an address (for example
-  `supplier == fee_address`, or both `refund_to` equal `opener_refund`), the
-  required amounts for that address are **added up**, and the sum must be paid
-  to it.
+- **Paid(a, c):** the sum of `qty(output.value, c)` over every output that
+  meets both conditions:
+  - its address equals `a` (payment **and** stake credential);
+  - its datum is `InlineDatum(agreement_id)`.
+
+  The tag binds each payout to this agreement (§8, T2).
+- **Requirements, aggregated.** Settle and Refund produce a list of
+  requirements `(address, currency, quantity)`. Requirements with the same
+  `(address, currency)` pair are **added up** before checking. Then
+  `Paid(address, currency) >= sum` must hold for every pair. This matters when
+  roles share an address (for example `supplier == fee_address`, or a
+  `refund_to` equal to `opener_refund` with an ADA agreement). Without
+  aggregation, one output could satisfy two requirements.
 
 ### 5.4 Mint `Open { seed }`
 
@@ -173,27 +228,35 @@ Creates an agreement.
    `agreement_id = blake2b_224(cbor.serialise(seed))`.
 3. Exactly one cofi output exists. It:
    - has address `Address { Script(own_policy), None }`;
-   - has value = some lovelace plus exactly 1 `agreement_id` under
-     `own_policy`, and no other asset;
+   - has value = lovelace plus exactly 1 `agreement_id` under `own_policy`,
+     and no other asset;
    - has `InlineDatum(d)` with `d: AgreementDatum`, and no reference script.
 4. The datum is well formed:
    - `d.agreement_id == agreement_id`, and `length(d.invoice_hash) == 32`;
-   - `d.parties` has exactly 2 entries, every `amount > 0`, and every
-     `deposited == False`;
-   - the two parties' `(wallet_policy, wallet_nft)` pairs differ;
-   - `fee < total` (the supplier always receives something).
-5. Fee terms equal the protocol Settings value. A reference input holds the
-   Settings NFT `(settings_policy, settings_token_name)`, read with
-   `contracts_library/settings/utils.get_settings_datum`, and its
-   `current` decodes to `ProtocolSettings { params: p }`. Then
-   `d.fee_bps == p.fee_bps`, `d.fee_min == p.fee_min`,
-   `d.fee_address == p.fee_address`, `0 <= p.fee_bps <= 10000` and
-   `p.fee_min >= 0`.
+   - `2 <= length(d.parties) <= MAX_PARTIES`;
+   - every party has `amount > 0` and `deposited == False`;
+   - the parties' `(wallet_policy, wallet_nft)` pairs are pairwise distinct;
+   - the `fee` fields follow the pro-rata rule of §4 exactly;
+   - `d.currency.policy != own_policy`. If `d.currency.policy == ""`, then
+     `d.currency.name == ""`.
+5. Terms match the protocol Settings. A reference input holds the Settings NFT
+   `(settings_policy, settings_token_name)`, read with
+   `contracts_library/settings/utils.get_settings_datum`, and its `current`
+   decodes to `ProtocolSettings { params: p }`. Then:
+   - `d.fee_bps == p.fee_bps`, and `0 <= p.fee_bps <= 10000`;
+   - `d.fee_address == p.fee_address`;
+   - `p.currencies` has an entry `e` with `e.currency == d.currency`, and
+     `d.fee_min == e.fee_min`, and `e.fee_min >= 0`.
 6. Time: the range is strictly before `d.deadline` (§5.3), its lower bound is
    `Finite(l)`, and `d.deadline <= l + p.max_duration`.
 
 No signature is required. Opening commits nobody: a party accepts the terms by
 depositing.
+
+For a token currency, `base` must already cover the ledger's min-UTxO for the
+agreement UTxO holding the agreement token **and** the currency token. Deposits
+never add lovelace (§5.7.4). The off-chain builder computes it; about 2-3 ADA
+is typical.
 
 ### 5.5 Mint `Close`
 
@@ -211,20 +274,25 @@ spend validator. That validator only allows it under `Settle` or `Refund`
 
 ### 5.7 Spend `Deposit { party_ix }`
 
-A party reserves its share.
+A party reserves its share plus its share of the fee.
 
-1. `party_ix` is 0 or 1. Let `p = d.parties[party_ix]`, and `p.deposited == False`.
+1. `0 <= party_ix < length(d.parties)`. Let `p = d.parties[party_ix]`,
+   `deposit = p.amount + p.fee`, and `p.deposited == False`.
 2. The range is strictly before `d.deadline`.
 3. **Wallet origin.** An input (spent, not referenced) has payment credential
    `Script(p.wallet_policy)` and holds the NFT `(p.wallet_policy, p.wallet_nft)`.
-   Let `w_in` be its lovelace, and let `w_out` be the lovelace of
-   `smart_wallet/checks.sum_at_credential(outputs, Script(p.wallet_policy), p.wallet_nft)`
-   (NFT-bearing wallet outputs only). Then `w_in - w_out == p.amount`
-   **exactly**.
+   Let:
+   - `w_out = smart_wallet/checks.sum_at_credential(outputs,
+     Script(p.wallet_policy), p.wallet_nft)`, which returns the `Value` of the
+     NFT-bearing wallet outputs;
+   - then `qty(wallet_input.value, d.currency) - qty(w_out, d.currency) == deposit`
+     **exactly**.
 4. Exactly one cofi output, the continuation. It:
    - has the same address as the own input;
-   - has value **equal** to the own input's value plus `p.amount` lovelace,
-     so the same token and no new assets;
+   - has value **equal** to the own input's value plus `deposit` of
+     `d.currency`. For an ADA agreement that is `deposit` more lovelace. For a
+     token agreement it is `deposit` more of that token and the **same**
+     lovelace. Nothing else changes: same agreement token, no other asset;
    - has `InlineDatum(d')` where `d'` is `d` with only
      `parties[party_ix].deposited` set to `True`. The comparison is full
      structural equality;
@@ -232,31 +300,36 @@ A party reserves its share.
 5. Nothing is minted or burned under `own_policy`.
 
 The transaction fee and the collateral must come from another wallet (an
-operational key wallet of the organization). If the Smart Wallet paid them, its
-loss would exceed `amount` and rule 3 would fail.
+operational key wallet of the organization). For an ADA agreement, the Smart
+Wallet paying them would make its loss exceed `deposit`, and rule 3 would fail.
 
 ### 5.8 Spend `Settle`
 
-Pays the supplier. Anyone can submit it.
+Pays the supplier. Anyone can submit it: the keeper does it as soon as the
+last share lands.
 
 1. Every party has `deposited == True`.
 2. The range is strictly before `d.deadline`.
 3. The mint under `own_policy` is exactly `[(d.agreement_id, -1)]` (`Close`).
 4. No cofi output.
-5. Payouts, summed per address (§5.3):
-   `paid(d.supplier) >= total - fee`, `paid(d.fee_address) >= fee`, and
-   `paid(d.opener_refund) >= base`.
+5. Requirements, aggregated (§5.3):
+   - `(d.supplier, d.currency, total)`;
+   - `(d.fee_address, d.currency, fee)`, only when `fee > 0`;
+   - `(d.opener_refund, ADA, base)`.
 
 ### 5.9 Spend `Refund`
 
-Returns the shares after the deadline. Anyone can submit it.
+Returns every share after the deadline. Anyone can submit it: the keeper does
+it once the deadline passes.
 
 1. The range is at or after `d.deadline`.
 2. The mint under `own_policy` is exactly `[(d.agreement_id, -1)]` (`Close`).
 3. No cofi output.
-4. Payouts, summed per address (§5.3): for every party with
-   `deposited == True`, `paid(refund_to) >= amount`, and
-   `paid(d.opener_refund) >= base`. No fee is charged.
+4. Requirements, aggregated (§5.3):
+   - for every party with `deposited == True`:
+     `(p.refund_to, d.currency, p.amount + p.fee)`. The fee comes back too:
+     it is charged only on settlement;
+   - `(d.opener_refund, ADA, base)`.
 
 A refund with no deposits is valid. It only returns `base` and burns the token.
 
@@ -265,60 +338,77 @@ A refund with no deposits is valid. It only returns `base` and burns the token.
 | Transaction | Inputs | Reference inputs | Mint | Outputs |
 |---|---|---|---|---|
 | Open | `seed` + opener funds | protocol Settings | `+1 agreement_id` (`Open`) | agreement UTxO (`base` + token + datum) |
-| Deposit | agreement UTxO (`Deposit`), party wallet (`Spend`), operational wallet | that wallet's Settings | — | agreement continuation (+`amount`), wallet continuation (−`amount`) |
-| Settle | agreement UTxO (`Settle`) + fee payer | — | `-1 agreement_id` (`Close`) | supplier, fee address, opener refund, each tagged with `agreement_id` |
-| Refund | agreement UTxO (`Refund`) + fee payer | — | `-1 agreement_id` (`Close`) | each deposited party's `refund_to`, opener refund, each tagged |
+| Deposit | agreement UTxO (`Deposit`), party wallet (`Spend`), operational wallet | that wallet's Settings | — | agreement continuation (+`deposit`), wallet continuation (−`deposit`) |
+| Settle | agreement UTxO (`Settle`) + keeper funds | — | `-1 agreement_id` (`Close`) | supplier, fee address, opener refund, each tagged with `agreement_id` |
+| Refund | agreement UTxO (`Refund`) + keeper funds | — | `-1 agreement_id` (`Close`) | each deposited party's `refund_to`, opener refund, each tagged |
+
+### 5.11 Execution cost
+
+Every per-party rule is a single pass over a list of at most `MAX_PARTIES`:
+- Open: fee split, distinct wallets;
+- Deposit: rebuilding the datum with one flag flipped;
+- Settle/Refund: building at most `MAX_PARTIES + 2` requirements.
+
+The requirement check scans the outputs once per aggregated requirement. The
+validator never iterates over unbounded data that an attacker supplies, except
+the transaction's own inputs and outputs, which the ledger bounds.
 
 ## 6. State machine
 
 The state is derived from the datum flags and the clock. It is not stored.
 
 ```
-           Deposit(A)            Deposit(B)
-  Open ───────────────▶ Partial ───────────────▶ Ready ──Settle──▶ Paid (token burned)
-   │  └──Deposit(B)──▶ Partial ──Deposit(A)──▶─┘    │
-   │                     │                          │
-   └── deadline passes ──┴──── deadline passes ─────┴──Refund──▶ Refunded (token burned)
+          Deposit(i), not all in        Deposit(last)
+  Open ─────────────────────────▶ Partial ───────────▶ Ready ──Settle──▶ Paid (token burned)
+   │                                 │                  │
+   └──── deadline passes ────────────┴── deadline ──────┴──Refund──▶ Refunded (token burned)
 ```
 
 | State | Datum | Allowed before deadline | Allowed at/after deadline |
 |---|---|---|---|
-| Open | both `deposited = False` | Deposit(0), Deposit(1) | Refund (returns `base`) |
-| Partial | exactly one `True` | Deposit of the missing party | Refund |
-| Ready | both `True` | Settle | Refund |
+| Open | no party deposited | Deposit of any party | Refund (returns `base`) |
+| Partial | some, not all, deposited | Deposit of a missing party | Refund |
+| Ready | all deposited | Settle | Refund |
 | Paid / Refunded | UTxO spent, token burned | — | — |
 
 The deadline splits time cleanly: every instant is either strictly before
-(Deposit, Settle) or at/after (Refund), so the two branches never overlap.
+(Deposit, Settle) or at/after (Refund), so the two branches never overlap. A
+Ready agreement that nobody settles before the deadline is refunded in full.
+The keeper exists to make that rare.
 
 ## 7. Invariants
 
 1. **Unique identity.** At most one agreement token ever exists per
    `agreement_id`. Its name derives from a seed that `Open` spends.
 2. **Token custody.** While an agreement is alive, its token sits in exactly
-   one UTxO at the cofi address, alone with lovelace. It leaves only by being
-   burned in `Settle` or `Refund`.
-3. **Immutable terms.** Between `Open` and the end, the only datum change
-   is one `deposited` flag going from `False` to `True`, once per party.
-4. **Exact accounting.** The agreement UTxO's lovelace is always
-   `base + deposited_sum`. Each `Deposit` adds exactly `amount`, and no other
-   asset ever enters.
+   one UTxO at the cofi address, with only lovelace and the agreement currency.
+   It leaves only by being burned in `Settle` or `Refund`.
+3. **Immutable terms.** Between `Open` and the end, the only datum change is
+   one `deposited` flag going from `False` to `True`, once per party.
+4. **Exact accounting.** In the agreement currency the UTxO always holds
+   exactly `reserved`, and in lovelace it holds `base` (plus `reserved` when the
+   currency is ADA). Each `Deposit` adds exactly `amount + fee` of the currency
+   and nothing else.
 5. **Institutional origin.** A party is marked deposited only in a
    transaction that spends its Smart Wallet and in which that wallet loses
-   exactly the party's `amount` of lovelace.
+   exactly `amount + fee` of the agreement currency.
 6. **All or nothing.** The supplier is paid only when every party has
-   deposited, and then receives `total - fee` in one transaction.
-7. **Recoverability.** From the deadline on, anyone can return each
+   deposited, and then receives the full `total` in one transaction.
+7. **Fee only on success.** The protocol receives `fee` only on `Settle`. On
+   `Refund`, every deposited party gets back `amount + fee`.
+8. **Recoverability.** From the deadline on, anyone can return each
    deposited share to its `refund_to` and `base` to `opener_refund`. No single
    party can block it.
-8. **Fixed destinations.** Funds leave an agreement only to `supplier`,
+9. **Fixed destinations.** Funds leave an agreement only to `supplier`,
    `fee_address`, the parties' `refund_to`, and `opener_refund`, in the
-   amounts above.
-9. **One agreement per transaction.** No transaction spends two cofi inputs,
-   and none combines `Open` with a spend of an agreement.
-10. **Fee frozen at Open.** Later changes to the protocol Settings do not
-    affect an open agreement.
-11. **Finite time.** Every time-dependent rule requires a finite bound on the
+   amounts and assets above.
+10. **One agreement per transaction.** No transaction spends two cofi inputs,
+    and none combines `Open` with a spend of an agreement.
+11. **Terms frozen at Open.** Later changes to the protocol Settings (rate,
+    minimums, accepted currencies) do not affect an open agreement.
+12. **Bounded size.** An agreement has between 2 and 5 parties. Its datum and
+    its value hold a bounded number of entries.
+13. **Finite time.** Every time-dependent rule requires a finite bound on the
     side it checks. Times are milliseconds throughout.
 
 ## 8. Threat model
@@ -327,61 +417,94 @@ The deadline splits time cleanly: every instant is either strictly before
 
 | # | Threat | Defense |
 |---|---|---|
-| T1 | **Double satisfaction across agreements.** One payout or deposit counted for two agreements. | Exactly one cofi input per transaction (§5.6), invariant 9. |
+| T1 | **Double satisfaction across agreements.** One payout or deposit counted for two agreements. | Exactly one cofi input per transaction (§5.6), invariant 10. |
 | T2 | **Double satisfaction across protocols.** A payout to `supplier` that also satisfies another script in the same transaction. | Payouts count only with inline datum `agreement_id` (§5.3). |
-| T3 | **Phantom token.** A fake agreement UTxO without the token, or a continuation that drops the token or adds others. | The own input must carry the token (§5.6). Deposit's continuation value is exactly input + `amount` (§5.7.4). Open allows only the token plus lovelace (§5.4.3). |
-| T4 | **Second mint.** Minting two tokens, or minting without spending the seed. | Open's exact mint and seed check (§5.4.1-2). |
-| T5 | **Time manipulation.** Open-ended ranges, or a deposit/settle straddling the deadline. | Finite bounds and the before/at-or-after split (§5.3). |
-| T6 | **Term tampering.** Changing `supplier`, `deadline`, amounts or fee on a deposit. | Full datum equality except one flag (§5.7.4). |
-| T7 | **Non-institutional deposit.** Funds from a personal wallet, or from another organization's wallet. | The wallet input must hold that party's NFT at its script credential, and lose exactly `amount` (§5.7.3). |
-| T8 | **Double deposit.** The same party deposits twice. | `p.deposited == False` is required, then set to `True`. |
-| T9 | **Double settlement.** | The UTxO is spent and the token burned; there is no continuation (§5.8). |
-| T10 | **Wrong payee or short fee.** | Per-address sums with fixed destinations and the fee formula (§5.8.5). |
-| T11 | **Value or datum inflation.** Junk tokens or a huge datum making the UTxO unspendable. | Exact value on Deposit, two parties exactly, fixed-size hashes, `Open` checks the shape. |
-| T12 | **Fee bypass.** The opener writes a lower fee. | Fee fields must equal the protocol Settings value, read through its parameterized NFT (§5.4.5). |
-| T13 | **Settings spoofing.** A fake Settings UTxO with a 0% fee. | The Settings NFT identity is a validator parameter. Only the real Settings policy can mint it. |
+| T3 | **Double satisfaction across roles.** One output used for two requirements at the same address. | Requirements are aggregated per `(address, currency)` (§5.3). |
+| T4 | **Phantom token.** A fake agreement UTxO without the token, or a continuation that drops the token or adds others. | The own input must carry the token (§5.6). Deposit's continuation value is exact (§5.7.4). Open allows only the token plus lovelace (§5.4.3). |
+| T5 | **Second mint.** Minting two tokens, or minting without spending the seed. | Open's exact mint and seed check (§5.4.1-2). |
+| T6 | **Time manipulation.** Open-ended ranges, or a deposit/settle straddling the deadline. | Finite bounds and the before/at-or-after split (§5.3). |
+| T7 | **Term tampering.** Changing `supplier`, `deadline`, `currency`, amounts or fees on a deposit. | Full datum equality except one flag (§5.7.4). |
+| T8 | **Non-institutional deposit.** Funds from a personal wallet, or from another organization's wallet. | The wallet input must hold that party's NFT at its script credential, and lose exactly `amount + fee` (§5.7.3). |
+| T9 | **Double deposit.** The same party deposits twice. | `p.deposited == False` is required, then set to `True`. |
+| T10 | **Double settlement.** | The UTxO is spent and the token burned; there is no continuation (§5.8). |
+| T11 | **Wrong payee, wrong asset, short fee.** | Requirements fix address, currency and quantity (§5.8.5, §5.9.4). |
+| T12 | **Value or datum inflation.** Junk tokens or a huge datum making the UTxO unspendable. | Exact value on Deposit, 2..=5 parties, fixed-size hashes, Open checks the shape. |
+| T13 | **Fee bypass or skew.** The opener writes a lower rate or minimum, or loads the fee onto one party. | The rate and the currency's minimum must equal the protocol Settings, and the split must follow the deterministic rule (§5.4.4-5). |
+| T14 | **Settings spoofing.** A fake Settings UTxO with a 0% fee. | The Settings NFT identity is a validator parameter. Only the real Settings policy can mint it. |
+| T15 | **Junk currency.** An agreement in a worthless or malicious token, or in the agreement token itself. | The currency must be on the Settings allowlist, and must not be `own_policy` (§5.4.4-5). |
+| T16 | **Out-of-range index.** A negative or too-large `party_ix`. | Explicit range check (§5.7.1). |
 
 ### 8.2 Attack tests (SCRUM-27)
 
 | # | Case | Expected | Rule |
 |---|---|---|---|
 | 1 | Valid Open | ✅ | §5.4 |
-| 2 | Open minting 2 tokens / without spending the seed | ❌ | §5.4.1-2 (T4) |
-| 3 | Open with a fee different from Settings | ❌ | §5.4.5 (T12) |
-| 4 | Deposit from the right wallet, exact amount | ✅ | §5.7 |
-| 5 | Deposit from a personal wallet (no wallet NFT) | ❌ | §5.7.3 (T7) |
-| 6 | Deposit with another wallet's NFT | ❌ | §5.7.3 (T7) |
-| 7 | Deposit with a lower or higher amount | ❌ | §5.7.3-4 (T11) |
-| 8 | Deposit that changes `supplier` or `deadline` | ❌ | §5.7.4 (T6) |
-| 9 | Second Deposit by the same party | ❌ | §5.7.1 (T8) |
-| 10 | Deposit after the deadline / open range | ❌ | §5.7.2 (T5) |
+| 2 | Open minting 2 tokens / without spending the seed | ❌ | §5.4.1-2 (T5) |
+| 3 | Open with a fee rate or minimum different from Settings | ❌ | §5.4.5 (T13) |
+| 4 | Deposit from the right wallet, exact `amount + fee` | ✅ | §5.7 |
+| 5 | Deposit from a personal wallet (no wallet NFT) | ❌ | §5.7.3 (T8) |
+| 6 | Deposit with another wallet's NFT | ❌ | §5.7.3 (T8) |
+| 7 | Deposit with a lower or higher amount | ❌ | §5.7.3-4 (T12) |
+| 8 | Deposit that changes `supplier` or `deadline` | ❌ | §5.7.4 (T7) |
+| 9 | Second Deposit by the same party | ❌ | §5.7.1 (T9) |
+| 10 | Deposit after the deadline / open range | ❌ | §5.7.2 (T6) |
 | 11 | Two agreements in one transaction | ❌ | §5.6 (T1) |
-| 12 | Settle with only one share | ❌ | §5.8.1 |
-| 13 | Settle paying another address / lower fee | ❌ | §5.8.5 (T10) |
-| 14 | Settle after the deadline | ❌ | §5.8.2 (T5) |
-| 15 | Settle without burning the token | ❌ | §5.8.3 (T9) |
-| 16 | Refund before the deadline | ❌ | §5.9.1 (T5) |
+| 12 | Settle with a missing share | ❌ | §5.8.1 |
+| 13 | Settle paying another address / lower fee | ❌ | §5.8.5 (T11) |
+| 14 | Settle after the deadline | ❌ | §5.8.2 (T6) |
+| 15 | Settle without burning the token | ❌ | §5.8.3 (T10) |
+| 16 | Refund before the deadline | ❌ | §5.9.1 (T6) |
 | 17 | Refund that does not return a deposited party's share | ❌ | §5.9.4 |
-| 18 | Continuation with an extra token or without the token | ❌ | §5.6, §5.7.4 (T3) |
+| 18 | Continuation with an extra token or without the token | ❌ | §5.6, §5.7.4 (T4) |
+| 19 | Open with a fee split that does not follow the pro-rata rule | ❌ | §5.4.4 (T13) |
+| 20 | Open with 1 party or with 6 parties | ❌ | §5.4.4 (T12) |
+| 21 | Open with two parties using the same wallet | ❌ | §5.4.4 |
+| 22 | Open in a currency missing from the Settings allowlist | ❌ | §5.4.5 (T15) |
+| 23 | Open with `currency.policy == own_policy` | ❌ | §5.4.4 (T15) |
+| 24 | Deposit with `party_ix` negative or `>= length(parties)` | ❌ | §5.7.1 (T16) |
+| 25 | Deposit in another asset (ADA into a token agreement, or another token) | ❌ | §5.7.3-4 (T11) |
+| 26 | Deposit of `amount` without `fee` | ❌ | §5.7.3-4 |
+| 27 | Deposit into a token agreement that also adds lovelace | ❌ | §5.7.4 (T12) |
+| 28 | Settle paying the supplier in the wrong asset | ❌ | §5.8.5 (T11) |
+| 29 | Settle with a payout missing the `agreement_id` tag | ❌ | §5.3 (T2) |
+| 30 | Settle with `supplier == fee_address` and one output covering only `total` | ❌ | §5.3 (T3) |
+| 31 | Refund returning `amount` but not the party's `fee` | ❌ | §5.9.4 (invariant 7) |
+| 32 | Full flow with 3 parties in a token currency: Open, 3 Deposits, Settle | ✅ | §5.4-5.8 |
+| 33 | Refund with 5 parties, 3 deposited: pays exactly those 3 and `base` | ✅ | §5.9 |
+
+Property tests (fuzz), where reasonable:
+- the fee split always sums to `fee`, and every `fee_i` for `i >= 1` is within
+  one unit of the exact proportion;
+- for any valid deposit amount, the continuation value check accepts exactly
+  `+deposit` and rejects `±1`.
 
 ### 8.3 Assumptions and accepted risks
 
 - **Wallet members are trusted with their own funds.** `cofi` checks that the
-  wallet lost exactly `amount`. It does not check where those lovelace went:
+  wallet lost exactly `amount + fee`. It does not check where that value went:
   the agreement's gain could be funded by another input. The wallet's M-of-N
   members (or its admin through `Close`) authorized that outflow anyway. To
   restrict where a treasury can pay, add ContractsLibrary's
   `full_recipient_allow_list` to the wallet (§9.3).
 - **Wallet `Close` counts as a deposit source.** If the wallet admin closes the
   wallet in the deposit transaction, there is no NFT-bearing output, so
-  `w_out = 0`. The deposit passes only if the whole balance equals `amount`.
-  The admin is institutional authority, so this is accepted.
-- **Payout addresses must be able to receive.** If `supplier` or a `refund_to`
-  is a script that rejects the tagged output, the funds are stuck there. The
-  opener and the depositing parties must check the addresses. The frontend
-  should only offer key addresses.
-- **Liveness needs a submitter.** Nothing happens by itself: someone must
-  submit `Settle` before the deadline or `Refund` after it. Both are
+  `w_out` is empty. The deposit passes only if the wallet's whole balance in
+  the currency equals the deposit. The admin is institutional authority, so
+  this is accepted.
+- **Treasury limits are lovelace only.** The Smart Wallet's
+  `lovelace_spending_limit` and `lovelace_spending_period_limit` do not count
+  native tokens (Smart Wallet spec §8). A treasury holding a stablecoin has no
+  library-provided spending cap on it, only the M-of-N floor, recipient lists
+  and asset lists. This is documented as a risk and in the roadmap (§10).
+- **Payout addresses must be able to receive.** If `supplier`, `fee_address`
+  or a `refund_to` is a script that rejects the tagged output, the funds are
+  stuck there. The opener and the parties must check the addresses. The
+  frontend should only offer key addresses.
+- **Currency issuer risk.** A stablecoin's issuer can have powers (freeze,
+  blacklist) that `cofi` cannot see. The Settings allowlist is where the
+  protocol admin decides which issuers to trust.
+- **Liveness needs a submitter.** Nothing happens by itself. The keeper
+  submits `Settle` and `Refund`; if it is down, anyone can, since both are
   permissionless.
 - **Stray UTxOs at the cofi address** (no token or no valid datum) cannot be
   spent. That is the sender's loss and does not affect real agreements.
@@ -404,14 +527,16 @@ The deadline splits time cleanly: every instant is either strictly before
   transaction:
   - `Spend` (M-of-N members plus delegated spender scripts) is the normal
     deposit path. Its continuation is a subset of the input (spec §5.2), so
-    the loss is `>= 0`.
-  - `Deposit` and `UpdatePermissions` only add value, so the loss is `<= 0`
+    the loss is `>= 0` in every asset.
+  - `Deposit` and `UpdatePermissions` add value, or for `UpdatePermissions`
+    keep every non-ADA asset, so the loss is never positive in the currency
     and the cofi rule fails.
   - `Close` is discussed in §8.3.
 - **Library reuse.** `cofi` imports
-  `contracts_library/smart_wallet/checks.sum_at_credential`. It sums the
-  NFT-bearing outputs at the wallet credential, which is the wallet's own
-  notion of "wallet funds". The other `smart_wallet/checks` functions
+  `contracts_library/smart_wallet/checks.sum_at_credential`. It returns the
+  `Value` of the NFT-bearing outputs at the wallet credential, the wallet's own
+  notion of "wallet funds", and `cofi` reads the currency from it with
+  `quantity_of`. The other `smart_wallet/checks` functions
   (`validate_spend_continuation`, `validate_deposit`, `signed_m_of_n`, …)
   validate the wallet from **inside** its own script, and the wallet already
   runs them. `cofi` does not repeat them.
@@ -436,42 +561,84 @@ The deadline splits time cleanly: every instant is either strictly before
   does, so its value is the single-field `ProtocolSettings { params }`. Each
   wallet's instance uses the untyped `settings`, because `WalletConfig` has two
   fields.
-- **Changes.** The admin proposes and later applies new fee terms (with
-  `apply_delay`). They apply to agreements opened afterwards (invariant 10).
+- **Changes.** The admin proposes and later applies new terms (with
+  `apply_delay`): a new rate, a new minimum, a currency added or removed. They
+  apply to agreements opened afterwards (invariant 11).
 
 ### 9.3 Optional composition: restricting the treasury
 
 Adding the `full_recipient_allow_list` withdrawal script to a wallet's
 `spenders` (allowing only the `cofi` address and an operational address) makes
 the wallet unable to pay anywhere else. It closes the first risk in §8.3 for
-that wallet. It is a wallet configuration, not a `cofi` rule, and it is
-optional for the MVP.
+that wallet. It is a wallet configuration, not a `cofi` rule. For token
+treasuries, pair it with `asset_allow_list`.
 
-## 10. Out of scope
+## 10. Out of scope and future work
 
-- More than two parties, partial payments to the supplier, or several invoices
-  per agreement.
-- Native tokens or stablecoins: amounts are lovelace only.
+Out of scope:
+- Partial payments to the supplier, or several invoices per agreement.
+- More than one currency per agreement, or currency conversion.
 - Cancelling or editing an agreement before the deadline. An unwanted
   agreement simply expires and refunds.
 - Pausing the protocol. The scaffold's `pause_protocol` flag is replaced by
   `CofiParams`.
 - Storing or validating the invoice document. Only its sha256 is on-chain.
-- Requiring both organizations' signatures at Open. Acceptance is the deposit.
+- Requiring every organization's signature at Open. Acceptance is the deposit.
 
-## 11. Open decisions (for review)
+Future work:
+- **Staking of reserved funds.** The cofi address has no stake credential, so
+  reserved ADA earns nothing. A protocol-controlled stake credential, with
+  rewards shared back to the parties, is a natural extension.
+- **Keeper incentive.** A small on-chain tip for whoever settles or refunds,
+  so liveness does not depend on the operator.
+- **Token spending limits for treasuries.** A Smart Wallet spending cap per
+  native token, upstream in ContractsLibrary or as a custom withdrawal script.
+- **More parties.** `MAX_PARTIES` could move into the protocol Settings once
+  execution costs are measured on mainnet parameters.
 
-1. **Fee on top or deducted.** This spec deducts the fee: the supplier gets
-   `total - fee`. If the supplier must receive the full invoice, the opener
-   sets the amounts so that `total = invoice + fee`. The alternative is
-   charging the fee on top of `total`, which adds a field and changes §5.8.
-2. **Payout tag.** Payouts must carry inline datum `agreement_id` (T2). It is
-   cheap and blocks cross-protocol double satisfaction, but every payout
-   output carries a 28-byte datum.
-3. **Exact wallet loss.** `w_in - w_out == amount` forces the fee and
-   collateral of a deposit to come from a separate operational wallet. The
-   looser `>=` would let the treasury pay the fee too.
-4. **Stake credential of the cofi address** is fixed to `None`, so nobody
-   can attach the locked ADA's stake to their own key.
-5. **Settle is permissionless** (the supplier, or anyone, can press "Collect").
-   Restricting it to the supplier's signature adds nothing to safety.
+## 11. Decisions
+
+### Decided
+
+1. **The fee is charged on top and split pro rata.** The supplier receives
+   100% of the invoice, which is what a supplier expects from a payment
+   product. Each party pays its share of the fee, stored per party so every
+   organization sees its exact deposit before signing. The fee is charged only
+   if the agreement settles: on refund it comes back, so the protocol earns
+   only when it delivers.
+2. **Every payout is tagged with `agreement_id`.** It blocks double
+   satisfaction across protocols at the cost of a 28-byte inline datum per
+   payout. The tag also makes payouts easy to reconcile in accounting.
+3. **The wallet's loss must be exact.** A deposit is a clean, auditable
+   movement: the treasury loses exactly what the agreement gains. Network fees
+   and collateral come from an operational wallet, which is how organizations
+   already separate treasury from operations.
+4. **The cofi address has no stake credential.** Nobody can attach the stake
+   of reserved funds to their own key. Staking for the parties' benefit is
+   future work (§10).
+5. **Settle and Refund are permissionless, and a keeper runs them.** The
+   destinations are fixed, so opening them to anyone adds availability
+   without risk. The protocol's keeper service makes it reliable and is part
+   of the SaaS offer. No on-chain incentive is needed in the MVP.
+6. **2 to 5 parties.** Real co-financing often has more than two backers.
+   Five bounds the per-party loops and the datum size.
+7. **One currency per agreement: ADA or one allowlisted token.** Invoices are
+   priced in stable units, so stablecoins make the product usable. The
+   allowlist in Settings keeps junk tokens out, and carries a minimum fee per
+   currency, because `fee_min` has no meaning without a unit.
+
+### Open (new)
+
+1. **Rounding remainder to party 0.** Deterministic and cheap to verify, but
+   party 0 may pay up to `N - 1` smallest units more than its exact share. The
+   alternative, giving the remainder to the largest amount, costs an extra
+   pass and a tie-break rule.
+2. **`MAX_PARTIES` as a compile-time constant (5).** Changing it means
+   redeploying `cofi`. Moving it into Settings costs one more field read at
+   Open.
+3. **No lovelace top-up on token deposits.** The opener's `base` must cover
+   min-UTxO for the final shape from the start. It keeps the deposit rule exact;
+   the cost is that the off-chain builder must size `base` correctly.
+4. **The fee is paid in the agreement currency.** `fee_address` must be able
+   to hold every allowlisted token. The alternative, collecting the fee in ADA,
+   would need a price source.
