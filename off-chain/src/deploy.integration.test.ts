@@ -199,5 +199,5 @@ const quantityOf = (utxos: UTxO[], unit: string): bigint =>
       ),
     ).toBe(true);
     expect(opened.built.tx).not.toContain(script.code);
-  });
+  }, 900_000);
 });
