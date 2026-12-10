@@ -487,19 +487,52 @@ describe("asset transaction sources", () => {
       block_time: 1_700_000_000 + n,
     });
     const pages = [[row(1), row(2)], [row(3)]];
-    const get = vi.fn(async (_url: string) => pages.shift() ?? []);
+    const get = vi.fn(async (url: string) => (url.includes("/history") ? [] : (pages.shift() ?? [])));
 
     const txs = await blockfrostAssetTxs({ get }, 2)(UNIT);
 
     expect(get.mock.calls.map(([url]) => url)).toEqual([
       `assets/${UNIT}/transactions?count=2&page=1&order=asc`,
       `assets/${UNIT}/transactions?count=2&page=2&order=asc`,
+      `assets/${UNIT}/history?count=2&page=1&order=asc`,
     ]);
     expect(txs).toEqual([1, 2, 3].map((n) => ({
       txHash: `${n}`.repeat(64),
       blockHeight: 10 + n,
       blockTime: (1_700_000_000 + n) * 1000,
     })));
+  });
+
+  it("adds the burn from the asset's history, which Yaci Store leaves out of its transactions", async () => {
+    // Yaci Store: the transactions list only outputs that hold the token; the
+    // history rows (newest first) carry block_number and block_time.
+    const open = { tx_hash: "aa".repeat(32), block_height: 176, block_time: 1_796_939_630 };
+    const history = [
+      { tx_hash: "cc".repeat(32), block_number: 183, block_time: 1_796_939_637, quantity: -1, mint_type: "BURN" },
+      { tx_hash: open.tx_hash, block_number: 176, block_time: 1_796_939_630, quantity: 1, mint_type: "MINT" },
+    ];
+    const get = vi.fn(async (url: string) => (url.includes("/history") ? history : [open]));
+
+    const txs = await blockfrostAssetTxs({ get })(UNIT);
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(txs).toEqual([
+      { txHash: "aa".repeat(32), blockHeight: 176, blockTime: 1_796_939_630_000 },
+      { txHash: "cc".repeat(32), blockHeight: 183, blockTime: 1_796_939_637_000 },
+    ]);
+  });
+
+  it("reads the block of a Blockfrost history row from its transaction", async () => {
+    const burn = "cc".repeat(32);
+    const get = vi.fn(async (url: string) => {
+      if (url.includes("/history")) return [{ tx_hash: burn, action: "burned", amount: "1" }];
+      if (url === `txs/${burn}`) return { hash: burn, block_height: 99, block_time: 1_700_000_099 };
+      return [];
+    });
+
+    expect(await blockfrostAssetTxs({ get })(UNIT)).toEqual([
+      { txHash: burn, blockHeight: 99, blockTime: 1_700_000_099_000 },
+    ]);
   });
 
   it("reads Koios asset_txs with the policy and the name apart", async () => {
