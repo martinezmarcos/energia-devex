@@ -20,7 +20,8 @@ import {
 // (INDEXER_URL, written to ../.env by `just -f devnet/Justfile dev` or exported
 // by the devnet component's ephemeral `just test`). Unlike the gift-card test it
 // does not need the on-chain blueprint: Smart Wallet and Settings ship
-// precompiled in @contracts-library/meshjs.
+// precompiled in @contracts-library/meshjs. Test files run one at a time
+// (../vitest.config.ts) because the integration files share the devnet's faucet.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -33,10 +34,7 @@ const canRun = indexerUrl !== "";
 // No blueprint gate, so CARDANO_INIT_REQUIRE_DEVNET needs no extra check here:
 // the suite only skips when INDEXER_URL is blank, i.e. no devnet is live.
 
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
-/** Head start given to the other integration file's faucet topups. */
-const FAUCET_HEAD_START_MS = 20_000;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Sign a built transaction with its payer and submit it. Returns the tx hash. */
 async function signAndSubmit(built: BuiltTx): Promise<string> {
@@ -67,26 +65,6 @@ const lovelace = (utxo: UTxO): bigint =>
 (canRun ? describe : describe.skip)("Organization Smart Wallets on a Yaci devnet", () => {
   const provider = new YaciProvider(indexerUrl, adminUrl);
 
-  /**
-   * Faucet topup, retried: vitest runs the integration files in parallel and
-   * Yaci's faucet answers "Topup failed" while another topup is in flight.
-   * The first call also waits `FAUCET_HEAD_START_MS`, so the gift-card test
-   * (which does not retry) finishes its own topups before this file starts.
-   */
-  let faucetReady: Promise<void> | undefined;
-  async function topup(address: string, ada: string, tries = 20): Promise<void> {
-    await (faucetReady ??= wait(FAUCET_HEAD_START_MS));
-    for (let i = 1; ; i++) {
-      try {
-        await provider.addressTopup(address, ada);
-        return;
-      } catch (error) {
-        if (i >= tries) throw error;
-        await wait(3000);
-      }
-    }
-  }
-
   /** A fresh wallet (faucet-funded unless `fund` is false) and the devnet's network. */
   async function freshWallet(fund = true) {
     const brewed = MeshWallet.brew();
@@ -102,9 +80,9 @@ const lovelace = (utxo: UTxO): bigint =>
 
     if (fund) {
       // NOTE: Yaci's topup amount is in ADA, not lovelace.
-      await topup(address, "10"); // collateral
-      await topup(address, "1000");
-      await topup(address, "1000");
+      await provider.addressTopup(address, "10"); // collateral
+      await provider.addressTopup(address, "1000");
+      await provider.addressTopup(address, "1000");
       await poll(
         () => provider.fetchAddressUTxOs(address),
         (utxos) => utxos.length >= 3,
@@ -194,6 +172,8 @@ const lovelace = (utxo: UTxO): bigint =>
       adminKeyHash: keyHash,
       walletTokenName: "57414c4c4554",
     };
-    await expect(new OrgWallet({ ...input, deployment: madeUp }).fetch()).rejects.toThrow();
+    await expect(new OrgWallet({ ...input, deployment: madeUp }).fetch()).rejects.toThrow(
+      /Expected exactly one wallet UTxO/,
+    );
   }, 300_000);
 });
