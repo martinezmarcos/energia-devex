@@ -170,8 +170,9 @@ allowlist of currencies the protocol accepts.
 ## 5. Validator `cofi`
 
 `cofi.cofi.mint` and `cofi.cofi.spend` expose the datum and redeemer schemas in
-the generated `blueprint/plutus.json`. Both handlers reject every transaction
-until their validation rules are implemented.
+the generated `blueprint/plutus.json`. The mint handler implements `Open` and
+`Close`. The spend handler rejects every transaction until the spending rules
+are implemented.
 
 ### 5.1 Parameters
 
@@ -231,7 +232,8 @@ computes the fee and returns its shares in party order.
 
 Creates an agreement.
 
-1. `seed` is spent by the transaction (it is among `inputs`).
+1. `seed` is spent by the transaction (it is among `inputs`), and there are no
+   cofi inputs (invariant 10).
 2. The mint under `own_policy` is exactly `[(agreement_id, +1)]` with
    `agreement_id = blake2b_224(cbor.serialise(seed))`.
 3. Exactly one cofi output exists. It:
@@ -256,7 +258,7 @@ Creates an agreement.
    - `p.currencies` has an entry `e` with `e.currency == d.currency`, and
      `d.fee_min == e.fee_min`, and `e.fee_min >= 0`.
 6. Time: the range is strictly before `d.deadline` (§5.3), its lower bound is
-   `Finite(l)`, and `d.deadline <= l + p.max_duration`.
+   `Finite(l)`, `p.max_duration > 0`, and `d.deadline <= l + p.max_duration`.
 
 No signature is required. Opening commits nobody: a party accepts the terms by
 depositing.
@@ -352,10 +354,11 @@ A refund with no deposits is valid. It only returns `base` and burns the token.
 
 ### 5.11 Execution cost
 
-Every per-party rule is a single pass over a list of at most `MAX_PARTIES`:
-- Open: fee split, distinct wallets;
+Per-party checks run over a list of at most `max_parties` after the length is
+checked:
+- Open: fee split and pairwise distinct wallets;
 - Deposit: rebuilding the datum with one flag flipped;
-- Settle/Refund: building at most `MAX_PARTIES + 2` requirements.
+- Settle/Refund: building at most `max_parties + 2` requirements.
 
 The requirement check scans the outputs once per aggregated requirement. The
 validator never iterates over unbounded data that an attacker supplies, except
