@@ -13,7 +13,7 @@ use cardano/transaction.{
 use cofi/checks.{continuation, strictly_before}
 use cofi/fee.{fee, split_fee}
 use cofi/types.{
-  AgreementDatum, Close, Currency, Deposit, MintRedeemer, Open, Party,
+  AgreementDatum, Close, Currency, Deposit, MintRedeemer, Open, Party, Settle,
   SpendRedeemer, max_parties,
 }
 use helpers.{
@@ -23,6 +23,8 @@ use helpers.{
 use protocol_settings.{
   AcceptedCurrency, CofiParams, ProtocolSettings, read_protocol_settings,
 }
+
+const ada = Currency { policy: "", name: "" }
 
 validator cofi(settings_policy: PolicyId, settings_token_name: AssetName) {
   mint(redeemer: MintRedeemer, policy: PolicyId, tx: Transaction) {
@@ -92,6 +94,31 @@ validator cofi(settings_policy: PolicyId, settings_token_name: AssetName) {
           datum: InlineDatum(updated),
           reference_script: None,
         }
+      }
+      Settle -> {
+        expect list.all(d.parties, fn(p) { p.deposited })
+        expect strictly_before(tx.validity_range, d.deadline)
+        expect [Pair(name, -1)] = dict.to_pairs(assets.tokens(tx.mint, policy))
+        expect name == d.agreement_id
+        expect [] = transaction.find_script_outputs(tx.outputs, policy)
+        let total = list.foldl(d.parties, 0, fn(p, sum) { sum + p.amount })
+        let commission = fee(total, d.fee_bps, d.fee_min)
+        let lovelace = assets.lovelace_of(own.value)
+        let base = if d.currency == ada {
+          lovelace - total - commission
+        } else {
+          lovelace
+        }
+        let payments = [
+          (d.supplier, d.currency, total),
+          (d.opener_refund, ada, base),
+        ]
+        let required = if commission > 0 {
+          [(d.fee_address, d.currency, commission), ..payments]
+        } else {
+          payments
+        }
+        checks.requirements_met(tx.outputs, d.agreement_id, required)
       }
       _ -> fail
     }
@@ -181,8 +208,6 @@ fn validate_open(
 }
 
 // Mint handler tests
-
-const ada = Currency { policy: "", name: "" }
 
 const token = Currency { policy: test_settings_policy, name: "currency" }
 
@@ -629,4 +654,200 @@ test deposit_already_deposited() fail {
   }
   let tx = deposit_tx(d)
   deposit(d, 1, tx)
+}
+
+fn fully_deposited(currency: Currency) -> AgreementDatum {
+  let d = agreement()
+  AgreementDatum {
+    ..d,
+    currency,
+    parties: list.map(d.parties, fn(p) { Party { ..p, deposited: True } }),
+  }
+}
+
+fn settlement(d: AgreementDatum) -> Transaction {
+  expect [own] = opening_tx(d).outputs
+  let value = assets.add(own.value, d.currency.policy, d.currency.name, 207)
+  let payout = Output {
+    ..own,
+    address: d.supplier,
+    datum: InlineDatum(d.agreement_id),
+    value: assets.from_lovelace(3_000_000)
+      |> assets.add(d.currency.policy, d.currency.name, 207),
+  }
+  Transaction {
+    ..placeholder,
+    inputs: [
+      Input {
+        output_reference: mock_output_reference(0),
+        output: Output { ..own, value },
+      },
+    ],
+    outputs: [payout],
+    mint: assets.from_asset(test_policy_id, agreement_id, -1),
+    validity_range: interval.between(100, 199),
+  }
+}
+
+fn settle(d: AgreementDatum, tx: Transaction) -> Bool {
+  cofi.spend(
+    test_settings_policy,
+    test_settings_token_name,
+    Some(d),
+    Settle,
+    mock_output_reference(0),
+    tx,
+  )
+}
+
+test settle_ada() {
+  let d = fully_deposited(ada)
+  settle(d, settlement(d))
+}
+
+test settle_token() {
+  let d = fully_deposited(token)
+  settle(d, settlement(d))
+}
+
+test settle_rejects_missing_share() fail {
+  let d = agreement()
+  let tx = settlement(d)
+  settle(d, tx)
+}
+
+test settle_rejects_deadline() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  settle(d, Transaction { ..tx, validity_range: interval.between(190, 200) })
+}
+
+test settle_rejects_missing_burn() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  settle(d, Transaction { ..tx, mint: assets.zero })
+}
+
+test settle_rejects_wrong_burn() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  settle(
+    d,
+    Transaction { ..tx, mint: assets.from_asset(test_policy_id, "other", -1) },
+  )
+}
+
+test settle_rejects_cofi_output() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  settle(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [
+        out,
+        Output { ..out, address: address.from_script(test_policy_id) },
+      ],
+    },
+  )
+}
+
+test settle_rejects_wrong_address() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  settle(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..out,
+          address: address.from_verification_key(test_settings_policy),
+        },
+      ],
+    },
+  )
+}
+
+test settle_rejects_wrong_asset() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  settle(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [Output { ..out, value: assets.from_lovelace(3_000_207) }],
+    },
+  )
+}
+
+test settle_rejects_missing_tag() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  settle(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [Output { ..out, datum: transaction.NoDatum }],
+    },
+  )
+}
+
+test settle_rejects_unpaid_fee_at_shared_address() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  settle(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [
+        Output {
+          ..out,
+          value: assets.add(out.value, token.policy, token.name, -7),
+        },
+      ],
+    },
+  )
+}
+
+test settle_rejects_missing_base() fail {
+  let d = fully_deposited(token)
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  settle(
+    d,
+    Transaction {
+      ..tx,
+      outputs: [Output { ..out, value: assets.add(out.value, "", "", -1) }],
+    },
+  )
+}
+
+test settle_pays_each_distinct_recipient() {
+  let d = AgreementDatum {
+    ..fully_deposited(token),
+    fee_address: address.from_verification_key(test_settings_policy),
+    opener_refund: address.from_script(test_settings_policy),
+  }
+  let tx = settlement(d)
+  expect [out] = tx.outputs
+  let outputs = [
+    Output { ..out, value: assets.from_asset(token.policy, token.name, 200) },
+    Output {
+      ..out,
+      address: d.fee_address,
+      value: assets.from_asset(token.policy, token.name, 7),
+    },
+    Output {
+      ..out,
+      address: d.opener_refund,
+      value: assets.from_lovelace(3_000_000),
+    },
+  ]
+  settle(d, Transaction { ..tx, outputs })
 }
