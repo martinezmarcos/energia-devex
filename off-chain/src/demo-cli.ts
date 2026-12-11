@@ -24,6 +24,7 @@ import {
 } from "./deploy.js";
 import { createWalletFromEnv, loadEnv, resolveNetwork, waitForTx } from "./node.js";
 import { chainTime, settingsRefFor } from "./settings.js";
+import { resubmitter } from "./pending.js";
 
 // Prepare the demo (spec/cofi.md §9.8) on a deployed protocol:
 // `npx tsx src/demo-cli.ts <preprod|devnet> [fund | main | refund [minutes]]`.
@@ -114,11 +115,12 @@ async function main([target, ...rest]: string[]): Promise<void> {
   }
 
   console.log(`Preparing the demo on ${target} as ${deployerAddress}`);
+  const network = await resolveNetwork(env, provider);
   const ctx = {
     provider,
     wallet,
     deployerAddress,
-    network: await resolveNetwork(env, provider),
+    network,
     networkId,
     addresses,
     sponsorWallet,
@@ -129,6 +131,7 @@ async function main([target, ...rest]: string[]): Promise<void> {
     // A public network's node accepts bounds over a day ahead; a devnet's does not.
     ttlMs: onDevnet ? undefined : 15 * 60_000,
     write: (r: DemoRecord) => writeDeployment(path, r),
+    resubmit: resubmitter(provider, network),
     log: (line: string) => console.log(redact(line, secrets())),
   };
   const result = await runDemo(ctx, record, action);

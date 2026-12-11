@@ -841,8 +841,9 @@ file (`VITE_COFI_DEPLOYMENT`), and the demo scripts build on it.
      else.
   3. `testToken`: mint 1,000,000 `tUSD` to the deployer. The deployer funds
      the demo Smart Wallets from it later (SCRUM-36), with `OrgWallet.fund`.
-- **Idempotent.** The file is the record of what is done. A step already in
-  it is not repeated. It is verified on chain instead:
+- **Idempotent.** The file is the record of what is done. A step is written
+  to it only once its transaction is on chain, and a step already in it is
+  not repeated. It is verified on chain instead:
   - `settings`: the Settings UTxO holds its NFT.
   - `cofi`: the reference UTxO holds a script whose hash is the recorded one.
   - `testToken`: the mint transaction is on chain.
@@ -851,10 +852,22 @@ file (`VITE_COFI_DEPLOYMENT`), and the demo scripts build on it.
   file belongs to another network or to a devnet that was reset. It never
   replaces a recorded step silently, because the `cofi` address and every
   agreement depend on the Settings instance.
-- **Crash safety.** Each step is written to the file as soon as its
-  transaction is submitted, before waiting for it. A run that stops while a
-  transaction is in flight finds the step in the file next time and waits for
-  that transaction instead of submitting another one.
+- **Crash safety: pending steps.** A step is built and signed, and then saved
+  under `pending` with its transaction hash and the signed transaction (CBOR)
+  *before* it is submitted. Once the transaction is on chain, the step's own
+  key is written and its `pending` entry, CBOR included, is deleted. A run
+  that stops anywhere in between finds the entry next time and never builds
+  the step again:
+  - if the transaction is on chain, the step is confirmed as it is;
+  - if not, the same signed transaction is sent again. It spends the same
+    inputs, so it can land at most once.
+  - If the network refuses it and it does not appear, its inputs were spent
+    by another transaction or its validity ended. The deploy stops and names
+    the transaction. Nothing is rebuilt automatically: after checking that the
+    step is not on chain, the operator deletes the entry and runs again.
+
+  If the first submit of a new transaction is refused outright, the entry is
+  deleted at once: that transaction was never accepted.
 - **Consistency checks before any transaction.** The file's `network` is the
   target network; its deployer address is the wallet's; and the `cofi` hash
   derived from the current blueprint and the recorded Settings is the recorded
@@ -868,6 +881,29 @@ file (`VITE_COFI_DEPLOYMENT`), and the demo scripts build on it.
 
 Amounts are decimal strings, because a token quantity can exceed 2^53.
 Addresses are bech32. Times are ISO 8601 in UTC.
+
+While a step is in flight the file also holds it under `pending`; a complete
+deployment has no `pending` key. Nothing reads a pending step as done: the web
+app and the demo read the steps' own keys, which appear only once the
+transaction is on chain. The signed transaction is not secret (it is public
+once sent) and it leaves the file when the step is confirmed.
+
+```json
+{
+  "pending": {
+    "testToken": {
+      "txHash": "…",
+      "cbor": "84a5…",
+      "savedAt": "2026-12-11T15:00:00.000Z",
+      "patch": { "testToken": { "name": "tUSD", "…": "the step's record" } }
+    }
+  }
+}
+```
+
+`patch` holds the top-level keys the step writes once confirmed. `validUntil`
+(ISO 8601) is there when the transaction has an end of validity, and `landsAt`
+lists the addresses the demo waits on before its next step.
 
 ```json
 {
@@ -949,10 +985,15 @@ it.
   opener's `base`. If `DEMO_SPONSOR_MNEMONIC` is set, the setup also reserves
   the sponsor's share, signed and paid by the sponsor's wallet. The community
   never reserves, so the agreement cannot settle.
-- **Idempotent and crash-safe**, like the deploy: each step is written to the
-  file as soon as its transaction is submitted, and a step in the file is
-  checked on chain, never sent again. A treasury takes two transactions; until
-  its mint is sent, its Settings instance waits under `demo.launching`.
+- **Idempotent and crash-safe**, like the deploy (§9.7): each transaction is
+  saved under `pending`, signed, before it is submitted, and its step is
+  written to `wallets` or `demo` only once it is on chain. A run starts by
+  finishing any pending demo step with its saved transaction, before it builds
+  anything; a step in the file is checked on chain, never sent again. A
+  treasury takes two transactions; until its mint is confirmed, its Settings
+  instance waits under `demo.launching`. The demo's pending entries are keyed
+  by step (`"sponsor settings"`, `"main agreement"`, …) and the deploy leaves
+  them alone.
 - **Rehearsals.** An argument repeats one part: `main [minutes]` and
   `refund [minutes]` open a new agreement in place of the recorded one, which
   stays on chain, and `fund` tops the treasuries up again.
@@ -1080,6 +1121,14 @@ Future work:
     skips a step recorded in `deployments/<network>.json` after it finds it on
     chain, and stops if it does not. It never redeploys silently, because the
     `cofi` address depends on the Settings instance.
+12. **A signed transaction is saved before it is sent.** The deploy and the
+    demo write each step as `pending`, with its signed transaction, before
+    submitting it, and finish a pending step with that same transaction. A
+    crash between the submit and the save can then never repeat a step: the
+    same bytes spend the same inputs, so they land once. Rebuilding is never
+    automatic, because a new build may pick other inputs and both could land
+    (a second 1,000,000 tUSD mint, an orphan Settings). The cost is a manual
+    step in the rare case where the saved transaction can no longer land.
 
 ### Open (new)
 

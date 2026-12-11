@@ -8,7 +8,7 @@ import {
 
 import { agreementStatus, STATE_LABELS } from "./agreements.js";
 import { ADA, type AgreementTerms, CofiContract, depositAmounts } from "./cofi.js";
-import { type DeploymentRecord, settingsDeploymentOf } from "./deploy.js";
+import { DEPLOY_STEPS, type DeploymentRecord, settingsDeploymentOf } from "./deploy.js";
 import type { ChainProvider } from "./node.js";
 import { paymentKeyHash, type SettingsDeployment, settingsRefFor } from "./settings.js";
 import { formatTokenAmount, parseTokenAmount, TUSD_NAME } from "./test-token.js";
@@ -21,10 +21,13 @@ import {
   walletSettingsRef,
 } from "./wallets.js";
 
+import { type PendingTx, resumeStep, sendStep, type StepStore, txOnChain } from "./pending.js";
+
 // The data of the demo (spec/cofi.md §9.8), on top of the deploy of
 // ./deploy.ts: the two treasuries, funded, and two agreements waiting for them.
 // It writes to the same deployment file, under `wallets` (which the web app
-// reads) and `demo`. Like the deploy, a step in the file is never sent twice.
+// reads) and `demo`. Like the deploy, a step in the file is never sent twice,
+// and a step saved as `pending` is finished with its saved transaction.
 //
 // Node only. Not exported from ./index.ts; the entry point is ./demo-cli.ts.
 
@@ -239,8 +242,10 @@ export type DemoContext = {
   now: () => Promise<number>;
   /** How long a transaction stays valid. Default: the builders' own. */
   ttlMs?: number;
-  /** Persist the record. Called right after each transaction is submitted. */
+  /** Persist the record. Called before each transaction is submitted and after it is confirmed. */
   write: (record: DemoRecord) => void;
+  /** Send a saved signed transaction again (see `resubmitter` in ./pending.ts). */
+  resubmit: (cbor: string) => Promise<void>;
   log?: (line: string) => void;
 };
 
@@ -269,15 +274,28 @@ export async function runDemo(
   let record = initial;
   const sent: Record<string, string> = {};
   const save = (patch: Partial<DemoRecord>) => {
-    record = { ...record, ...patch, updatedAt: new Date().toISOString() };
-    ctx.write(record);
+    const next = { ...record, ...patch, updatedAt: new Date().toISOString() };
+    ctx.write(next);
+    record = next;
+  };
+  const store: StepStore<DemoRecord> = { current: () => record, save };
+  const chain = {
+    isOnChain: (txHash: string) => txOnChain(provider, txHash),
+    resubmit: ctx.resubmit,
+    wait: async ({ txHash, landsAt }: PendingTx) => {
+      if (landsAt === undefined || landsAt.length === 0) await ctx.wait(txHash);
+      for (const address of landsAt ?? []) await ctx.wait(txHash, address);
+    },
   };
   const saveTreasury = (role: DemoRole, entry: TreasuryRecord) =>
     ({ wallets: { ...record.wallets, [role]: entry } }) satisfies Partial<DemoRecord>;
   const saveDemo = (patch: Partial<NonNullable<DemoRecord["demo"]>>) =>
     ({ demo: { ...record.demo, supplier: addresses.supplier, ...patch } }) satisfies Partial<DemoRecord>;
 
-  /** Sign, submit and record a transaction; then wait until every address lists it. */
+  /**
+   * Sign a transaction, save it as pending, submit it, and record the step once
+   * every address lists it.
+   */
   const send = async (
     step: string,
     built: BuiltTx,
@@ -285,10 +303,15 @@ export async function runDemo(
     ...landsAt: string[]
   ) => {
     await built.sign();
-    await built.submit();
+    await sendStep({
+      key: step,
+      tx: built,
+      patch: patch({ txHash: built.txHash, submittedAt: new Date().toISOString() }),
+      landsAt,
+      store,
+      chain,
+    });
     sent[step] = built.txHash;
-    save(patch({ txHash: built.txHash, submittedAt: new Date().toISOString() }));
-    for (const address of landsAt) await ctx.wait(built.txHash, address);
     log(`${step}: done, tx ${built.txHash}.`);
   };
 
@@ -306,6 +329,16 @@ export async function runDemo(
 
   const orgOf = (role: DemoRole, payer = wallet) =>
     new OrgWallet({ ...input, wallet: payer, deployment: treasuryDeploymentOf(record.wallets![role]!) });
+
+  // 0. A step a previous run saved but did not confirm, with its saved
+  //    transaction, before anything is built. The deploy's are left to it.
+  const deploySteps: readonly string[] = DEPLOY_STEPS;
+  for (const [key, { txHash }] of Object.entries(record.pending ?? {})) {
+    if (deploySteps.includes(key)) continue;
+    const how = await resumeStep({ key, store, chain });
+    sent[key] = txHash;
+    log(`${key}: pending tx ${txHash} ${how === "found" ? "found on chain" : "sent again"}.`);
+  }
 
   // 1. The treasuries.
   const unfunded = DEMO_ROLES.filter((role) => record.wallets?.[role]?.funding === undefined);
