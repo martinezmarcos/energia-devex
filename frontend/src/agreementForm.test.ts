@@ -157,11 +157,44 @@ describe("checkDraft", () => {
     const own = serializeAddressObj(scriptAddress(policyId), 0);
     const lost = checkDraft(draft({ parties: [draft().parties[0]!, { ...other, refundTo: own }] }), ctx);
     expect(lost.ok).toBe(false);
-    if (!lost.ok) expect(lost.errors["party.1.refundTo"]).toMatch(/se perdería/);
+    if (!lost.ok) expect(lost.errors["party.1.refundTo"]).toMatch(/inmovilizado/);
 
     const bad = checkDraft(draft({ parties: [draft().parties[0]!, { ...other, policyId: "xyz" }] }), ctx);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.errors["party.1.wallet"]).toBeDefined();
+  });
+});
+
+describe("Smart Wallet addresses", () => {
+  const walletAddress = (policyId: string) => serializeAddressObj(scriptAddress(policyId), 0);
+
+  it("refuses another party's Smart Wallet as a refund address", () => {
+    const base = draft();
+    const result = checkDraft(
+      draft({ parties: [base.parties[0]!, { ...base.parties[1]!, refundTo: walletAddress(SPONSOR.policyId) }] }),
+      ctx,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors["party.1.refundTo"]).toMatch(/Smart Wallet/);
+  });
+
+  it("refuses a Smart Wallet as the supplier, a party's or one of the deployment's", () => {
+    for (const policyId of [SPONSOR.policyId, COMMUNITY.policyId]) {
+      const result = checkDraft(draft({ supplier: walletAddress(policyId) }), ctx);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.supplier).toMatch(/inmovilizado/);
+    }
+    const other = { ...emptyParty(OTHER_WALLET), policyId: "6".repeat(56), nftName: "01", amount: "1", refundTo: REFUND_B };
+    const typed = checkDraft(
+      draft({ supplier: walletAddress("6".repeat(56)), parties: [draft().parties[0]!, other] }),
+      ctx,
+    );
+    expect(typed.ok).toBe(false);
+    if (!typed.ok) expect(typed.errors.supplier).toBeDefined();
+  });
+
+  it("still takes an ordinary script address as the supplier", () => {
+    expect(checkDraft(draft({ supplier: walletAddress("7".repeat(56)) }), ctx).ok).toBe(true);
   });
 });
 

@@ -128,12 +128,32 @@ export function previewFor(amounts: bigint[], info: CurrencyInfo, params: CofiPa
   };
 }
 
+/**
+ * Whether a valid address is a Smart Wallet's (a script address whose hash is
+ * one of `walletPolicies`). A payout there carries no wallet NFT, and the
+ * wallet can never spend it: the funds would be locked for good.
+ */
+export function isSmartWalletAddress(address: string, walletPolicies: ReadonlySet<string>): boolean {
+  const credential = plutusAddressFromBech32(address.trim()).paymentCredential;
+  return credential.type === "script" && walletPolicies.has(credential.hash);
+}
+
+const LOCKED = "Es la dirección de una Smart Wallet: lo que llegue ahí quedaría inmovilizado. Usá una dirección común.";
+
 /** Check the draft. Pure. */
 export function checkDraft(draft: AgreementDraft, ctx: FormContext): FormResult {
   const errors: FormErrors = {};
 
+  // Every Smart Wallet the form knows of: the parties' and the deployment's.
+  const partyWallets = draft.parties.map((party) => partyWallet(party, ctx.treasuries));
+  const walletPolicies = new Set([
+    ...ctx.treasuries.map((t) => t.policyId),
+    ...partyWallets.flatMap((w) => (w === null ? [] : [w.policyId])),
+  ]);
+
   const supplierProblem = addressProblem(draft.supplier, ctx.networkId);
   if (supplierProblem !== null) errors.supplier = supplierProblem;
+  else if (isSmartWalletAddress(draft.supplier, walletPolicies)) errors.supplier = LOCKED;
 
   const info = ctx.currencies.find((c) => currencyUnit(c.currency) === draft.currency);
   if (info === undefined) errors.currency = "Elegí una moneda que el protocolo acepte.";
@@ -146,7 +166,7 @@ export function checkDraft(draft: AgreementDraft, ctx: FormContext): FormResult 
   const wallets = new Map<string, number>();
   draft.parties.forEach((party, i) => {
     const key = (field: string) => `party.${i}.${field}`;
-    const wallet = partyWallet(party, ctx.treasuries);
+    const wallet = partyWallets[i]!;
     if (wallet === null) {
       errors[key("wallet")] =
         party.treasury === OTHER_WALLET
@@ -173,11 +193,8 @@ export function checkDraft(draft: AgreementDraft, ctx: FormContext): FormResult 
     const refundProblem = addressProblem(party.refundTo, ctx.networkId);
     if (refundProblem !== null) {
       errors[key("refundTo")] = refundProblem;
-    } else if (wallet !== null) {
-      const credential = plutusAddressFromBech32(party.refundTo.trim()).paymentCredential;
-      if (credential.type === "script" && credential.hash === wallet.policyId) {
-        errors[key("refundTo")] = "Es la dirección de la tesorería: lo devuelto se perdería. Usá otra.";
-      }
+    } else if (isSmartWalletAddress(party.refundTo, walletPolicies)) {
+      errors[key("refundTo")] = LOCKED;
     }
   });
 

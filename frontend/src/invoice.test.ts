@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { hashInvoice, looksLikePdf, MAX_INVOICE_BYTES, sha256Hex } from "./invoice";
+import { hashInvoice, latestPick, looksLikePdf, MAX_INVOICE_BYTES, sha256Hex } from "./invoice";
 
 const file = (bytes: Uint8Array, name = "factura.pdf") => ({
   name,
@@ -44,5 +44,24 @@ describe("hashInvoice", () => {
   it("recognises the PDF header", () => {
     expect(looksLikePdf(new TextEncoder().encode("%PDF-1.7\n"))).toBe(true);
     expect(looksLikePdf(new TextEncoder().encode("%PD"))).toBe(false);
+  });
+});
+
+describe("latestPick", () => {
+  it("lets only the last file chosen land, whichever finishes hashing last", async () => {
+    const picks = latestPick();
+    let resolveFirst!: () => void;
+    const slow = new Promise<void>((r) => (resolveFirst = r));
+    const landed: string[] = [];
+    const choose = async (name: string, work: Promise<void>) => {
+      const isLatest = picks.pick();
+      await work;
+      if (isLatest()) landed.push(name);
+    };
+    const first = choose("primera.pdf", slow);
+    await choose("segunda.pdf", Promise.resolve());
+    resolveFirst();
+    await first;
+    expect(landed).toEqual(["segunda.pdf"]);
   });
 });

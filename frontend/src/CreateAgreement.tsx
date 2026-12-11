@@ -16,7 +16,7 @@ import { type ChainProvider, fetchChainTip } from "./chain";
 import { describeTxError } from "./cofiChain";
 import type { Network, ProviderSettings } from "./config";
 import type { CofiDeployment, DemoTreasury } from "./deployment";
-import { hashInvoice } from "./invoice";
+import { hashInvoice, latestPick } from "./invoice";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { partyLetter } from "./protocol/agreements";
 import { CofiContract, type CofiParams, currencyUnit, MAX_PARTIES, MIN_PARTIES } from "./protocol/cofi";
@@ -76,6 +76,8 @@ export function CreateAgreement({
   const [draft, setDraft] = useState<AgreementDraft>(() => initialDraft(deployment, currencies, Date.now()));
   const [showErrors, setShowErrors] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  // Only the latest file chosen may land in the draft.
+  const [invoicePicks] = useState(latestPick);
   const [step, setStep] = useState<Step>({ kind: "editing" });
 
   const result = checkDraft(draft, {
@@ -108,13 +110,15 @@ export function CreateAgreement({
 
   const chooseInvoice = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    const isLatest = invoicePicks.pick();
     setInvoiceError(null);
     update({ invoice: null });
     if (file === undefined) return;
     try {
-      update({ invoice: await hashInvoice(file) });
+      const invoice = await hashInvoice(file);
+      if (isLatest()) update({ invoice });
     } catch (error) {
-      setInvoiceError((error as Error).message);
+      if (isLatest()) setInvoiceError((error as Error).message);
     }
   };
 

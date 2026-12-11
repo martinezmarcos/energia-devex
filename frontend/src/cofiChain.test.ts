@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { relativeTime } from "./AgreementList";
 import { REFRESH_MS } from "./chain";
-import { checkedFetcher, describeTxError, explorerTxUrl, MAX_BACKOFF_MS, nextReadDelay } from "./cofiChain";
+import {
+  checkedFetcher,
+  describeTxError,
+  explorerTxUrl,
+  koiosHolds,
+  MAX_BACKOFF_MS,
+  nextReadDelay,
+} from "./cofiChain";
 
 const UTXO = { input: { txHash: "a".repeat(64), outputIndex: 0 }, output: { address: "x", amount: [] } } as UTxO;
 const http = (status: number) => JSON.stringify({ status, data: {} });
@@ -61,6 +68,27 @@ describe("checkedFetcher", () => {
     });
     await expect(checkedFetcher(p, "koios").fetchAddressUTxOs("addr")).rejects.toBe(http(503));
     expect(p.post).toHaveBeenCalledWith("address_info", { _addresses: ["addr"] });
+
+    const empty = provider({ utxos: [], post: () => [{ utxo_set: [] }] });
+    expect(await checkedFetcher(empty, "koios").fetchAddressUTxOs("addr")).toEqual([]);
+  });
+
+  it("does not take a Koios read that lost UTxOs for an empty address", async () => {
+    const rows = [{ utxo_set: [{ asset_list: [{ policy_id: "ab".repeat(28), asset_name: "01" }] }] }];
+    const lost = provider({ utxos: [], post: () => rows });
+    await expect(checkedFetcher(lost, "koios").fetchAddressUTxOs("addr")).rejects.toThrow(/vuelve a probar/);
+    await expect(checkedFetcher(lost, "koios").fetchAddressUTxOs("addr", "ab".repeat(28) + "01")).rejects.toThrow(
+      /vuelve a probar/,
+    );
+    // UTxOs there, but none with the asset asked for: really none.
+    expect(await checkedFetcher(lost, "koios").fetchAddressUTxOs("addr", "cd".repeat(28))).toEqual([]);
+  });
+
+  it("reads Koios's address_info rows", () => {
+    expect(koiosHolds([])).toBe(false);
+    expect(koiosHolds([{ utxo_set: [] }, null])).toBe(false);
+    expect(koiosHolds([{ utxo_set: [{ asset_list: null }] }])).toBe(true);
+    expect(koiosHolds([{ utxo_set: [{ asset_list: null }] }], "ab")).toBe(false);
   });
 });
 

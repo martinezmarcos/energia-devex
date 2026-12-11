@@ -19,6 +19,22 @@ export function httpStatus(error: unknown): number | undefined {
   }
 }
 
+const UNREAD = "El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.";
+
+type KoiosUtxo = { asset_list?: { policy_id?: unknown; asset_name?: unknown }[] | null };
+
+/** Whether Koios's `address_info` rows list a UTxO (holding `asset`, when given). */
+export function koiosHolds(rows: unknown[], asset?: string): boolean {
+  const utxos = rows.flatMap((row) => {
+    const set = (row as { utxo_set?: unknown } | null)?.utxo_set;
+    return Array.isArray(set) ? (set as KoiosUtxo[]) : [];
+  });
+  if (asset === undefined) return utxos.length > 0;
+  return utxos.some((u) =>
+    (u.asset_list ?? []).some((a) => `${String(a.policy_id)}${String(a.asset_name ?? "")}` === asset),
+  );
+}
+
 /**
  * Mesh's providers answer an empty list when reading an address fails (a 429
  * from Demeter, for one). An empty answer is confirmed with a direct request,
@@ -34,15 +50,15 @@ export function checkedFetcher(
       const utxos = await provider.fetchAddressUTxOs(address, asset);
       if (utxos.length > 0) return utxos;
       if (kind === "koios") {
-        await provider.post("address_info", { _addresses: [address] });
+        const rows: unknown = await provider.post("address_info", { _addresses: [address] });
+        if (!Array.isArray(rows)) throw new Error("Respuesta inesperada del proveedor: address_info");
+        if (koiosHolds(rows, asset)) throw new Error(UNREAD);
         return utxos;
       }
       try {
         const filter = asset === undefined ? "" : `/${asset}`;
         const page: unknown = await provider.get(`addresses/${address}/utxos${filter}?count=1&page=1`);
-        if (Array.isArray(page) && page.length > 0) {
-          throw new Error("El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.");
-        }
+        if (Array.isArray(page) && page.length > 0) throw new Error(UNREAD);
       } catch (error) {
         // Blockfrost answers 404 for an address that never held anything.
         if (httpStatus(error) !== 404) throw error;

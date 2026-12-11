@@ -27,3 +27,18 @@ export async function hashInvoice(file: Pick<File, "name" | "size" | "arrayBuffe
   if (!looksLikePdf(bytes)) throw new Error("El archivo no es un PDF.");
   return { name: file.name, size: file.size, sha256: await sha256Hex(bytes) };
 }
+
+/**
+ * Tells the latest of several overlapping picks: each `pick()` returns a check
+ * that stays true only until the next pick. Hashing a large PDF takes a while,
+ * and a file chosen earlier must not overwrite the hash of one chosen later.
+ */
+export function latestPick(): { pick(): () => boolean } {
+  let latest = 0;
+  return {
+    pick() {
+      const mine = ++latest;
+      return () => mine === latest;
+    },
+  };
+}
