@@ -38,7 +38,8 @@ export function checkedFetcher(
         return utxos;
       }
       try {
-        const page: unknown = await provider.get(`addresses/${address}/utxos?count=1&page=1`);
+        const filter = asset === undefined ? "" : `/${asset}`;
+        const page: unknown = await provider.get(`addresses/${address}/utxos${filter}?count=1&page=1`);
         if (Array.isArray(page) && page.length > 0) {
           throw new Error("El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.");
         }

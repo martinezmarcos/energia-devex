@@ -43,6 +43,11 @@ describe("checkedFetcher", () => {
     });
     expect(await checkedFetcher(unused, "demeter").fetchAddressUTxOs("addr")).toEqual([]);
 
+    // A read of one asset is confirmed for that asset, not for the whole address.
+    const asset = provider({ utxos: [], get: () => [] });
+    expect(await checkedFetcher(asset, "demeter").fetchAddressUTxOs("addr", "ab01")).toEqual([]);
+    expect(asset.get).toHaveBeenCalledWith("addresses/addr/utxos/ab01?count=1&page=1");
+
     const lost = provider({ utxos: [], get: () => [{ tx_hash: "a" }] });
     await expect(checkedFetcher(lost, "demeter").fetchAddressUTxOs("addr")).rejects.toThrow(/vuelve a probar/);
   });
