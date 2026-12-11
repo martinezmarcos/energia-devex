@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "network": "preprod",
+  "networkId": 0,
+  "updatedAt": "2026-12-11T16:26:34.983Z",
+  "deployer": {
+    "address": "addr_test1qpmlrdy8ufcu5sw2jez4tt839ltkd30tpt4dcwc77ux2tnur8zt3t3xjnnfrsf5wuk6r09u6g4fuxpmc2qkshvwgrafsz2sfyf",
+    "keyHash": "77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf"
+  },
+  "settings": {
+    "policyId": "d3ed60b3b2167c9cab17b9be8b9e5ca9622aac590c08b87168950e8e",
+    "tokenName": "73657474696e6773",
+    "address": "addr_test1wrf76c9nkgt8e89tz7umazu7tj5ky24vtyxq3wr3dz2sarsr3lnlj",
+    "seedUtxo": {
+      "txHash": "9eb40187a032dec1072a928314f6398d7b98a0c84bc0240e3905b0dcf93d32df",
+      "outputIndex": 3
+    },
+    "authKeyHash": "77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf",
+    "applyDelay": 0,
+    "params": {
+      "feeBps": 25,
+      "feeAddress": "addr_test1qpmlrdy8ufcu5sw2jez4tt839ltkd30tpt4dcwc77ux2tnur8zt3t3xjnnfrsf5wuk6r09u6g4fuxpmc2qkshvwgrafsz2sfyf",
+      "maxDurationMs": 7776000000,
+      "currencies": [
+        {
+          "policy": "",
+          "name": "",
+          "feeMin": "2000000"
+        },
+        {
+          "policy": "10b9ae77bd6b17bc5c4779b20b4800ecd34008a38c6097701873dc8b",
+          "name": "74555344",
+          "feeMin": "1000000"
+        }
+      ]
+    },
+    "txHash": "1adb6401129bd6e6c0b8129a04bed527105525101460533f2b2fb243783df141",
+    "submittedAt": "2026-12-11T16:20:53.183Z"
+  },
+  "cofi": {
+    "scriptHash": "10d783d513e35337fbf78ceb88417af10e9d6dfd738524a349fa2391",
+    "address": "addr_test1wqgd0q74z034xdlm77xwhzzp0tcsa8tdl4ec2f9rf8az8ygmr0pcn",
+    "referenceScript": {
+      "txHash": "abdf6340be80be821e8b07114d3b8a746b27bdf09857ac13f6b36efb1ca5677a",
+      "outputIndex": 0,
+      "address": "addr_test1wpfdc02rkmfyvh5kzzwwwk4kr2l9a8qa3g7feehl3ga022qez7f2d"
+    },
+    "submittedAt": "2026-12-11T16:21:50.401Z"
+  },
+  "testToken": {
+    "name": "tUSD",
+    "policyId": "10b9ae77bd6b17bc5c4779b20b4800ecd34008a38c6097701873dc8b",
+    "assetName": "74555344",
+    "unit": "10b9ae77bd6b17bc5c4779b20b4800ecd34008a38c6097701873dc8b74555344",
+    "decimals": 6,
+    "script": "8200581c77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf",
+    "minted": "1000000000000",
+    "txHash": "48e419dfa6a19a2742fb14b7313a874798295b24d3ee65790e5177888ebf023b",
+    "submittedAt": "2026-12-11T16:22:00.944Z"
+  },
+  "demo": {
+    "supplier": "addr_test1qqle3n6k99wa6ay2rddw2vgga3edw08pc47hllt0qk4hspqse5j98v58wc603nukavqeuajxck6e0sg9xh9qf65fwhrqq9cgaz",
+    "agreements": {
+      "main": {
+        "agreementId": "c578882106122f31a57cb2ee0d1571780b415cbe027b85853ca97135",
+        "unit": "10d783d513e35337fbf78ceb88417af10e9d6dfd738524a349fa2391c578882106122f31a57cb2ee0d1571780b415cbe027b85853ca97135",
+        "invoice": {
+          "file": "factura-muestra-001.pdf",
+          "sha256": "966c0a286845dd47430ee599577c40aa8566a31af201f27f3da25a8075a75514"
+        },
+        "deadline": "2027-02-09T16:27:00.000Z",
+        "deposits": {
+          "sponsor": "802000000",
+          "community": "200500000"
+        },
+        "txHash": "3f794e6469329f07c3bbe71c86f77f139f88876f1450ae450b0b61a4a4efd888",
+        "submittedAt": "2026-12-11T16:25:37.911Z"
+      },
+      "refund": {
+        "agreementId": "8e24c255ec06f9673651d3d9fd95083ad109b8073c607e5030dc4c5b",
+        "unit": "10d783d513e35337fbf78ceb88417af10e9d6dfd738524a349fa23918e24c255ec06f9673651d3d9fd95083ad109b8073c607e5030dc4c5b",
+        "invoice": {
+          "file": "factura-muestra-002.pdf",
+          "sha256": "650e76fd87ae0503040561d36db1de2eafc8ccd9d6d106b940a27e4ac919b58e"
+        },
+        "deadline": "2026-12-11T17:27:00.000Z",
+        "deposits": {
+          "sponsor": "401600000",
+          "community": "100400000"
+        },
+        "txHash": "255f540d4aeb8c4e3d9a235de0a6cb5a132372479a8bf565519ca851e502515a",
+        "submittedAt": "2026-12-11T16:26:02.766Z"
+      }
+    }
+  },
+  "wallets": {
+    "sponsor": {
+      "policyId": "788866966f76f8bfdacba3d7dbe798bc272cf04566735d9b652f63c7",
+      "nftName": "57414c4c4554",
+      "address": "addr_test1wpugse5kdam03076ew3a0kl8nz7zwt8sg4n8xhvmv5hk83cve8n4g",
+      "refundTo": "addr_test1qqtggcrut6atatpscmm38kcylzu2v9nz968g23sv2uhn9txxg0srwctl0uzxpwjhjrwlle06dk6fhpe49tj2lv3zftqs4qns5m",
+      "seedUtxo": {
+        "txHash": "6c8ffc31baafad3734d6e93e0ad4b938ae52a74bbf808d76fb875da663570949",
+        "outputIndex": 1
+      },
+      "adminKeyHash": "77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf",
+      "settings": {
+        "policyId": "b5b0d23387f20cab77317949ee5e9cf45fa1370ccfb5018c229f8c00",
+        "tokenName": "73657474696e6773",
+        "address": "addr_test1wz6mp53nsleqe2mhx9u5nmj7nn69lgfhpn8m2qvvy20ccqqymd6vd",
+        "seedUtxo": {
+          "txHash": "48e419dfa6a19a2742fb14b7313a874798295b24d3ee65790e5177888ebf023b",
+          "outputIndex": 0
+        },
+        "authKeyHash": "77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf",
+        "applyDelay": 0,
+        "txHash": "6c8ffc31baafad3734d6e93e0ad4b938ae52a74bbf808d76fb875da663570949"
+      },
+      "txHash": "8d569186c4a6a85a7af3ee21bee958f6659d11d27500475671304a4a396844ae",
+      "submittedAt": "2026-12-11T16:23:11.061Z",
+      "funding": {
+        "lovelace": "2498500000",
+        "testToken": "100000000000",
+        "txHash": "a7e7e500d2aaaf705e5fb4ebcaa32690f64e3a8c3bc4f6e2bff95b5ff92fbbe7",
+        "submittedAt": "2026-12-11T16:23:56.461Z"
+      }
+    },
+    "community": {
+      "policyId": "16e9e4dff247ff5bacd06d7823137225fdc9a20f6216f0d1b6281958",
+      "nftName": "57414c4c4554",
+      "address": "addr_test1wqtwnexl7frl7kav6pkhsgcnwgjlmjdzpa3pdux3kc5pjkqrnpym8",
+      "refundTo": "addr_test1qp6d7mnc34paz7f4cqz5xartyarxs34sh2u6w6zcwk930guc4q0g3sv299xlwezt60jykucgv3fc2uq6hljvccs9uc3qs3dwul",
+      "seedUtxo": {
+        "txHash": "73b4d1c28d96474b821fdabe7b3c87e5ba1508b829d0f854244be8610fed01be",
+        "outputIndex": 1
+      },
+      "adminKeyHash": "77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf",
+      "settings": {
+        "policyId": "d1381d3f02235ff7b2b990acd38c8ca71a9c2d804139e0bf56e3da70",
+        "tokenName": "73657474696e6773",
+        "address": "addr_test1wrgns8flqg34laajhxg2e5uv3jn348pdspqnnc9l2m3a5uq3zm23s",
+        "seedUtxo": {
+          "txHash": "8d569186c4a6a85a7af3ee21bee958f6659d11d27500475671304a4a396844ae",
+          "outputIndex": 1
+        },
+        "authKeyHash": "77f1b487e271ca41ca964555acf12fd766c5eb0aeadc3b1ef70ca5cf",
+        "applyDelay": 0,
+        "txHash": "73b4d1c28d96474b821fdabe7b3c87e5ba1508b829d0f854244be8610fed01be"
+      },
+      "txHash": "cfbcb61ccc0844f3c3837c3b3d427e5c422656a9d4d5b57b6d828d94fdef09c1",
+      "submittedAt": "2026-12-11T16:23:46.545Z",
+      "funding": {
+        "lovelace": "798500000",
+        "testToken": "50000000000",
+        "txHash": "db547e9eb028f970c2edda53f346c06e8e012374b080a78825de4adeac9a06f6",
+        "submittedAt": "2026-12-11T16:24:34.930Z"
+      }
+    }
+  }
+}
