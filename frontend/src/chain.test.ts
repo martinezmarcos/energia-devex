@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { blockfrostTip, describeChainError, koiosTip } from "./chain";
+import { blockfrostTip, describeChainError, knowsAnyTx, koiosTip } from "./chain";
 
 describe("chain tip", () => {
   it("reads Koios's genesis and tip", () => {
@@ -45,8 +45,37 @@ describe("chain tip", () => {
   });
 });
 
+/** An HTTP error, as Mesh throws it. */
+const http = (status: number) => JSON.stringify({ data: "", headers: {}, status });
+
+describe("knowsAnyTx", () => {
+  const never = () => Promise.reject(new Error("not this one"));
+
+  it("asks Blockfrost for each transaction until one exists", async () => {
+    const get = vi.fn((url: string) => (url === "txs/02" ? Promise.resolve({}) : Promise.reject(http(404))));
+    expect(await knowsAnyTx({ get, post: never }, "demeter", ["01", "02", "03"])).toBe(true);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(await knowsAnyTx({ get, post: never }, "demeter", ["01", "03"])).toBe(false);
+  });
+
+  it("does not take another error for an unknown transaction", async () => {
+    const get = () => Promise.reject(http(429));
+    await expect(knowsAnyTx({ get, post: never }, "demeter", ["01"])).rejects.toBe(http(429));
+  });
+
+  it("reads the confirmations from Koios", async () => {
+    const post = (confirmations: (number | null)[]) => async () =>
+      confirmations.map((num_confirmations) => ({ tx_hash: "00", num_confirmations }));
+    expect(await knowsAnyTx({ get: never, post: post([null, 12]) }, "koios", ["01", "02"])).toBe(true);
+    expect(await knowsAnyTx({ get: never, post: post([null]) }, "koios", ["01"])).toBe(false);
+  });
+
+  it("cannot tell from an empty wallet", async () => {
+    expect(await knowsAnyTx({ get: never, post: never }, "koios", [])).toBeNull();
+  });
+});
+
 describe("describeChainError", () => {
-  const http = (status: number) => JSON.stringify({ data: "", headers: {}, status });
 
   it("names a rejected key", () => {
     expect(describeChainError(http(401), "Demeter")).toMatch(/Demeter rechazó la clave \(HTTP 401\)/);
