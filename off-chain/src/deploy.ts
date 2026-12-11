@@ -25,11 +25,15 @@ import {
   testTokenFor,
 } from "./test-token.js";
 
+import { type PendingTxs, resumeStep, type SignedTx, sendStep, type StepStore, txOnChain } from "./pending.js";
+
 // The deploy of the cofi protocol to a public network or a devnet
 // (spec/cofi.md §9.7): launch the protocol Settings, publish cofi as a
 // reference script, mint tUSD, and record each step in
 // deployments/<network>.json. The file is the record of what is done and the
-// chain is the check: a recorded step is verified, never sent again.
+// chain is the check: a recorded step is verified, never sent again. Before
+// its transaction is submitted, a step is saved under `pending` with that
+// signed transaction, and a later run finishes it with the same transaction.
 //
 // Node only (it writes files). Not exported from ./index.ts; the entry point
 // is ./deploy-cli.ts.
@@ -89,6 +93,8 @@ export type DeploymentRecord = {
   settings?: SettingsRecord;
   cofi?: CofiRecord;
   testToken?: TestTokenRecord;
+  /** Steps signed and saved but not confirmed on chain yet (spec §9.7). Nothing reads them as done. */
+  pending?: PendingTxs;
   /** Keys written by other tools (e.g. the demo setup); kept as they are. */
   [key: string]: unknown;
 };
@@ -123,6 +129,24 @@ export function readDeployment(path: string): DeploymentRecord | null {
       `${path} is for network ${JSON.stringify(record.network)}; expected one of ${TARGETS.join(", ")}.`,
     );
   }
+  if (record.pending !== undefined) {
+    if (typeof record.pending !== "object" || record.pending === null || Array.isArray(record.pending)) {
+      throw new Error(`${path} has a malformed pending key.`);
+    }
+    for (const [key, entry] of Object.entries(record.pending as Record<string, unknown>)) {
+      const e = entry as Record<string, unknown> | null;
+      const ok =
+        typeof e === "object" &&
+        e !== null &&
+        typeof e.txHash === "string" &&
+        /^[0-9a-f]{64}$/.test(e.txHash) &&
+        typeof e.cbor === "string" &&
+        /^([0-9a-f]{2})+$/.test(e.cbor) &&
+        typeof e.patch === "object" &&
+        e.patch !== null;
+      if (!ok) throw new Error(`${path} has a malformed pending entry "${key}".`);
+    }
+  }
   return record as DeploymentRecord;
 }
 
@@ -134,8 +158,8 @@ export function writeDeployment(path: string, record: DeploymentRecord): void {
   renameSync(tmp, path);
 }
 
-/** The steps not in the record yet, in deploy order. */
-export function pendingSteps(record: DeploymentRecord): DeployStep[] {
+/** The steps not in the record yet, in deploy order (pending ones included). */
+export function missingSteps(record: DeploymentRecord): DeployStep[] {
   return DEPLOY_STEPS.filter((step) => record[step] === undefined);
 }
 
@@ -256,16 +280,16 @@ export async function verifyStep(
   );
 }
 
-/** Run one step: submit its transaction, `save` its record, then wait for it. */
+/** Build and sign one step's transaction; return it with what the step records once it is on chain. */
 export type StepRunner = (
   record: DeploymentRecord,
-  save: (patch: Partial<DeploymentRecord>) => void,
-) => Promise<void>;
+) => Promise<{ tx: SignedTx; patch: Partial<DeploymentRecord> }>;
 
 /**
- * Verify the recorded steps, then run the pending ones in order. Each run step
- * is written to `path` as soon as `save` is called. When nothing runs, the
- * file is left untouched.
+ * Verify the recorded steps, finish the pending ones with their saved
+ * transactions, then run the missing ones in order. Each step is written to
+ * `path` twice: as pending before its submit, and as done once on chain.
+ * When nothing runs, the file is left untouched.
  */
 export async function runDeploy(opts: {
   path: string;
@@ -273,37 +297,59 @@ export async function runDeploy(opts: {
   runners: Record<DeployStep, StepRunner>;
   chain: DeployChain;
   wait: (txHash: string) => Promise<void>;
+  /** Send a saved signed transaction again (see `resubmitter` in ./pending.ts). */
+  resubmit: (cbor: string) => Promise<void>;
+  /** Default: `writeDeployment`. */
+  write?: (path: string, record: DeploymentRecord) => void;
   now?: () => Date;
   log?: (line: string) => void;
 }): Promise<{ record: DeploymentRecord; ran: DeployStep[] }> {
   const now = opts.now ?? (() => new Date());
   const log = opts.log ?? (() => {});
+  const write = opts.write ?? writeDeployment;
   let record = opts.record;
-
-  for (const step of DEPLOY_STEPS) {
-    if (record[step] === undefined) continue;
-    try {
-      await verifyStep(step, record, opts.chain, opts.wait);
-    } catch (err) {
-      throw new Error(`${(err as Error).message} File: ${opts.path}`);
-    }
-    log(`${step}: already deployed, found on chain.`);
-  }
-
-  const pending = pendingSteps(record);
-  if (pending.length === 0) {
-    log("Nothing to deploy: every step is recorded and on chain.");
-    return { record, ran: [] };
-  }
+  const store: StepStore<DeploymentRecord> = {
+    current: () => record,
+    save: (patch) => {
+      const next = { ...record, ...patch, updatedAt: now().toISOString() };
+      write(opts.path, next);
+      record = next;
+    },
+  };
+  const chain = {
+    isOnChain: (txHash: string) => txOnChain(opts.chain, txHash),
+    resubmit: opts.resubmit,
+    wait: (entry: { txHash: string }) => opts.wait(entry.txHash),
+    now,
+  };
 
   const ran: DeployStep[] = [];
-  for (const step of pending) {
+  for (const step of DEPLOY_STEPS) {
+    if (record[step] !== undefined) {
+      try {
+        await verifyStep(step, record, opts.chain, opts.wait);
+      } catch (err) {
+        throw new Error(`${(err as Error).message} File: ${opts.path}`);
+      }
+      log(`${step}: already deployed, found on chain.`);
+    } else if (record.pending?.[step] !== undefined) {
+      const { txHash } = record.pending[step];
+      const how = await resumeStep({ key: step, store, chain, file: opts.path });
+      ran.push(step);
+      log(`${step}: pending tx ${txHash} ${how === "found" ? "found on chain" : "sent again"}.`);
+    }
+  }
+
+  const missing = missingSteps(record);
+  if (missing.length === 0) {
+    if (ran.length === 0) log("Nothing to deploy: every step is recorded and on chain.");
+    return { record, ran };
+  }
+
+  for (const step of missing) {
     log(`${step}: deploying...`);
-    const save = (patch: Partial<DeploymentRecord>) => {
-      record = { ...record, ...patch, updatedAt: now().toISOString() };
-      writeDeployment(opts.path, record);
-    };
-    await opts.runners[step](record, save);
+    const { tx, patch } = await opts.runners[step](record);
+    await sendStep({ key: step, tx, patch, store, chain });
     if (record[step] === undefined) throw new Error(`The ${step} step did not record itself`);
     ran.push(step);
     log(`${step}: done, tx ${stepTxHash(step, record)}.`);
@@ -311,52 +357,52 @@ export async function runDeploy(opts: {
   return { record, ran };
 }
 
-/** The runners that submit the real transactions, signed and paid by `wallet`. */
+/** The runners that build and sign the real transactions, paid by `wallet`. */
 export function chainRunners(ctx: {
   provider: ChainProvider;
   wallet: MeshWallet;
   network: NetworkInput;
   networkId: 0 | 1;
   deployerAddress: string;
-  wait: (txHash: string) => Promise<void>;
 }): Record<DeployStep, StepRunner> {
   const { provider, wallet, network, networkId, deployerAddress } = ctx;
   const input = { provider, wallet, network };
   const submittedAt = () => new Date().toISOString();
 
-  const settings: StepRunner = async (_record, save) => {
+  const settings: StepRunner = async () => {
     const testToken = testTokenFor(deployerAddress);
     const params = demoCofiParams({ feeAddress: deployerAddress, testToken });
     const { built, deployment } = await launchCofiSettings({ ...input, params, applyDelay: 0 });
     await built.sign();
-    await built.submit();
     const ref = settingsRefFor(deployment, networkId);
-    save({
-      settings: {
-        policyId: ref.policyId,
-        tokenName: ref.tokenName,
-        address: ref.address,
-        seedUtxo: deployment.seedUtxo,
-        authKeyHash: deployment.authKeyHash,
-        applyDelay: deployment.applyDelay,
-        params: {
-          feeBps: params.feeBps,
-          feeAddress: addressToBech32(params.feeAddress, networkId),
-          maxDurationMs: params.maxDuration,
-          currencies: params.currencies.map(({ currency, feeMin }) => ({
-            policy: currency.policy,
-            name: currency.name,
-            feeMin: feeMin.toString(),
-          })),
+    return {
+      tx: built,
+      patch: {
+        settings: {
+          policyId: ref.policyId,
+          tokenName: ref.tokenName,
+          address: ref.address,
+          seedUtxo: deployment.seedUtxo,
+          authKeyHash: deployment.authKeyHash,
+          applyDelay: deployment.applyDelay,
+          params: {
+            feeBps: params.feeBps,
+            feeAddress: addressToBech32(params.feeAddress, networkId),
+            maxDurationMs: params.maxDuration,
+            currencies: params.currencies.map(({ currency, feeMin }) => ({
+              policy: currency.policy,
+              name: currency.name,
+              feeMin: feeMin.toString(),
+            })),
+          },
+          txHash: built.txHash,
+          submittedAt: submittedAt(),
         },
-        txHash: built.txHash,
-        submittedAt: submittedAt(),
       },
-    });
-    await ctx.wait(built.txHash);
+    };
   };
 
-  const cofi: StepRunner = async (record, save) => {
+  const cofi: StepRunner = async (record) => {
     if (!hasBundledBlueprint()) {
       throw new Error(
         "No blueprint was bundled: build the on-chain component (just build-on-chain), " +
@@ -382,36 +428,38 @@ export function chainRunners(ctx: {
     );
     const { outputIndex } = outputOf(built, "cofi-reference");
     await built.sign();
-    await built.submit();
-    save({
-      cofi: {
-        scriptHash: script.policyId,
-        address: script.address,
-        referenceScript: { txHash: built.txHash, outputIndex, address: lock },
-        submittedAt: submittedAt(),
+    return {
+      tx: built,
+      patch: {
+        cofi: {
+          scriptHash: script.policyId,
+          address: script.address,
+          referenceScript: { txHash: built.txHash, outputIndex, address: lock },
+          submittedAt: submittedAt(),
+        },
       },
-    });
-    await ctx.wait(built.txHash);
+    };
   };
 
-  const testToken: StepRunner = async (_record, save) => {
+  const testToken: StepRunner = async () => {
     const { built, token } = await mintTestToken({ ...input, quantity: DEPLOY_TUSD_SUPPLY });
     await built.sign();
-    await built.submit();
-    save({
-      testToken: {
-        name: TUSD_NAME,
-        policyId: token.policyId,
-        assetName: token.assetName,
-        unit: token.unit,
-        decimals: token.decimals,
-        script: token.script,
-        minted: DEPLOY_TUSD_SUPPLY.toString(),
-        txHash: built.txHash,
-        submittedAt: submittedAt(),
+    return {
+      tx: built,
+      patch: {
+        testToken: {
+          name: TUSD_NAME,
+          policyId: token.policyId,
+          assetName: token.assetName,
+          unit: token.unit,
+          decimals: token.decimals,
+          script: token.script,
+          minted: DEPLOY_TUSD_SUPPLY.toString(),
+          txHash: built.txHash,
+          submittedAt: submittedAt(),
+        },
       },
-    });
-    await ctx.wait(built.txHash);
+    };
   };
 
   return { settings, cofi, testToken };

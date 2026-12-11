@@ -15,6 +15,7 @@ import {
 } from "./deploy.js";
 import { createWalletFromEnv, loadEnv, resolveNetwork, waitForTx } from "./node.js";
 import { paymentKeyHash, settingsRefFor } from "./settings.js";
+import { resubmitter } from "./pending.js";
 
 // Deploy cofi (spec/cofi.md §9.7): `npx tsx src/deploy-cli.ts <preprod|devnet>`.
 // Idempotent: a step recorded in ../deployments/<network>.json is verified on
@@ -82,9 +83,10 @@ async function main(args: string[]): Promise<void> {
   const result = await runDeploy({
     path,
     record,
-    runners: chainRunners({ provider, wallet, network, networkId, deployerAddress, wait }),
+    runners: chainRunners({ provider, wallet, network, networkId, deployerAddress }),
     chain: provider,
     wait,
+    resubmit: resubmitter(provider, network),
     log: (line) => console.log(redact(line, secrets())),
   });
 

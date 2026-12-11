@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   AGREEMENT_KINDS,
@@ -166,5 +166,57 @@ describe("runDemo", () => {
     await expect(runDemo(context("3000000000"), deployed)).rejects.toThrow(
       /holds 3000 ADA; the demo setup needs about 3350 ADA/,
     );
+  });
+
+  // A pending step is finished before anything else, so these runs stop at the balance check.
+  const H = TX("ee");
+  const launching = { txHash: H, submittedAt: "2026-12-11T12:00:00.000Z", settings: deployment.settings };
+  const pendingRun = (onChain: boolean) => {
+    const writes: DemoRecord[] = [];
+    const resubmit = vi.fn(async () => {});
+    const ctx = {
+      ...context("0"),
+      provider: {
+        fetchAddressUTxOs: async () => [{ output: { amount: [{ unit: "lovelace", quantity: "0" }] } }],
+        fetchUTxOs: async (hash: string) => (onChain && hash === H ? [{ input: { txHash: H } }] : []),
+      },
+      wait: async () => {},
+      resubmit,
+      write: (r: DemoRecord) => writes.push(structuredClone(r)),
+    } as unknown as DemoContext;
+    const record = {
+      ...base,
+      settings: {},
+      cofi: {},
+      testToken: {},
+      pending: {
+        "sponsor settings": {
+          txHash: H,
+          cbor: "84a5cafe",
+          savedAt: "2026-12-11T12:00:00.000Z",
+          landsAt: [PREPROD_DEMO_ADDRESSES.supplier],
+          patch: { demo: { supplier: PREPROD_DEMO_ADDRESSES.supplier, launching: { sponsor: launching } } },
+        },
+        cofi: { txHash: TX("ff"), cbor: "84a5dead", savedAt: "", patch: {} },
+      },
+    } as unknown as DemoRecord;
+    return { ctx, record, writes, resubmit };
+  };
+
+  it("confirms a pending step that is on chain without sending anything", async () => {
+    const { ctx, record, writes, resubmit } = pendingRun(true);
+    await expect(runDemo(ctx, record)).rejects.toThrow(/holds 0 ADA/);
+    expect(resubmit).not.toHaveBeenCalled();
+    const last = writes.at(-1)!;
+    expect(last.demo!.launching!.sponsor).toEqual(launching);
+    // The deploy's own pending entry is left to the deploy.
+    expect(Object.keys(last.pending!)).toEqual(["cofi"]);
+  });
+
+  it("sends a pending step that is not on chain again, with the same CBOR", async () => {
+    const { ctx, record, writes, resubmit } = pendingRun(false);
+    await expect(runDemo(ctx, record)).rejects.toThrow(/holds 0 ADA/);
+    expect(resubmit.mock.calls).toEqual([["84a5cafe"]]);
+    expect(writes.at(-1)!.demo!.launching!.sponsor).toEqual(launching);
   });
 });

@@ -18,6 +18,7 @@ import {
 } from "./demo.js";
 import { chainRunners, type DeploymentRecord, readDeployment, runDeploy, writeDeployment } from "./deploy.js";
 import { waitForTx } from "./node.js";
+import { resubmitter } from "./pending.js";
 import { chainTime, paymentKeyHash } from "./settings.js";
 import { devnet, freshWallet, poll } from "./testing/devnet.js";
 import { OrgWallet } from "./wallets.js";
@@ -25,7 +26,8 @@ import { OrgWallet } from "./wallets.js";
 // The demo setup (spec/cofi.md §9.8) against a local Yaci devnet, right after
 // a deploy: a first run creates and funds the treasuries and opens the two
 // agreements; a second one sends nothing and leaves the file byte for byte; a
-// run cut between the two transactions of a treasury resumes; `refund` and
+// run cut before a transaction is sent, or after it went in but before it was
+// recorded, resumes with the saved transaction and sends nothing twice; `refund` and
 // `fund` do only what they say.
 //
 // Same gate as ./deploy.integration.test.ts.
@@ -66,6 +68,7 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
     const path = join(mkdtempSync(join(tmpdir(), "cofi-demo-")), "devnet.json");
     const wait = (txHash: string, address?: string) => waitForTx(provider, txHash, address);
     const { wallet, address: deployerAddress, network } = deployer;
+    const resubmit = resubmitter(provider, network);
     await runDeploy({
       path,
       record: {
@@ -81,14 +84,17 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
         network,
         networkId: 0,
         deployerAddress,
-        wait: (txHash) => wait(txHash, deployerAddress),
       }),
       chain: provider,
-      wait,
+      wait: (txHash) => wait(txHash, deployerAddress),
+      resubmit,
     });
 
     let writes = 0;
     let cutAt: number | undefined;
+    // A cut after the write (the process stops right after saving), or instead
+    // of it (the save itself fails).
+    let cutLosesWrite = false;
     const ctx: DemoContext = {
       provider,
       wallet,
@@ -101,10 +107,12 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
         supplier: supplier.address,
       },
       wait,
+      resubmit,
       now: () => chainTime(provider),
       write: (record) => {
-        writeDeployment(path, record);
         writes += 1;
+        if (writes === cutAt && cutLosesWrite) throw new Error("cut");
+        writeDeployment(path, record);
         if (writes === cutAt) throw new Error("cut");
       },
     };
@@ -123,14 +131,29 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
           ?.quantity ?? "0",
       );
 
-    // 1. A run cut right after the sponsor's Settings are submitted...
+    // 1. A run cut when the sponsor's Settings are saved as pending, before they
+    //    are sent...
     cutAt = 1;
+    await expect(run()).rejects.toThrow("cut");
+    const unsent = readDeployment(path) as DemoRecord;
+    expect(unsent.demo).toBeUndefined();
+    const savedSettings = unsent.pending!["sponsor settings"]!;
+
+    // ...sends that same transaction when resumed. Then the save that records
+    // the treasury's mint fails, with the mint on chain (the 3rd write: the
+    // Settings' confirmation, the mint's pending entry, the mint's confirmation).
+    writes = 0;
+    cutAt = 3;
+    cutLosesWrite = true;
     await expect(run()).rejects.toThrow("cut");
     const halfway = readDeployment(path) as DemoRecord;
     expect(halfway.wallets).toBeUndefined();
     const launched = halfway.demo!.launching!.sponsor!;
+    expect(launched.txHash).toBe(savedSettings.txHash);
+    expect(Object.keys(halfway.pending!)).toEqual(["sponsor treasury"]);
 
-    // ...resumes with the mint, on the same Settings.
+    // ...and resumes by finding the mint on chain, on the same Settings.
+    cutAt = undefined;
     const first = await run();
     expect(Object.keys(first.sent)).toEqual([
       "sponsor treasury",
@@ -145,6 +168,8 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
     expect(done).toEqual(JSON.parse(JSON.stringify(first.record)));
     expect(done.wallets!.sponsor!.settings.txHash).toBe(launched.txHash);
     expect(done.demo!.launching).toBeUndefined();
+    expect(done.pending).toBeUndefined();
+    expect(first.sent["sponsor treasury"]).toBe(halfway.pending!["sponsor treasury"]!.txHash);
 
     // Each treasury is its organization's, with the funds of the demo.
     const tUSD = done.testToken!.unit;

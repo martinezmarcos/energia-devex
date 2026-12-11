@@ -22,6 +22,7 @@ import {
   writeDeployment,
 } from "./deploy.js";
 import { waitForTx } from "./node.js";
+import { resubmitter } from "./pending.js";
 import { findSettingsUtxo, paymentKeyHash, settingsRefFor } from "./settings.js";
 import { demoCofiParams, testTokenFor } from "./test-token.js";
 import { devnet, freshWallet } from "./testing/devnet.js";
@@ -68,7 +69,7 @@ const quantityOf = (utxos: UTxO[], unit: string): bigint =>
     const path = join(mkdtempSync(join(tmpdir(), "cofi-deploy-")), "devnet.json");
     const wait = (txHash: string) => waitForTx(provider, txHash, address);
 
-    // The real runners, counting the transactions they submit.
+    // The real runners, counting the transactions they build and sign (each is then sent).
     let submits = 0;
     const real = chainRunners({
       provider,
@@ -76,20 +77,29 @@ const quantityOf = (utxos: UTxO[], unit: string): bigint =>
       network,
       networkId: 0,
       deployerAddress: address,
-      wait,
     });
     const runners = Object.fromEntries(
       DEPLOY_STEPS.map((step) => [
         step,
-        (async (record, save) => {
+        (async (record) => {
           submits += 1;
-          await real[step](record, save);
+          return real[step](record);
         }) as StepRunner,
       ]),
     ) as Record<DeployStep, StepRunner>;
     const lines: string[] = [];
-    const deploy = (record: DeploymentRecord, waitFor = wait) =>
-      runDeploy({ path, record, runners, chain: provider, wait: waitFor, log: (l) => lines.push(l) });
+    const resubmit = resubmitter(provider, network);
+    const deploy = (record: DeploymentRecord, waitFor = wait, write?: typeof writeDeployment) =>
+      runDeploy({
+        path,
+        record,
+        runners,
+        chain: provider,
+        wait: waitFor,
+        resubmit,
+        write,
+        log: (l) => lines.push(l),
+      });
 
     // 1. First run: every step.
     const first = await deploy({
@@ -152,6 +162,34 @@ const quantityOf = (utxos: UTxO[], unit: string): bigint =>
       2_000_000_000_000n,
     );
 
+    // 3b. The save that confirms a step fails after its transaction went in: the
+    //     file keeps it as pending, and the next run finishes it with the same
+    //     transaction, without building or minting again.
+    const { testToken: _again, ...withoutToken2 } = readDeployment(path)!;
+    writeDeployment(path, withoutToken2 as DeploymentRecord);
+    const failingWrite: typeof writeDeployment = (p, r) => {
+      if (r.testToken !== undefined) throw new Error("disk full");
+      writeDeployment(p, r);
+    };
+    await expect(deploy(readDeployment(path)!, wait, failingWrite)).rejects.toThrow(/disk full/);
+    expect(submits).toBe(5);
+    const halfway = readDeployment(path)!;
+    expect(halfway.testToken).toBeUndefined();
+    const pendingMint = halfway.pending!.testToken!;
+    expect(quantityOf(await provider.fetchAddressUTxOs(address), token.unit)).toBe(
+      3_000_000_000_000n,
+    );
+    const fourth = await deploy(halfway);
+    expect(fourth.ran).toEqual(["testToken"]);
+    expect(submits).toBe(5);
+    expect(lines).toContain(`testToken: pending tx ${pendingMint.txHash} found on chain.`);
+    const finished = readDeployment(path)!;
+    expect(finished.testToken!.txHash).toBe(pendingMint.txHash);
+    expect(finished.pending).toBeUndefined();
+    expect(quantityOf(await provider.fetchAddressUTxOs(address), token.unit)).toBe(
+      3_000_000_000_000n,
+    );
+
     // 4. A recorded Settings that is not on chain stops the deploy before any
     //    transaction (a reset devnet, or another network's file).
     const elsewhere = readDeployment(path)!;
@@ -161,13 +199,13 @@ const quantityOf = (utxos: UTxO[], unit: string): bigint =>
     };
     const quick = (txHash: string) => waitForTx(provider, txHash, address, 4_000);
     await expect(deploy(missing, quick)).rejects.toThrow(/settings step .* is not on devnet/);
-    expect(submits).toBe(4);
+    expect(submits).toBe(5);
 
     // 5. Nothing logged carries the mnemonic or any of its words: every line is
     //    a fixed template around a step name and a tx hash. (Matching words
     //    one by one would trip on BIP-39 words such as "chain" in the text.)
     const template =
-      /^(Nothing to deploy: every step is recorded and on chain\.|(settings|cofi|testToken): (deploying\.\.\.|done, tx [0-9a-f]{64}\.|already deployed, found on chain\.))$/;
+      /^(Nothing to deploy: every step is recorded and on chain\.|(settings|cofi|testToken): (deploying\.\.\.|done, tx [0-9a-f]{64}\.|already deployed, found on chain\.|pending tx [0-9a-f]{64} (found on chain|sent again)\.))$/;
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
       expect(line).toMatch(template);

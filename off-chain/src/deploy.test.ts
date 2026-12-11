@@ -11,7 +11,7 @@ import {
   type DeploymentRecord,
   type DeployStep,
   deploySecrets,
-  pendingSteps,
+  missingSteps,
   readDeployment,
   redact,
   referenceLockAddress,
@@ -103,12 +103,15 @@ const emptyChain = (): DeployChain => ({
 
 const tmpFile = () => join(mkdtempSync(join(tmpdir(), "cofi-deploy-")), "nested", "devnet.json");
 const noWait = async () => {};
+const noResubmit = async () => {
+  throw new Error("nothing should be sent again");
+};
 
-describe("pendingSteps", () => {
+describe("missingSteps", () => {
   it("lists the steps missing from the record, in order", () => {
-    expect(pendingSteps(empty())).toEqual(["settings", "cofi", "testToken"]);
-    expect(pendingSteps(full())).toEqual([]);
-    expect(pendingSteps({ ...empty(), settings: SETTINGS })).toEqual(["cofi", "testToken"]);
+    expect(missingSteps(empty())).toEqual(["settings", "cofi", "testToken"]);
+    expect(missingSteps(full())).toEqual([]);
+    expect(missingSteps({ ...empty(), settings: SETTINGS })).toEqual(["cofi", "testToken"]);
   });
 });
 
@@ -131,6 +134,16 @@ describe("readDeployment", () => {
       /mainnet/,
     );
     expect(() => readDeployment(write("{ not json"))).toThrow(/not valid JSON/);
+  });
+
+  it("refuses a malformed pending entry", () => {
+    const entry = { txHash: H("5"), cbor: "84a5", savedAt: "", patch: {} };
+    const withPending = (e: object) => write(JSON.stringify({ ...empty(), pending: { cofi: e } }));
+    expect(readDeployment(withPending(entry))!.pending!.cofi).toEqual(entry);
+    expect(() => readDeployment(withPending({ ...entry, cbor: undefined }))).toThrow(
+      /malformed pending entry "cofi"/,
+    );
+    expect(() => readDeployment(withPending({ ...entry, txHash: "abc" }))).toThrow(/malformed/);
   });
 });
 
@@ -195,18 +208,34 @@ describe("verifyStep", () => {
   });
 });
 
-/** Fake runners that record their own block, and the order they ran in. */
+/** A signed transaction whose CBOR is its hash behind a marker. */
+function fakeTx(txHash: string, onSubmit: () => void = () => {}) {
+  return {
+    txHash,
+    signedTx: `84a5${txHash}`,
+    validity: undefined,
+    submit: vi.fn(async function (this: unknown) {
+      onSubmit();
+      return this;
+    }),
+  } as unknown as Awaited<ReturnType<StepRunner>>["tx"];
+}
+
+/** Fake runners that return their own block, and record the order they were built and sent in. */
 function fakeRunners(fail?: DeployStep) {
   const calls: DeployStep[] = [];
+  const submits: DeployStep[] = [];
+  const hashes: Record<DeployStep, string> = { settings: H("2"), cofi: H("3"), testToken: H("4") };
   const runner =
     (step: DeployStep, patch: Partial<DeploymentRecord>): StepRunner =>
-    async (_record, save) => {
+    async () => {
       calls.push(step);
       if (step === fail) throw new Error(`${step} failed`);
-      save(patch);
+      return { tx: fakeTx(hashes[step], () => submits.push(step)), patch };
     };
   return {
     calls,
+    submits,
     runners: {
       settings: runner("settings", { settings: SETTINGS }),
       cofi: runner("cofi", { cofi: COFI }),
@@ -230,6 +259,7 @@ describe("runDeploy", () => {
       runners,
       chain: fullChain(),
       wait: noWait,
+      resubmit: noResubmit,
       now: later,
       log: (l) => lines.push(l),
     });
@@ -248,6 +278,7 @@ describe("runDeploy", () => {
       runners,
       chain: emptyChain(),
       wait: noWait,
+      resubmit: noResubmit,
       now: later,
     });
     expect(result.ran).toEqual(["settings", "cofi", "testToken"]);
@@ -260,7 +291,7 @@ describe("runDeploy", () => {
     const path = tmpFile();
     const failing = fakeRunners("cofi");
     await expect(
-      runDeploy({ path, record: empty(), runners: failing.runners, chain: emptyChain(), wait: noWait }),
+      runDeploy({ path, record: empty(), runners: failing.runners, chain: emptyChain(), wait: noWait, resubmit: noResubmit }),
     ).rejects.toThrow(/cofi failed/);
     const afterFailure = readDeployment(path)!;
     expect(afterFailure.settings).toEqual(SETTINGS);
@@ -279,10 +310,12 @@ describe("runDeploy", () => {
       runners: healthy.runners,
       chain,
       wait,
+      resubmit: noResubmit,
     });
     expect(result.ran).toEqual(["cofi", "testToken"]);
     expect(healthy.calls).toEqual(["cofi", "testToken"]);
-    expect(wait).not.toHaveBeenCalled();
+    // The Settings was found without waiting; only the two new transactions were waited for.
+    expect(wait.mock.calls).toEqual([[H("3")], [H("4")]]);
     expect(readDeployment(path)!.testToken).toEqual(TEST_TOKEN);
   });
 
@@ -296,6 +329,7 @@ describe("runDeploy", () => {
       runners: fakeRunners().runners,
       chain: fullChain(),
       wait: noWait,
+      resubmit: noResubmit,
       now: later,
     });
     expect(ran.record.updatedAt).toBe(later().toISOString());
@@ -306,6 +340,7 @@ describe("runDeploy", () => {
       runners: fakeRunners().runners,
       chain: fullChain(),
       wait: noWait,
+      resubmit: noResubmit,
       now: () => new Date("2027-01-01T00:00:00.000Z"),
     });
     expect(again.record.updatedAt).toBe(later().toISOString());
@@ -316,10 +351,145 @@ describe("runDeploy", () => {
     const path = tmpFile();
     const { calls, runners } = fakeRunners();
     await expect(
-      runDeploy({ path, record: full(), runners, chain: emptyChain(), wait: noWait }),
+      runDeploy({ path, record: full(), runners, chain: emptyChain(), wait: noWait, resubmit: noResubmit }),
     ).rejects.toThrow(path);
     expect(calls).toEqual([]);
     expect(existsSync(path)).toBe(false);
+  });
+
+  it("saves each step as pending, with its signed transaction, before submitting it", async () => {
+    const path = tmpFile();
+    const seen: unknown[] = [];
+    const runners = fakeRunners().runners;
+    const testToken = runners.testToken;
+    runners.testToken = async (record) => {
+      const built = await testToken(record);
+      const submit = built.tx.submit;
+      built.tx.submit = vi.fn(async () => {
+        seen.push(readDeployment(path));
+        return submit();
+      }) as typeof submit;
+      return built;
+    };
+    await runDeploy({ path, record: empty(), runners, chain: emptyChain(), wait: noWait, resubmit: noResubmit });
+    const atSubmit = seen[0] as DeploymentRecord;
+    expect(atSubmit.testToken).toBeUndefined();
+    expect(atSubmit.pending!.testToken).toMatchObject({
+      txHash: H("4"),
+      cbor: `84a5${H("4")}`,
+      patch: { testToken: TEST_TOKEN },
+    });
+    const done = readFileSync(path, "utf-8");
+    expect(done).not.toContain("pending");
+  });
+
+  it("does not send a step again when the save after its submit failed", async () => {
+    const path = tmpFile();
+    const first = fakeRunners();
+    // The write that confirms testToken fails; nothing is written then.
+    const failingWrite = (p: string, r: DeploymentRecord) => {
+      if (r.testToken !== undefined) throw new Error("disk full");
+      writeDeployment(p, r);
+    };
+    await expect(
+      runDeploy({
+        path,
+        record: empty(),
+        runners: first.runners,
+        chain: emptyChain(),
+        wait: noWait,
+        resubmit: noResubmit,
+        write: failingWrite,
+      }),
+    ).rejects.toThrow(/disk full/);
+    expect(first.submits).toEqual(["settings", "cofi", "testToken"]);
+    const halfway = readDeployment(path)!;
+    expect(halfway.testToken).toBeUndefined();
+    expect(halfway.pending!.testToken!.txHash).toBe(H("4"));
+
+    // The mint is on chain: the next run confirms it without building or sending anything.
+    const resubmit = vi.fn(noResubmit);
+    const second = fakeRunners();
+    const lines: string[] = [];
+    const result = await runDeploy({
+      path,
+      record: halfway,
+      runners: second.runners,
+      chain: fullChain(),
+      wait: noWait,
+      resubmit,
+      log: (l) => lines.push(l),
+    });
+    expect(second.calls).toEqual([]);
+    expect(second.submits).toEqual([]);
+    expect(resubmit).not.toHaveBeenCalled();
+    expect(result.ran).toEqual(["testToken"]);
+    expect(lines).toContain(`testToken: pending tx ${H("4")} found on chain.`);
+    const written = readDeployment(path)!;
+    expect(written.testToken).toEqual(TEST_TOKEN);
+    expect(written.pending).toBeUndefined();
+  });
+
+  it("sends a pending step that never reached the network again, byte for byte", async () => {
+    const path = tmpFile();
+    const entry = { txHash: H("2"), cbor: "84a5beef", savedAt: "", patch: { settings: SETTINGS } };
+    const resubmit = vi.fn(async () => {});
+    const { calls, runners } = fakeRunners();
+    const result = await runDeploy({
+      path,
+      record: { ...empty(), pending: { settings: entry } },
+      runners,
+      chain: emptyChain(),
+      wait: noWait,
+      resubmit,
+    });
+    expect(resubmit.mock.calls).toEqual([["84a5beef"]]);
+    expect(calls).toEqual(["cofi", "testToken"]);
+    expect(result.ran).toEqual(["settings", "cofi", "testToken"]);
+    expect(readDeployment(path)).toMatchObject({ ...full(), updatedAt: expect.any(String) });
+  });
+
+  it("stops before building anything when the network refuses a pending step", async () => {
+    const path = tmpFile();
+    const entry = { txHash: H("2"), cbor: "84a5beef", savedAt: "", patch: { settings: SETTINGS } };
+    const start = { ...empty(), pending: { settings: entry } };
+    writeDeployment(path, start);
+    const refused = Object.assign(new Error("BadInputsUTxO"), { code: "REJECTED" });
+    const { calls, runners } = fakeRunners();
+    await expect(
+      runDeploy({
+        path,
+        record: start,
+        runners,
+        chain: emptyChain(),
+        wait: async () => {
+          throw new Error("timeout");
+        },
+        resubmit: async () => {
+          throw refused;
+        },
+      }),
+    ).rejects.toThrow(new RegExp(`settings transaction ${H("2")}.*BadInputsUTxO.*Nothing was rebuilt.*${path.replace(/\\/g, "\\\\")}`));
+    expect(calls).toEqual([]);
+    expect(readDeployment(path)!.pending!.settings).toEqual(entry);
+  });
+
+  it("leaves the demo's pending entries alone", async () => {
+    const path = tmpFile();
+    const demoEntry = { txHash: H("9"), cbor: "84a5", savedAt: "", patch: { demo: {} } };
+    const resubmit = vi.fn(async () => {});
+    await runDeploy({
+      path,
+      record: { ...empty(), pending: { "main agreement": demoEntry } },
+      runners: fakeRunners().runners,
+      chain: emptyChain(),
+      wait: noWait,
+      resubmit,
+    });
+    expect(resubmit).not.toHaveBeenCalled();
+    const written = readDeployment(path)!;
+    expect(written.pending).toEqual({ "main agreement": demoEntry });
+    expect(written.testToken).toEqual(TEST_TOKEN);
   });
 });
 
