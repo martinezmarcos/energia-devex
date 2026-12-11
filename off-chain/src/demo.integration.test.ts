@@ -92,6 +92,9 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
 
     let writes = 0;
     let cutAt: number | undefined;
+    // A cut after the write (the process stops right after saving), or instead
+    // of it (the save itself fails).
+    let cutLosesWrite = false;
     const ctx: DemoContext = {
       provider,
       wallet,
@@ -107,8 +110,9 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
       resubmit,
       now: () => chainTime(provider),
       write: (record) => {
-        writeDeployment(path, record);
         writes += 1;
+        if (writes === cutAt && cutLosesWrite) throw new Error("cut");
+        writeDeployment(path, record);
         if (writes === cutAt) throw new Error("cut");
       },
     };
@@ -135,11 +139,12 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
     expect(unsent.demo).toBeUndefined();
     const savedSettings = unsent.pending!["sponsor settings"]!;
 
-    // ...sends that same transaction when resumed. Cut again once the treasury's
-    // mint is on chain but before it is recorded (the 3rd write: the Settings'
-    // confirmation, the mint's pending entry, the mint's confirmation).
+    // ...sends that same transaction when resumed. Then the save that records
+    // the treasury's mint fails, with the mint on chain (the 3rd write: the
+    // Settings' confirmation, the mint's pending entry, the mint's confirmation).
     writes = 0;
     cutAt = 3;
+    cutLosesWrite = true;
     await expect(run()).rejects.toThrow("cut");
     const halfway = readDeployment(path) as DemoRecord;
     expect(halfway.wallets).toBeUndefined();
