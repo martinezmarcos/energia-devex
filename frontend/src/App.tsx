@@ -97,6 +97,7 @@ export function App() {
                 providerName={providerLabel(config.config.provider.kind)}
                 network={network}
                 wallet={wallet}
+                organizations={organizations.list}
               />
             )}
             <ChainStatus provider={provider} network={network} settings={config.config.provider} />

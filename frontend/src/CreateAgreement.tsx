@@ -12,14 +12,14 @@ import {
 } from "./agreementForm";
 import { type CurrencyInfo, currencyInfo, formatAmount } from "./amounts";
 import type { JustOpened } from "./AgreementList";
-import { type ChainProvider, fetchChainTip } from "./chain";
+import type { ChainProvider } from "./chain";
+import { chainNow, cofiContract, signAndSend } from "./cofiActions";
 import { describeTxError } from "./cofiChain";
 import type { Network, ProviderSettings } from "./config";
 import type { CofiDeployment, DemoTreasury } from "./deployment";
 import { hashInvoice, latestPick } from "./invoice";
-import { appBlueprint } from "./protocol/app-blueprint";
 import { partyLetter } from "./protocol/agreements";
-import { CofiContract, type CofiParams, currencyUnit, MAX_PARTIES, MIN_PARTIES } from "./protocol/cofi";
+import { type CofiParams, currencyUnit, MAX_PARTIES, MIN_PARTIES } from "./protocol/cofi";
 import { formatAda, type WalletState } from "./wallet";
 
 const TREASURY_NAMES: Record<string, string> = { sponsor: "Patrocinador", community: "Comunidad" };
@@ -128,27 +128,11 @@ export function CreateAgreement({
     if (!result.ok || connected === null || busy) return;
     setStep({ kind: "building" });
     try {
-      const ref = deployment.referenceScript;
-      const referenceScript =
-        ref === undefined
-          ? undefined
-          : (await provider.fetchUTxOs(ref.txHash, ref.outputIndex)).find((u) => u.input.outputIndex === ref.outputIndex);
-      const contract = new CofiContract({
-        provider,
-        network,
-        wallet: connected.api,
-        settings: deployment.settings,
-        blueprint: appBlueprint,
-        referenceScript,
-      });
-      // The chain's time, not the browser's: the validity range starts there.
-      const now = (await fetchChainTip(provider, settings.kind)).time;
-      const opened = await contract.openAgreement(result.terms, now);
-      setStep({ kind: "signing" });
-      await opened.built.sign();
-      setStep({ kind: "sending" });
-      await opened.built.submit();
-      onOpened({ agreementId: opened.agreementId, txHash: opened.built.txHash });
+      const ctx = { provider, providerKind: settings.kind, network, deployment, api: connected.api };
+      const contract = await cofiContract(ctx);
+      const opened = await contract.openAgreement(result.terms, await chainNow(ctx));
+      const txHash = await signAndSend(opened.built, (kind) => setStep({ kind }));
+      onOpened({ agreementId: opened.agreementId, txHash });
     } catch (error) {
       setStep({ kind: "failed", message: describeTxError(error, connected.wallet.name) });
     }

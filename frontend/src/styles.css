@@ -973,6 +973,248 @@ code {
 }
 
 
+/* Detail: one agreement, its balances, its countdown and what can be done. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.agreement-link {
+  text-decoration: none;
+}
+
+.agreement-link:hover {
+  text-decoration: underline;
+}
+
+.detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.detail-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.detail-progress-figure {
+  margin: 0 0 0.6rem;
+  font-size: var(--step-1);
+}
+
+.detail-progress-figure strong {
+  font-family: var(--display);
+  font-size: var(--step-4);
+  font-weight: 700;
+  font-variation-settings: "wdth" 78, "opsz" 96;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.meter {
+  height: 0.9rem;
+  border-radius: 999px;
+  background: var(--page);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--pine);
+  transition: width 0.6s ease;
+}
+
+.countdown {
+  padding: 1.1rem 1.25rem;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.countdown p {
+  margin: 0;
+}
+
+.countdown-label {
+  font-size: var(--step--1);
+  opacity: 0.8;
+}
+
+.countdown-clock {
+  font-family: var(--display);
+  font-size: var(--step-3);
+  font-weight: 700;
+  font-variation-settings: "wdth" 78, "opsz" 96;
+  font-variant-numeric: tabular-nums;
+  color: var(--sun);
+  line-height: 1.1;
+}
+
+.countdown-date {
+  font-size: var(--step--1);
+  opacity: 0.8;
+}
+
+.countdown-over {
+  background: var(--brick-wash);
+  color: var(--brick);
+}
+
+.countdown-over .countdown-clock {
+  color: var(--brick);
+}
+
+.detail-section {
+  margin-top: 2rem !important;
+}
+
+.parties-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.parties-table th,
+.parties-table td {
+  padding: 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.parties-table thead th {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.parties-table tbody th {
+  font-weight: 700;
+}
+
+.parties-table td:last-child {
+  text-align: right;
+}
+
+.cell-note,
+.party-address {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 400;
+}
+
+.party-address {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.supplier-row th,
+.supplier-row td {
+  border-bottom: 0;
+}
+
+.detail-actions {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.25rem;
+  border-radius: 12px;
+  background: var(--page);
+}
+
+.detail-actions .button-primary {
+  min-height: 3rem;
+  padding: 0.5rem 1.4rem;
+}
+
+.receipt {
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.4rem;
+  border: 2px solid var(--pine);
+  border-radius: 12px;
+}
+
+.receipt h2 {
+  margin: 0 0 0.3rem;
+}
+
+.receipt code {
+  overflow-wrap: anywhere;
+}
+
+.detail-terms {
+  margin-top: 1.5rem;
+}
+
+.detail-terms summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.detail-terms .agreement-facts {
+  margin-top: 0.9rem;
+}
+
+.history {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding-left: 1.3rem;
+}
+
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  align-items: baseline;
+}
+
+.history .cell-note {
+  display: inline;
+}
+
+@media (max-width: 720px) {
+  .detail-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .parties-table thead {
+    display: none;
+  }
+
+  .parties-table tr {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .parties-table th,
+  .parties-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .parties-table td:last-child {
+    text-align: left;
+  }
+}
+
 @media (max-width: 720px) {
   .shell {
     padding: 0 1rem 3rem;
@@ -1025,4 +1267,9 @@ code {
   .tip div:first-child {
     grid-column: 1 / -1;
   }
+}
+
+.cell-note-error {
+  color: var(--brick);
+  font-weight: 700;
 }
