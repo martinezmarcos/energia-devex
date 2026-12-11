@@ -15,10 +15,19 @@ export type InstalledWallet = {
   icon: string;
 };
 
-/** What the app reads from a connected wallet. Mesh's BrowserWallet fits it. */
+/**
+ * What the app reads from a connected wallet, and how it signs. Mesh's
+ * BrowserWallet fits it, and it is the payer of the app's transactions.
+ */
 export type WalletApi = Pick<
   BrowserWallet,
-  "getNetworkId" | "getChangeAddress" | "getUsedAddresses" | "getUnusedAddresses" | "getLovelace" | "getUtxos"
+  | "getNetworkId"
+  | "getChangeAddress"
+  | "getUsedAddresses"
+  | "getUnusedAddresses"
+  | "getLovelace"
+  | "getUtxos"
+  | "signTx"
 >;
 
 export type WalletAccount = {

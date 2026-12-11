@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import type { Asset, BuiltTx, MeshWallet } from "@meshsdk/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { checkDraft, emptyParty, toDateTimeLocal } from "../agreementForm";
+import { ADA_INFO } from "../amounts";
 import { testBlueprint } from "./blueprint.fixture";
 import { agreementStatus, plutusAddressFromBech32 } from "./agreements";
 import { ADA, CofiContract } from "./cofi";
@@ -138,5 +140,41 @@ const quantityOf = (amount: Asset[], unit: string): bigint =>
     expect(await balanceAt(feeAddress, "lovelace"), "fee address").toBe(2_500_000n);
     await expect(opener.fetchAgreement(opened.agreementId)).rejects.toThrow(/is not live/);
     expect(await opener.listAgreements()).toEqual([]);
+  }, 600_000);
+
+  // The create screen's path: the form's draft, checked against the terms read
+  // from the chain, opens an agreement whose deposits are the ones it previewed.
+  it("create screen: draft → open → listed with the previewed deposits", async () => {
+    const { params } = await opener.fetchParams();
+    const now = await chainTime(provider);
+    const supplier = (await freshWallet(net, false)).address;
+    const result = checkDraft(
+      {
+        supplier,
+        currency: "lovelace",
+        parties: orgs.map((o, i) => ({
+          ...emptyParty(`org${i}`),
+          amount: i === 0 ? "300,5" : "99",
+          refundTo: o.address,
+        })),
+        deadline: toDateTimeLocal(now + 2 * 3_600_000),
+        invoice: { name: "factura.pdf", size: 1, sha256: createHash("sha256").update("screen").digest("hex") },
+      },
+      {
+        params,
+        currencies: [ADA_INFO],
+        treasuries: orgs.map((o, i) => ({ role: `org${i}`, ...o.org.identity })),
+        now,
+        networkId: 0,
+      },
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+
+    const opened = await opener.openAgreement(result.terms, now);
+    await submit(opened.built, [], opener.script.address);
+    const listed = (await opener.listAgreements()).find((a) => a.datum.agreementId === opened.agreementId);
+    expect(listed?.datum.parties.map((p) => p.amount + p.fee)).toEqual(result.preview.parties.map((p) => p.deposit));
+    expect(listed?.datum.invoiceHash).toBe(result.terms.invoiceHash);
+    expect(agreementStatus(listed!.datum, now).state).toBe("open");
   }, 600_000);
 });
