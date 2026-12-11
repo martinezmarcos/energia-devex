@@ -10,8 +10,9 @@
 #   just test   SELF-CONTAINED: starts a throwaway devnet, runs the integration
 #               test against it, then tears it down — all in one command, no
 #               `just dev` needed first. Requires yaci-devkit on PATH.
-#   just dev    start a PERSISTENT devnet (for iterating with off-chain
-#               create/redeem) and write its connection details into ../.env
+#   just dev    start a PERSISTENT devnet (for iterating on transactions with
+#               the off-chain `deploy devnet` / `demo devnet`) and write its
+#               connection details into ../.env
 #               (INDEXER_URL / INDEXER_PORT / YACI_ADMIN_URL). Off-chain
 #               components read those and connect automatically.
 

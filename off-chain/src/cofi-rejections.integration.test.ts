@@ -35,7 +35,7 @@ import {
   settlePayments,
   TX_TTL_MS,
 } from "./cofi.js";
-import { hasBundledBlueprint, LANGUAGE_VERSION } from "./contract.js";
+import { hasBundledBlueprint, LANGUAGE_VERSION } from "./blueprint.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { chainTime, paymentKeyHash, settingsRefFor } from "./settings.js";
 import { launchWalletSettings, mintSmartWallet, OrgWallet } from "./wallets.js";

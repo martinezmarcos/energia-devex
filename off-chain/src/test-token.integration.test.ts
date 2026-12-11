@@ -5,9 +5,8 @@ import { mint, TxBuilder, TxError, type UTxO } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { ADA, decodeCofiSettings, launchCofiSettings } from "./cofi.js";
-import { findSettingsUtxo } from "./contract.js";
 import { waitForTx } from "./node.js";
-import { paymentKeyHash, settingsRefFor } from "./settings.js";
+import { findSettingsUtxo, paymentKeyHash, settingsRefFor } from "./settings.js";
 import { demoCofiParams, mintTestToken, parseTokenAmount, testTokenFor } from "./test-token.js";
 import { createOrg, devnet, freshWallet, signAndSubmit } from "./testing/devnet.js";
 import { OrgWallet } from "./wallets.js";

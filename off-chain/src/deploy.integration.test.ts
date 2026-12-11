@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { cofiScript } from "./agreements.js";
 import { ADA, CofiContract, decodeCofiSettings } from "./cofi.js";
-import { findSettingsUtxo, hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import {
   chainRunners,
   type DeploymentRecord,
@@ -22,7 +22,7 @@ import {
   writeDeployment,
 } from "./deploy.js";
 import { waitForTx } from "./node.js";
-import { paymentKeyHash, settingsRefFor } from "./settings.js";
+import { findSettingsUtxo, paymentKeyHash, settingsRefFor } from "./settings.js";
 import { demoCofiParams, testTokenFor } from "./test-token.js";
 import { devnet, freshWallet } from "./testing/devnet.js";
 

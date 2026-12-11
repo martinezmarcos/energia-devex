@@ -12,7 +12,7 @@ import {
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
-import { type Blueprint, findValidator, LANGUAGE_VERSION } from "./contract.js";
+import { type Blueprint, findValidator, LANGUAGE_VERSION } from "./blueprint.js";
 import {
   address,
   bool,
@@ -33,8 +33,8 @@ export { plutusAddressFromBech32 } from "./plutus-data.js";
 
 // Read side of the co-financing protocol `cofi` (spec/cofi.md): list the live
 // agreements, decode their datum, derive their state and the actions it
-// allows, and rebuild an agreement's history for receipts. Like ./contract.ts,
-// this module has no Node-only dependencies, so a frontend can import it.
+// allows, and rebuild an agreement's history for receipts. This module
+// has no Node-only dependencies, so a frontend can import it.
 //
 // The chain is read through a Mesh `IFetcher`, so any provider works
 // (Blockfrost, Koios, Yaci Store); which one is chosen from the environment in

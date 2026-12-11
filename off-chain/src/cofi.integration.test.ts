@@ -23,7 +23,7 @@ import {
   plutusAddressFromBech32,
 } from "./agreements.js";
 import { ADA, CofiContract, currencyUnit, launchCofiSettings } from "./cofi.js";
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork, waitForTx } from "./node.js";
 import { chainTime, paymentKeyHash, settingsRefFor } from "./settings.js";
 import {
@@ -46,7 +46,7 @@ import {
 //
 // Variants: ADA, the test stablecoin (tUSD), and three parties.
 //
-// Like ./contract.integration.test.ts it runs ONLY when a devnet is live
+// It runs ONLY when a devnet is live
 // (INDEXER_URL, written to ../.env by `just -f devnet/Justfile dev` or exported
 // by the devnet component's ephemeral `just test`) and the on-chain blueprint
 // was bundled (cofi comes from it). Test files run one at a time

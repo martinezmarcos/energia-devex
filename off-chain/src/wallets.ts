@@ -25,13 +25,14 @@ import {
   type WalletParams,
 } from "@contracts-library/meshjs";
 
-import { findSettingsUtxo, type SettingsRef } from "./contract.js";
 import {
   constrIndex,
+  findSettingsUtxo,
   paymentKeyHash,
   type SettingsDeployment,
   type SettingsInput,
   settingsParams,
+  type SettingsRef,
 } from "./settings.js";
 
 // Organization wallets for cofi agreements, driven through
