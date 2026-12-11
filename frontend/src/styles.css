@@ -79,7 +79,7 @@ code {
 /* Masthead: the brand on the left, the network it reads on the right. */
 .masthead {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 0.25rem 1.25rem;
   padding: 1.5rem 0 1.25rem;
@@ -136,6 +136,144 @@ code {
 
 .network-badge strong {
   font-weight: 700;
+}
+
+/* The wallet: the only filled button on the page until someone connects. */
+.wallet {
+  position: relative;
+}
+
+.wallet-button,
+.button,
+.wallet-list button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.wallet-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.wallet-button:hover,
+.button:hover,
+.wallet-list button:hover {
+  border-color: var(--pine);
+}
+
+.wallet-button-disconnected {
+  border-color: var(--pine);
+  background: var(--pine);
+  color: var(--surface);
+  font-weight: 700;
+}
+
+.wallet-button-disconnected:hover {
+  background: var(--ink);
+}
+
+.wallet-button-mainnet {
+  border-color: var(--brick);
+  color: var(--brick);
+}
+
+.wallet-button img,
+.wallet-list img {
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 4px;
+}
+
+.wallet-button strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-address {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.wallet-menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(23rem, calc(100vw - 2rem));
+  padding: 1.1rem 1.25rem 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(23, 49, 43, 0.16);
+}
+
+.wallet-menu p {
+  margin: 0 0 0.9rem;
+}
+
+.wallet-menu > p:last-child {
+  margin-bottom: 0;
+}
+
+.wallet-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wallet-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.wallet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.account {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.1rem;
+}
+
+.account dt {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.account dd {
+  margin: 0;
+}
+
+.account-address {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .content {
@@ -272,6 +410,96 @@ code {
   color: var(--brick);
 }
 
+.notice-warn {
+  background: var(--amber-wash);
+  color: var(--amber-ink);
+}
+
+/* Roles: one choice of three, each with what this wallet can do in it. */
+.roles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.notice + .roles {
+  margin-top: 1.25rem;
+}
+
+.roles legend {
+  margin-bottom: 1.25rem;
+  padding: 0;
+  color: var(--ink-soft);
+}
+
+.role {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto 1fr;
+  gap: 0.3rem 0.65rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.role:hover {
+  border-color: var(--pine);
+}
+
+.role:has(input:checked) {
+  border-color: var(--pine);
+  box-shadow: inset 0 0 0 1px var(--pine);
+}
+
+.role:has(input:focus-visible) {
+  outline: 3px solid var(--pine);
+  outline-offset: 3px;
+}
+
+.role input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  align-self: center;
+  accent-color: var(--pine);
+  outline: none;
+}
+
+.role-name {
+  font-family: var(--display);
+  font-size: var(--step-1);
+  font-weight: 650;
+  font-variation-settings: "wdth" 90, "opsz" 48;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.role-does,
+.access {
+  grid-column: 1 / -1;
+  line-height: 1.45;
+}
+
+.access {
+  align-self: end;
+  margin-top: 0.6rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.access-yes {
+  color: var(--pine);
+  font-weight: 700;
+}
+
+.access-no {
+  color: var(--brick);
+}
+
 /* Setup: what to fill in before the app can read the chain. */
 .setup {
   border-color: var(--brick);
@@ -280,6 +508,10 @@ code {
 .setup-lead {
   margin: 0.6rem 0 1.25rem;
   color: var(--ink-soft);
+}
+
+.setup-lead:last-child {
+  margin-bottom: 0;
 }
 
 .problems {
@@ -348,6 +580,25 @@ code {
 
   .network-badge {
     justify-self: end;
+  }
+
+  .wallet {
+    grid-column: 1 / -1;
+    margin-top: 0.75rem;
+  }
+
+  .wallet-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .wallet-menu {
+    left: 0;
+    width: auto;
+  }
+
+  .roles {
+    grid-template-columns: 1fr;
   }
 
   .panel {

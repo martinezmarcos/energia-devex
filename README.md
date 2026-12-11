@@ -39,6 +39,38 @@ Without a key the app still opens and says which variable to fill in.
 Every `VITE_` value, the key included, ends up in the JavaScript the browser
 downloads. Use a key that only serves preprod.
 
+### Connect a wallet
+
+The app connects any CIP-30 wallet; Eternl and Lace are the ones it suggests.
+Put the wallet on preprod first. The app blocks a wallet on mainnet. CIP-30
+does not tell one test network from another, so the app also warns when preprod
+does not know the wallet's funds.
+
+Each person picks a role: sponsor, community or supplier. Reserving a share
+needs a wallet that is a member of that organization's treasury. The app checks
+this on chain, against the members in the treasury's Settings. It finds the
+treasuries in the deployment file (`VITE_COFI_DEPLOYMENT`), under `wallets`:
+
+```json
+{
+  "wallets": {
+    "sponsor": {
+      "policyId": "<wallet policy>",
+      "nftName": "<wallet NFT name, hex>",
+      "settings": {
+        "policyId": "<settings policy>",
+        "tokenName": "<settings NFT name, hex>",
+        "address": "addr_test1…"
+      }
+    },
+    "community": { "…": "the same fields" }
+  }
+}
+```
+
+The off-chain's `walletIdentity` and `walletSettingsRef` return these values.
+They are all public.
+
 ## Test stablecoin (tUSD)
 
 `tUSD` is a test token with no value. It exists only to show agreements

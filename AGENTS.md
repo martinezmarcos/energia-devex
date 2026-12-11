@@ -74,7 +74,12 @@ its own `frontend/.env` (copy `.env.example`):
 - the network: preprod or preview, never mainnet;
 - the provider: Demeter's Blockfrost-compatible API, or Koios through the dev
   server's `/koios` proxy, since Koios sends no CORS headers;
-- the path of the cofi deployment JSON.
+- the path of the cofi deployment JSON, whose `wallets` entry names the two demo
+  treasuries (format in the README, *Connect a wallet*).
+
+People connect their own CIP-30 wallet (`src/wallet.ts`, a store outside React).
+The app refuses mainnet. It reads treasury membership from the chain
+(`src/organizations.ts`), never from the deployment file.
 
 Values prefixed `VITE_` are compiled into the browser bundle. It uses
 `@meshsdk/core` pinned to the off-chain version. It does not use
