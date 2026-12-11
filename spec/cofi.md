@@ -513,6 +513,21 @@ mock transaction's agreement output into the next validator call. The deposit
 amount properties exercise both ADA and native tokens. The fee split property
 generates amounts for two to five parties.
 
+On a devnet (SCRUM-34), `off-chain/src/cofi-rejections.integration.test.ts`
+sends cases 5, 12, 13 and 16 to a real Yaci node. The off-chain builders refuse
+these transactions before building them, so the test puts them together by
+hand from the same parts. Each one is tried twice. Built with Mesh's local
+evaluator, it fails with the `cofi` spend as the only failing script. Built
+with a fixed execution budget, signed and submitted, the node refuses it. In
+both cases the agreement UTxO, its datum and the balances involved stay the
+same. The same hand-built transactions are accepted once the rule holds
+(every share in, the deadline reached). That shows the rejection comes from
+the rule, not from how the transaction was put together. Refund is tried with a
+lower bound before the deadline and with no lower bound. The node's error
+(`ValidationTagMismatch ... PlutusFailure`) names the spend of the agreement
+UTxO as the only failing script, but not the check: the blueprint is built
+without traces.
+
 ### 8.3 Assumptions and accepted risks
 
 - **Wallet members are trusted with their own funds.** `cofi` checks that the
