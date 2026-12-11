@@ -1,6 +1,7 @@
 {
   "name": "energia-devex-off-chain",
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "description": "Off-chain cofi + contracts-library bindings for energia-devex, importable as a library",
   "type": "module",
   "main": "./dist/index.js",

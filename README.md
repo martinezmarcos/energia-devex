@@ -37,10 +37,10 @@ reconciled later.
 
 ## Team
 
-| Name | Role | GitHub |
-|---|---|---|
-| `<NAME>` | `<ROLE>` | `<@handle>` |
-| `<NAME>` | `<ROLE>` | `<@handle>` |
+| Name | GitHub |
+|---|---|
+| Marcos Martinez Jaime | [martinezmarcos](https://github.com/martinezmarcos) |
+| Ignacio Aristegui | [nachitoooo](https://github.com/nachitoooo) |
 
 ## How it works
 
@@ -385,4 +385,4 @@ repository (`08bfcbf`) is the project exactly as `cardano-init` generated it;
 
 ## License
 
-`<PENDING: license decision>`
+[Apache License 2.0](LICENSE), the same license as ContractsLibrary and MeshJS.
