@@ -1,0 +1,179 @@
+import { deserializeAddress, resolveScriptHash, serializeData } from "@meshsdk/core";
+import {
+  settingsDatumToData,
+  settingsScript,
+  type WalletConfig,
+  walletConfigToData,
+} from "@contracts-library/meshjs";
+import { describe, expect, it } from "vitest";
+
+import { ADA, cofiParamsToData } from "./cofi";
+import { plutusAddressFromBech32 } from "./plutus-data";
+import {
+  type SettingsDeployment,
+  settingsParams,
+  settingsRefFor,
+} from "./settings";
+import {
+  decodeWalletConfig,
+  DEFAULT_WALLET_TOKEN_NAME,
+  smartWalletParams,
+  type SmartWalletDeployment,
+  validateWalletConfig,
+  walletDatumFor,
+  walletIdentity,
+  walletSettingsRef,
+  walletSettingsScript,
+} from "./wallets";
+
+// Offline: wallet script derivation, config validation and datum encoding are
+// pure. No network and no blueprint.
+const ZERO_TX = "0".repeat(64);
+const KEY_A = "0".repeat(56);
+const KEY_B = "1".repeat(56);
+const KEY_C = "2".repeat(56);
+
+const SETTINGS: SettingsDeployment = {
+  seedUtxo: { txHash: ZERO_TX, outputIndex: 0 },
+  authKeyHash: KEY_A,
+  applyDelay: 0,
+};
+
+const DEPLOYMENT: SmartWalletDeployment = {
+  settings: SETTINGS,
+  seedUtxo: { txHash: ZERO_TX, outputIndex: 1 },
+  adminKeyHash: KEY_A,
+  walletTokenName: DEFAULT_WALLET_TOKEN_NAME,
+};
+
+describe("validateWalletConfig", () => {
+  it.each<[string, WalletConfig]>([
+    ["1-of-1", { members: [KEY_A], threshold: 1 }],
+    ["2-of-3", { members: [KEY_A, KEY_B, KEY_C], threshold: 2 }],
+  ])("accepts %s", (_, config) => {
+    expect(() => validateWalletConfig(config)).not.toThrow();
+  });
+
+  it.each<[string, WalletConfig]>([
+    ["no members", { members: [], threshold: 1 }],
+    ["threshold 0", { members: [KEY_A], threshold: 0 }],
+    ["threshold above members", { members: [KEY_A, KEY_B], threshold: 3 }],
+    ["fractional threshold", { members: [KEY_A, KEY_B], threshold: 1.5 }],
+    ["duplicate member", { members: [KEY_A, KEY_A], threshold: 1 }],
+    ["55-char key hash", { members: ["0".repeat(55)], threshold: 1 }],
+    ["non-hex key hash", { members: ["z".repeat(56)], threshold: 1 }],
+    ["uppercase key hash", { members: ["A".repeat(56)], threshold: 1 }],
+  ])("rejects %s", (_, config) => {
+    expect(() => validateWalletConfig(config)).toThrow(/WalletConfig/);
+  });
+});
+
+describe("walletIdentity", () => {
+  it("derives the Party fields and a stakeless script address on a test network", () => {
+    const id = walletIdentity(DEPLOYMENT, 0);
+    expect(id.policyId).toMatch(/^[0-9a-f]{56}$/);
+    expect(id.nftName).toBe(DEFAULT_WALLET_TOKEN_NAME);
+    expect(id.address.startsWith("addr_test")).toBe(true);
+    const parsed = deserializeAddress(id.address);
+    expect(parsed.scriptHash).toBe(id.policyId);
+    expect(parsed.stakeCredentialHash).toBe("");
+  });
+
+  it("uses a mainnet address on network 1 with the same policy id", () => {
+    const test = walletIdentity(DEPLOYMENT, 0);
+    const main = walletIdentity(DEPLOYMENT, 1);
+    expect(main.address.startsWith("addr1")).toBe(true);
+    expect(main.policyId).toBe(test.policyId);
+  });
+
+  it.each<[string, SmartWalletDeployment]>([
+    ["seed output index", { ...DEPLOYMENT, seedUtxo: { txHash: ZERO_TX, outputIndex: 2 } }],
+    ["admin key hash", { ...DEPLOYMENT, adminKeyHash: KEY_B }],
+    [
+      "settings seed",
+      { ...DEPLOYMENT, settings: { ...SETTINGS, seedUtxo: { txHash: ZERO_TX, outputIndex: 5 } } },
+    ],
+    ["wallet token name", { ...DEPLOYMENT, walletTokenName: "4f54484552" }],
+  ])("binds the policy id to its %s", (_, other) => {
+    expect(walletIdentity(other, 0).policyId).not.toBe(walletIdentity(DEPLOYMENT, 0).policyId);
+  });
+});
+
+describe("wallet Settings instance", () => {
+  it("uses the untyped settings variant, not the typed one", () => {
+    const ref = walletSettingsRef(SETTINGS, 0);
+    expect(ref.policyId).not.toBe(settingsRefFor(SETTINGS, 0).policyId);
+    const untyped = settingsScript(settingsParams(SETTINGS));
+    expect(ref.policyId).toBe(resolveScriptHash(untyped.code, untyped.version));
+  });
+
+  it("parameterises the wallet by its Settings policy", () => {
+    expect(smartWalletParams(DEPLOYMENT).settingsPolicy).toBe(
+      walletSettingsRef(SETTINGS, 0).policyId,
+    );
+  });
+});
+
+describe("decodeWalletConfig", () => {
+  it("round-trips a 2-of-3 WalletConfig through the Settings datum", () => {
+    const config: WalletConfig = { members: [KEY_A, KEY_B, KEY_C], threshold: 2 };
+    const cbor = serializeData(
+      settingsDatumToData({ current: walletConfigToData(config), next: null, nextApply: null }),
+    );
+    expect(decodeWalletConfig(cbor)).toEqual(config);
+  });
+
+  it("rejects a ProtocolSettings datum", () => {
+    // The protocol instance's real value, `ProtocolSettings { params }`; any
+    // bech32 address serves as the fee address.
+    const feeAddress = settingsRefFor(SETTINGS, 0).address;
+    const cbor = serializeData(
+      settingsDatumToData({
+        current: cofiParamsToData({
+          feeBps: 25,
+          feeAddress: plutusAddressFromBech32(feeAddress),
+          maxDuration: 7_776_000_000,
+          currencies: [{ currency: ADA, feeMin: 2_000_000n }],
+        }),
+        next: null,
+        nextApply: null,
+      }),
+    );
+    expect(() => decodeWalletConfig(cbor)).toThrow("Settings value is not a WalletConfig");
+  });
+});
+
+describe("walletDatumFor", () => {
+  const identity = walletIdentity(DEPLOYMENT, 0);
+  const script = walletSettingsScript(SETTINGS);
+
+  it("gives empty maps without delegates", () => {
+    expect(walletDatumFor(identity)).toEqual({
+      datum: { spenders: [], depositors: [] },
+      registerScripts: [],
+    });
+    expect(walletDatumFor(identity, () => [])).toEqual({
+      datum: { spenders: [], depositors: [] },
+      registerScripts: [],
+    });
+  });
+
+  it("registers one delegated spender", () => {
+    const { datum, registerScripts } = walletDatumFor(identity, () => [{ script, data: 0 }]);
+    expect(datum.spenders).toHaveLength(1);
+    expect(datum.spenders[0]!.scriptHash).toBe(resolveScriptHash(script.code, script.version));
+    expect(datum.spenders[0]!.data).toBe(0);
+    expect(datum.depositors).toEqual([]);
+    expect(registerScripts).toHaveLength(1);
+  });
+
+  it("rejects the same delegated script twice", () => {
+    expect(() =>
+      walletDatumFor(identity, () => [
+        { script, data: 0 },
+        { script, data: 1 },
+      ]),
+    ).toThrow(/unique/);
+  });
+});
+

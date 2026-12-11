@@ -79,6 +79,13 @@ its own `frontend/.env` (copy `.env.example`):
   treasuries (format in the README, *Connect a wallet*).
 
 People connect their own CIP-30 wallet (`src/wallet.ts`, a store outside React).
+The app builds its own cofi transactions (`src/protocol/`: open, deposit,
+settle, refund, listing): a port of the off-chain builders, without the deploy
+and setup ones, never an import of `off-chain/`. The cofi script comes from
+`blueprint/plutus.json` through `virtual:cofi-blueprint` (null while it is
+missing); Smart Wallet and Settings come from `@contracts-library/meshjs`,
+pinned to the off-chain version. Its devnet e2e
+(`src/protocol/cofi.integration.test.ts`) runs in the devnet's `just test`.
 The app refuses mainnet. It reads treasury membership from the chain
 (`src/organizations.ts`), never from the deployment file.
 
