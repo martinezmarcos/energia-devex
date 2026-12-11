@@ -587,6 +587,36 @@ Every flow checks the following:
 - The token is burned: the mint history shows +1 at Open and −1 at Settle.
 - The history (§6) reads `paid`, with the deposits in their order.
 
+`off-chain/src/cofi-refund.integration.test.ts` runs the Refund flows
+(SCRUM-33) with the same Settings and two 1-of-1 organizations (A and B). Each
+flow opens a 1,000 invoice (A 800, B 200) whose deadline is 60 seconds after
+the chain's time, deposits before it, waits until the chain is past the
+deadline and refunds. The keeper that pays Refund is the operational wallet,
+not the opener, so Refund is shown to be permissionless and the opener's
+balance moves by exactly `base`:
+
+| Currency | Shares | Deposited before the deadline |
+|---|---|---|
+| ADA | A 800, B 200 | A |
+| ADA | A 800, B 200 | A, B (nobody settles) |
+| tUSD | A 800, B 200 | A |
+
+Every flow checks the following:
+
+- Before the deadline, the agreement is `partial` (or `ready`) and the builder
+  refuses Refund. After it, the agreement is `expired`, its only action is
+  Refund, and the builder refuses a Deposit (or a Settle).
+- Each party that deposited receives exactly `amount + fee_i` of the currency
+  at its `refund_to`: the fee is not charged. On a token agreement, that
+  output also carries some lovelace for the min-UTxO, which the keeper pays.
+- A party that did not deposit receives nothing.
+- The opener gets exactly `base` back.
+- The Smart Wallets do not change with Refund.
+- The supplier and the fee address receive nothing.
+- The history (§6) reads `refunded`, with the deposits in their order. Its
+  payouts go only to the depositors' `refund_to` and to the opener.
+- The token is burned: the mint history shows +1 at Open and −1 at Refund.
+
 ## 9. Interaction with ContractsLibrary v0.2.0
 
 ### 9.1 Smart Wallet
