@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import deployment, { path as deploymentPath } from "virtual:cofi-deployment";
 
 import {
@@ -7,6 +7,7 @@ import {
   fetchChainTip,
   type ChainProvider,
   type ChainTip,
+  REFRESH_MS,
 } from "./chain";
 import {
   type ConfigProblem,
@@ -16,16 +17,28 @@ import {
   type ProviderSettings,
   readConfig,
 } from "./config";
-
-/** How often the app reads the chain again (the agreement list uses the same pace). */
-const REFRESH_MS = 20_000;
+import { type Organization, readOrganizations } from "./organizations";
+import { RolePanel } from "./RolePanel";
+import { useWallet } from "./useWallet";
+import type { InstalledWallet } from "./wallet";
+import { WalletMenu } from "./WalletMenu";
 
 const config = readConfig(import.meta.env);
+const provider = config.ok ? createProvider(config.config.provider) : null;
+
+const organizations: { list: Organization[]; error?: string } = (() => {
+  try {
+    return { list: readOrganizations(deployment) };
+  } catch (error) {
+    return { list: [], error: (error as Error).message };
+  }
+})();
 
 const formatInt = new Intl.NumberFormat("es-AR");
 
 export function App() {
   const network = config.ok ? config.config.network : config.network;
+  const wallet = useWallet();
   return (
     <div className="shell">
       <header className="masthead">
@@ -35,13 +48,26 @@ export function App() {
         </a>
         <p className="brand-line">Cofinanciamiento de facturas entre instituciones</p>
         <NetworkBadge network={network} />
+        <WalletMenu state={wallet} network={network} />
       </header>
 
       <main className="content">
-        {config.ok ? (
-          <ChainStatus network={config.config.network} settings={config.config.provider} />
+        {wallet.kind === "mainnet" && <MainnetNotice wallet={wallet.wallet} network={network} />}
+        {config.ok && provider !== null ? (
+          <>
+            {wallet.kind === "connected" && (
+              <RolePanel
+                state={wallet}
+                network={network}
+                provider={provider}
+                settings={config.config.provider}
+                organizations={organizations.list}
+              />
+            )}
+            <ChainStatus provider={provider} network={network} settings={config.config.provider} />
+          </>
         ) : (
-          <MissingConfig provider={config.provider} problems={config.problems} />
+          !config.ok && <MissingConfig provider={config.provider} problems={config.problems} />
         )}
         <DeploymentStatus />
       </main>
@@ -64,6 +90,18 @@ function NetworkBadge({ network }: { network: Network }) {
     <p className="network-badge">
       Red de prueba <strong>{network}</strong>
     </p>
+  );
+}
+
+function MainnetNotice({ wallet, network }: { wallet: InstalledWallet; network: Network }) {
+  return (
+    <section className="panel setup" aria-labelledby="mainnet-title" role="alert">
+      <h1 id="mainnet-title">Tu wallet está en mainnet</h1>
+      <p className="setup-lead">
+        cofi solo corre en redes de prueba, así que no la usa. Cambiá {wallet.name} a {network}: la app lo
+        detecta sola.
+      </p>
+    </section>
   );
 }
 
@@ -110,8 +148,15 @@ function useAge(time: number | undefined): number | undefined {
   return time === undefined ? undefined : Math.max(0, Math.round((now - time) / 1000));
 }
 
-function ChainStatus({ network, settings }: { network: Network; settings: ProviderSettings }) {
-  const provider = useMemo(() => createProvider(settings), [settings]);
+function ChainStatus({
+  provider,
+  network,
+  settings,
+}: {
+  provider: ChainProvider;
+  network: Network;
+  settings: ProviderSettings;
+}) {
   const state = useChainTip(provider, settings);
   const name = providerLabel(settings.kind);
   const tip = state.kind === "ok" ? state.tip : state.kind === "error" ? state.last : undefined;
@@ -238,6 +283,7 @@ function DeploymentStatus() {
           Despliegue cargado de <code>{deploymentPath}</code>.
         </p>
       )}
+      {organizations.error !== undefined && <p className="notice notice-error">{organizations.error}</p>}
     </section>
   );
 }
