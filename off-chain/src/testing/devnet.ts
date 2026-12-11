@@ -39,7 +39,7 @@ export async function poll<T>(
   throw new Error("timed out waiting for the devnet to reach the expected state");
 }
 
-/** A fresh wallet (faucet-funded unless `fund` is false) and the devnet's network. */
+/** A fresh wallet (faucet-funded unless `fund` is false), its mnemonic and the devnet's network. */
 export async function freshWallet({ provider, indexerUrl, adminUrl }: Devnet, fund = true) {
   const brewed = MeshWallet.brew();
   const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
@@ -72,7 +72,7 @@ export async function freshWallet({ provider, indexerUrl, adminUrl }: Devnet, fu
     },
     provider,
   );
-  return { wallet, address, network };
+  return { wallet, address, network, words };
 }
 
 /** Launch the wallet Settings (1-of-1), mint the Smart Wallet, and fund it. */

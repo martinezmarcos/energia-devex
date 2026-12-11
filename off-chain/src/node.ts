@@ -24,9 +24,27 @@ import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
 
-// Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
-const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+/** Demeter's Blockfrost-compatible port for `network`, without the key. */
+export const defaultDemeterUrl = (network: Network) =>
+  `https://cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
+
+/**
+ * Demeter authenticates by the key in the hostname: https://<key>.<host>/api/v0.
+ * `baseUrl` is the port's URL without the key (DEMETER_URL); a trailing "/" is
+ * dropped. The result carries the key, so never print it.
+ */
+export function demeterUrl(baseUrl: string, key: string): string {
+  const url = new URL(baseUrl);
+  return `${url.protocol}//${key}.${url.host}${url.pathname.replace(/\/+$/, "")}`;
+}
+
+const isHttpUrl = (text: string): boolean => {
+  try {
+    return ["http:", "https:"].includes(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+};
 
 // Koios's public instance per network (https://<name>.koios.rest/api/v1).
 const KOIOS_NETWORKS: Record<Network, KoiosSupportedNetworks> = {
@@ -43,7 +61,9 @@ const KOIOS_NETWORKS: Record<Network, KoiosSupportedNetworks> = {
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • else DEMETER_API_KEY set → Demeter's Blockfrost-compatible API.
+//   • else DEMETER_API_KEY set → Demeter's Blockfrost-compatible API, at
+//     DEMETER_URL (the port's URL without the key) or, by default, the
+//     network's dmtr.host port.
 //   • else KOIOS_API_KEY set → Koios. Mesh's KoiosProvider always sends a
 //     bearer token, and Koios rejects an empty one, so the free key is
 //     required (https://koios.rest/Profile.html).
@@ -72,7 +92,8 @@ export type EnvResult =
  * already set in `process.env`.
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Otherwise: requires DEMETER_API_KEY or KOIOS_API_KEY, and MNEMONIC.
+ * Otherwise: requires DEMETER_API_KEY or KOIOS_API_KEY, and MNEMONIC;
+ * DEMETER_URL optionally overrides the Demeter port (without the key).
  * CARDANO_NETWORK is optional (preview | preprod | mainnet; default preview).
  */
 export function loadEnv(
@@ -105,7 +126,12 @@ export function loadEnv(
       if (!apiKey) {
         missing.push("DEMETER_API_KEY or KOIOS_API_KEY (or start a local devnet: INDEXER_URL)");
       }
-      provider = { kind: "blockfrost", url: demeterUrl(knownNetwork, apiKey) };
+      const baseUrl = (process.env.DEMETER_URL ?? "").trim() || defaultDemeterUrl(knownNetwork);
+      if (!isHttpUrl(baseUrl)) missing.push("DEMETER_URL (an http(s) URL, without the key)");
+      provider = {
+        kind: "blockfrost",
+        url: apiKey && isHttpUrl(baseUrl) ? demeterUrl(baseUrl, apiKey) : "",
+      };
     }
   }
 

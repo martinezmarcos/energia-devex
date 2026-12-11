@@ -759,12 +759,122 @@ fails to build.
   §1. The ADA minimum keeps an ADA fee payout above the min-UTxO of an output
   carrying the 28-byte `agreement_id` tag.
 - **Order.** On the devnet: mint `tUSD`, fund the Smart Wallets, then launch
-  the Settings with ADA and `tUSD`. On preprod, the deploy (SCRUM-35) launches
+  the Settings with ADA and `tUSD`. On preprod, the deploy (§9.7) launches
   the Settings with the derived policy and records it in
   `deployments/preprod.json`.
 - **Changing the allowlist later** (adding or removing a currency) follows the
   library's Propose → `apply_delay` → Apply flow. The off-chain builders for
   it are not written yet.
+
+### 9.7 Off-chain: deployment (`off-chain/src/deploy.ts`)
+
+The deploy puts the protocol on a public network and records what it did in
+`deployments/<network>.json` at the repository root. The web app reads that
+file (`VITE_COFI_DEPLOYMENT`), and the demo scripts build on it.
+
+- **Run it** with `just deploy-preprod` from the root. It deploys to preprod
+  only: it refuses to start while a local devnet is configured (`INDEXER_URL`
+  in `.env`) or `CARDANO_NETWORK` is not `preprod`. The same code deploys to a
+  devnet (`just -f off-chain/Justfile deploy devnet`), which writes
+  `deployments/devnet.json`, gitignored, because a devnet restarts empty.
+- **Secrets** come from `off-chain/.env.local`, which is gitignored:
+  `MNEMONIC` (the deployer, the OPERATOR wallet on preprod) and
+  `DEMETER_API_KEY` or `KOIOS_API_KEY`. The root `.env` is committed and holds
+  no secrets. The deploy never prints the mnemonic, a key, or a provider URL
+  (the Demeter key sits in its hostname). Errors are redacted before they are
+  printed.
+- **Steps, in order.** Each one depends on the one before:
+  1. `settings`: launch the protocol Settings with `demoCofiParams` (§9.6),
+     ADA and `tUSD`, with the fee paid to the deployer's address and
+     `apply_delay = 0`. The `tUSD` policy is derived from the deployer's key,
+     so nothing has to be minted first.
+  2. `cofi`: publish the `cofi` script, parameterised by that Settings
+     instance, as a reference script. Its hash depends on the Settings NFT, so
+     it can only come after step 1. The output sits at the address of the
+     native script `any []`, which no transaction can satisfy: the reference
+     script can never be spent, by the deployer's coin selection or anyone
+     else.
+  3. `testToken`: mint 1,000,000 `tUSD` to the deployer. The deployer funds
+     the demo Smart Wallets from it later (SCRUM-36), with `OrgWallet.fund`.
+- **Idempotent.** The file is the record of what is done. A step already in
+  it is not repeated. It is verified on chain instead:
+  - `settings`: the Settings UTxO holds its NFT.
+  - `cofi`: the reference UTxO holds a script whose hash is the recorded one.
+  - `testToken`: the mint transaction is on chain.
+
+  If a recorded step is not found on chain, the deploy stops and says so: the
+  file belongs to another network or to a devnet that was reset. It never
+  replaces a recorded step silently, because the `cofi` address and every
+  agreement depend on the Settings instance.
+- **Crash safety.** Each step is written to the file as soon as its
+  transaction is submitted, before waiting for it. A run that stops while a
+  transaction is in flight finds the step in the file next time and waits for
+  that transaction instead of submitting another one.
+- **Consistency checks before any transaction.** The file's `network` is the
+  target network; its deployer address is the wallet's; and the `cofi` hash
+  derived from the current blueprint and the recorded Settings is the recorded
+  one. If the validator changed after the deploy, the deploy stops: a new
+  `cofi` is a new address, and live agreements stay at the old one.
+- **Not in the deploy** (SCRUM-36): creating and funding the demo Smart
+  Wallets and opening demo agreements. They may add their own top-level keys
+  to the file; the deploy keeps keys it does not know.
+
+#### The deployment file
+
+Amounts are decimal strings, because a token quantity can exceed 2^53.
+Addresses are bech32. Times are ISO 8601 in UTC.
+
+```json
+{
+  "version": 1,
+  "network": "preprod",
+  "networkId": 0,
+  "updatedAt": "2026-12-11T15:00:00.000Z",
+  "deployer": { "address": "addr_test1…", "keyHash": "…" },
+  "settings": {
+    "policyId": "…",
+    "tokenName": "…",
+    "address": "addr_test1…",
+    "seedUtxo": { "txHash": "…", "outputIndex": 0 },
+    "authKeyHash": "…",
+    "applyDelay": 0,
+    "params": {
+      "feeBps": 25,
+      "feeAddress": "addr_test1…",
+      "maxDurationMs": 7776000000,
+      "currencies": [
+        { "policy": "", "name": "", "feeMin": "2000000" },
+        { "policy": "…", "name": "74555344", "feeMin": "1000000" }
+      ]
+    },
+    "txHash": "…",
+    "submittedAt": "…"
+  },
+  "cofi": {
+    "scriptHash": "…",
+    "address": "addr_test1…",
+    "referenceScript": { "txHash": "…", "outputIndex": 0, "address": "addr_test1…" },
+    "submittedAt": "…"
+  },
+  "testToken": {
+    "name": "tUSD",
+    "policyId": "…",
+    "assetName": "74555344",
+    "unit": "…",
+    "decimals": 6,
+    "script": "…",
+    "minted": "1000000000000",
+    "txHash": "…",
+    "submittedAt": "…"
+  }
+}
+```
+
+- `cofi.scriptHash` is also the policy ID of every agreement token (§3).
+- `settings.params` is the value launched. A later Propose/Apply can change it
+  on chain; the chain is the source of truth for the active terms.
+- `settings.seedUtxo`, `authKeyHash` and `applyDelay` are the
+  `SettingsDeployment` that re-derives the Settings instance.
 
 ## 10. Out of scope and future work
 
@@ -827,6 +937,14 @@ Future work:
 9. **Demo terms: 0.25% with a minimum of 2 ADA or 1 tUSD** (§9.6). A
    stablecoin minimum is a round amount a payer understands. The ADA minimum
    covers the min-UTxO of the fee payout.
+10. **The cofi reference script is locked forever.** It sits at the address
+    of the native script `any []`, which nothing satisfies. A reference script
+    at the deployer's address would be spent by its next coin selection. The
+    cost is the min-UTxO of that output, a few test ADA.
+11. **The deployment file is the record, the chain is the check.** The deploy
+    skips a step recorded in `deployments/<network>.json` after it finds it on
+    chain, and stops if it does not. It never redeploys silently, because the
+    `cofi` address depends on the Settings instance.
 
 ### Open (new)
 

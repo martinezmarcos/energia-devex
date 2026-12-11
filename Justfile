@@ -49,6 +49,11 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Deploy ---
+# Deploy cofi to preprod (Settings, reference script, tUSD); safe to re-run
+deploy-preprod: build-on-chain
+    @just -f off-chain/Justfile deploy preprod
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
