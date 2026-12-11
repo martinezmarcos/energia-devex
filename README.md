@@ -21,13 +21,16 @@ parts, the invoice can end up half paid. If both shares go to a coordinator
 first, everyone depends on that person to hold the money and pay it out.
 
 Cardano has the pieces for institutional treasuries, but not the payment flow
-on top of them. AlphaGrowth's *Cardano DeFi audit* (September 2026) scores the
-ecosystem 47.5/100 on enterprise payment primitives (C5), against 100 for
-Ethereum: there are no production primitives for invoicing or accounts
-payable, and a full invoice → settlement cycle (issue, track, settle,
-reconcile) cannot be run on Cardano today. It scores multisig, smart accounts
-and treasury (C2) at 43.8/100: native multisig is widely used, but the
-operational layer of spending policies and auditable disbursements is missing.
+on top of them. AlphaGrowth's 2026 assessment of the Cardano DeFi ecosystem
+records business payment primitives as a missing capability: it found no
+production primitives for invoicing, payment tracking, purchase orders or
+accounts payable and receivable, and it lists running an invoice → settlement
+cycle (issue, track, settle, reconcile) among the things that cannot be done on
+Cardano today. It files that gap under fiat ramps, cards and payments (C5),
+where Cardano scores 47.5 out of 100 against 100 for Ethereum. On multisig,
+smart accounts and treasury tooling (C2) Cardano scores 43.8 against 93.8:
+native multisig is proven in production, but the operating layer on top of it
+(spending policies, roles, audited disbursements) is missing.
 
 `cofi` is that cycle for invoices paid by more than one organization. The
 invoice is fixed by its hash, each share is reserved from an identified
