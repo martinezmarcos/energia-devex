@@ -51,6 +51,7 @@ import {
   splitFee,
   validateCofiParams,
 } from "./cofi";
+import { ODD_DELEGATE_DATA, walletDatumWith } from "../testing/wallet-datum";
 import { testBlueprint } from "./blueprint.fixture";
 import type { Currency } from "./plutus-data";
 import { type SettingsDeployment, settingsRefFor } from "./settings";
@@ -791,6 +792,18 @@ function outputAt(built: BuiltTx, address: string) {
       .deposit(opened.agreementId, 0, { wallet: org.wallet, signers: [org.member] }, NOW + HOUR);
     expect(outputAt(built, org.identity.address).output.plutusData).toBe(datum);
     expect((await org.wallet.fetch()).datum).toEqual(DEPOSITOR_DATUM);
+  });
+
+  it("deposits from a wallet whose delegate data Mesh's Data would mangle", async () => {
+    for (const [label, data] of Object.entries(ODD_DELEGATE_DATA)) {
+      const ctx = setup([lovelace(200n * ADA_1)]);
+      const depositing = putOrg(ctx.chain, "c9", MEMBERS[0]!, [lovelace(200n * ADA_1)], walletDatumWith(data, false));
+      const opened = await open(ctx, termsFor([depositing, ctx.orgs[1]!], ADA, [80n * ADA_1, 20n * ADA_1]));
+      const built = await ctx
+        .contract(OPS)
+        .deposit(opened.agreementId, 0, { wallet: depositing.wallet, signers: [depositing.member] }, NOW + HOUR);
+      expect(outputAt(built, depositing.identity.address).output.plutusData, label).toContain(data);
+    }
   });
 
   it("refuses a wallet UTxO whose datum is not a WalletDatum", async () => {

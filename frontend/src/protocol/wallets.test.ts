@@ -8,6 +8,8 @@ import {
 } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
+import { ODD_DELEGATE_DATA, walletDatumWith } from "../testing/wallet-datum";
+
 import { ADA, cofiParamsToData } from "./cofi";
 import { plutusAddressFromBech32 } from "./plutus-data";
 import {
@@ -192,12 +194,29 @@ describe("decodeWalletDatum", () => {
 
   it("reads back what the wallet was minted with, delegates and their data included", () => {
     const cbor = serializeData(walletDatumToData(datum));
-    expect(decodeWalletDatum(cbor)).toEqual(datum);
-    expect(serializeData(walletDatumToData(decodeWalletDatum(cbor)))).toBe(cbor);
+    const decoded = decodeWalletDatum(cbor);
+    expect(decoded.spenders.map((s) => s.scriptHash)).toEqual([hash("a"), hash("b")]);
+    expect(decoded.depositors.map((s) => s.scriptHash)).toEqual([hash("c")]);
+    expect(serializeData(walletDatumToData(decoded))).toBe(cbor);
     expect(decodeWalletDatum(serializeData(walletDatumToData({ spenders: [], depositors: [] })))).toEqual({
       spenders: [],
       depositors: [],
     });
+  });
+
+  it("keeps data Mesh's Data would lose: repeated map keys and huge constructor indexes", () => {
+    for (const [label, data] of Object.entries(ODD_DELEGATE_DATA)) {
+      const cbor = walletDatumWith(data);
+      const datum = decodeWalletDatum(cbor);
+      const again = serializeData(walletDatumToData(datum));
+      expect(again, label).toContain(data);
+      expect(() => decodeWalletDatum(again), label).not.toThrow();
+    }
+  });
+
+  it("refuses two delegates under one script hash, which would collapse", () => {
+    const entry = "581c" + hash("a") + "00";
+    expect(() => decodeWalletDatum("d87982a2" + entry + entry + "a0")).toThrow("not a WalletDatum");
   });
 
   it("refuses anything that is not a WalletDatum", () => {
@@ -214,3 +233,4 @@ describe("decodeWalletDatum", () => {
     expect(() => decodeWalletDatum("zz")).toThrow("not a WalletDatum");
   });
 });
+

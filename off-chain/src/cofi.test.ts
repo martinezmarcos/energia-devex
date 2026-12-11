@@ -55,6 +55,7 @@ import {
   validateCofiParams,
 } from "./cofi.js";
 import { hasBundledBlueprint } from "./blueprint.js";
+import { ODD_DELEGATE_DATA, walletDatumWith } from "./testing/wallet-datum.js";
 import type { Currency } from "./plutus-data.js";
 import { type SettingsDeployment, settingsRefFor, settingsScriptFor } from "./settings.js";
 import {
@@ -833,6 +834,24 @@ function outputAt(built: BuiltTx, address: string) {
     const out = outputAt(built, org.identity.address);
     expect(out.output.plutusData).toBe(datum);
     expect(quantity(out.output.amount, "lovelace")).toBe(15n * ADA_1);
+  });
+
+  it("funds and deposits from wallets whose delegate data Mesh's Data would mangle", async () => {
+    for (const [label, data] of Object.entries(ODD_DELEGATE_DATA)) {
+      const ctx = setup([lovelace(200n * ADA_1)]);
+      // Funding: a delegated spender holding odd data.
+      const spending = putOrg(ctx.chain, "b8", MEMBERS[0]!, [lovelace(10n * ADA_1)], walletDatumWith(data));
+      const funder = new OrgWallet({ provider: ctx.chain, network: NETWORK, wallet: OPS, deployment: spending.deployment });
+      const funded = outputAt(await funder.fund([lovelace(5n * ADA_1)]), spending.identity.address);
+      expect(funded.output.plutusData, label).toContain(data);
+      // Depositing: a delegated depositor holding odd data, against the real scripts.
+      const depositing = putOrg(ctx.chain, "c9", MEMBERS[0]!, [lovelace(200n * ADA_1)], walletDatumWith(data, false));
+      const opened = await open(ctx, termsFor([depositing, ctx.orgs[1]!], ADA, [80n * ADA_1, 20n * ADA_1]));
+      const built = await ctx
+        .contract(OPS)
+        .deposit(opened.agreementId, 0, { wallet: depositing.wallet, signers: [depositing.member] }, NOW + HOUR);
+      expect(outputAt(built, depositing.identity.address).output.plutusData, label).toContain(data);
+    }
   });
 
   it("refuses a wallet UTxO whose datum is not a WalletDatum", async () => {
