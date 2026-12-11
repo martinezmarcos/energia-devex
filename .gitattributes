@@ -1,0 +1,2 @@
+# The demo agreements record the sha256 of these files: never convert line endings.
+*.pdf binary

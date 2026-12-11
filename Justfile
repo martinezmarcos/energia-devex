@@ -54,6 +54,12 @@ test-integration:
 deploy-preprod: build-on-chain
     @just -f off-chain/Justfile deploy preprod
 
+# Optional: `fund`, `main [minutes]` or `refund [minutes]`, to repeat a part.
+
+# Deploy if needed, then prepare the demo (treasuries, agreements); safe to re-run
+demo-preprod *args: deploy-preprod
+    @just -f off-chain/Justfile demo preprod {{args}}
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
