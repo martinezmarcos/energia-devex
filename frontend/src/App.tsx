@@ -17,7 +17,12 @@ import {
   type ProviderSettings,
   readConfig,
 } from "./config";
+import { AgreementsPage } from "./AgreementsPage";
+import { checkedFetcher } from "./cofiChain";
+import { type CofiDeployment, readCofiDeployment } from "./deployment";
 import { type Organization, readOrganizations } from "./organizations";
+import { appBlueprint } from "./protocol/app-blueprint";
+import { cofiScript, type CofiScript } from "./protocol/agreements";
 import { RolePanel } from "./RolePanel";
 import { useWallet } from "./useWallet";
 import type { InstalledWallet } from "./wallet";
@@ -25,6 +30,24 @@ import { WalletMenu } from "./WalletMenu";
 
 const config = readConfig(import.meta.env);
 const provider = config.ok ? createProvider(config.config.provider) : null;
+const fetcher = config.ok && provider !== null ? checkedFetcher(provider, config.config.provider.kind) : null;
+
+/** The cofi contract of the deployment, once there is one and the blueprint is built. */
+const cofi: { deployment: CofiDeployment; script: CofiScript } | { problem: string | null } = (() => {
+  try {
+    const found = readCofiDeployment(deployment);
+    if (found === null) return { problem: null };
+    // Every network the app runs on is a test network (network id 0).
+    return { deployment: found, script: cofiScript(found.settings, 0, appBlueprint) };
+  } catch (error) {
+    const message = (error as Error).message;
+    return {
+      problem: message.startsWith("There is no blueprint")
+        ? "Falta el blueprint de los contratos: corré just build en la raíz (escribe blueprint/plutus.json) y reiniciá la app."
+        : message,
+    };
+  }
+})();
 
 const organizations: { list: Organization[]; error?: string } = (() => {
   try {
@@ -62,6 +85,18 @@ export function App() {
                 provider={provider}
                 settings={config.config.provider}
                 organizations={organizations.list}
+              />
+            )}
+            {"script" in cofi && fetcher !== null && (
+              <AgreementsPage
+                deployment={cofi.deployment}
+                script={cofi.script}
+                fetcher={fetcher}
+                provider={provider}
+                settings={config.config.provider}
+                providerName={providerLabel(config.config.provider.kind)}
+                network={network}
+                wallet={wallet}
               />
             )}
             <ChainStatus provider={provider} network={network} settings={config.config.provider} />
@@ -284,6 +319,7 @@ function DeploymentStatus() {
         </p>
       )}
       {organizations.error !== undefined && <p className="notice notice-error">{organizations.error}</p>}
+      {"problem" in cofi && cofi.problem !== null && <p className="notice notice-error">{cofi.problem}</p>}
     </section>
   );
 }

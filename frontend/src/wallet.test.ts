@@ -33,6 +33,7 @@ function fakeApi(overrides: Partial<WalletApi> = {}): WalletApi {
     getUnusedAddresses: async () => [address(KEY_C)],
     getLovelace: async () => "1234567890",
     getUtxos: async () => [utxo("01"), utxo("01"), utxo("02"), utxo("03"), utxo("04")],
+    signTx: async () => "",
     ...overrides,
   };
 }

@@ -86,6 +86,13 @@ and setup ones, never an import of `off-chain/`. The cofi script comes from
 missing); Smart Wallet and Settings come from `@contracts-library/meshjs`,
 pinned to the off-chain version. Its devnet e2e
 (`src/protocol/cofi.integration.test.ts`) runs in the devnet's `just test`.
+The agreement screens (`src/AgreementsPage.tsx`) list the live agreements
+every 20 s, backing off after errors (Demeter's 429 has no Retry-After), and
+open new ones: the form (`src/agreementForm.ts`) checks the draft against the
+protocol Settings read from the chain and previews the fee and each party's
+deposit; the invoice PDF is hashed in the browser and never uploaded. Mesh's
+providers answer an empty UTxO list when a read fails, so the app confirms an
+empty answer before trusting it (`checkedFetcher` in `src/cofiChain.ts`).
 The app refuses mainnet. It reads treasury membership from the chain
 (`src/organizations.ts`), never from the deployment file.
 
