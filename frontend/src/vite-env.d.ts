@@ -18,3 +18,11 @@ declare module "virtual:cofi-deployment" {
   /** The path as configured, relative to frontend/. */
   export const path: string;
 }
+
+/** blueprint/plutus.json, the on-chain build's output (see ../vite.config.ts). */
+declare module "virtual:cofi-blueprint" {
+  /** The parsed file, or null before the first on-chain build. */
+  const blueprint: unknown;
+  export default blueprint;
+  export const path: string;
+}

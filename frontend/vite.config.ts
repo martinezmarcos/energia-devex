@@ -11,19 +11,17 @@ import { KOIOS_PROXY_PATH, readConfig } from "./src/config.ts";
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 /**
- * The cofi deployment on the network (contract addresses, Settings, demo
- * wallets), written by the preprod deploy. Its path comes from
- * VITE_COFI_DEPLOYMENT, relative to this folder. The app imports it as
- * `virtual:cofi-deployment`: the parsed JSON, or null while there is none.
+ * A JSON file outside the app, imported as a virtual module: the parsed JSON
+ * (default export), or null while the file is missing. `path` is relative to
+ * this folder. The dev server reloads the page when the file appears, changes
+ * or goes.
  */
-function cofiDeployment(path: string): Plugin {
-  const id = "virtual:cofi-deployment";
+function jsonModule(id: string, path: string): Plugin {
   const resolvedId = `\0${id}`;
   const file = resolve(here, path);
   return {
-    name: "cofi-deployment",
+    name: id.replace("virtual:", ""),
     resolveId: (source) => (source === id ? resolvedId : null),
-    // The dev server reloads the page when the file appears, changes or goes.
     configureServer(server) {
       server.watcher.add(file);
       const reload = (changed: string) => {
@@ -36,10 +34,10 @@ function cofiDeployment(path: string): Plugin {
     },
     load(source) {
       if (source !== resolvedId) return null;
-      const deployment = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+      const value = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
       return [
         `export const path = ${JSON.stringify(path)};`,
-        `export default ${JSON.stringify(deployment)};`,
+        `export default ${JSON.stringify(value)};`,
       ].join("\n");
     },
   };
@@ -80,7 +78,11 @@ export default defineConfig(({ mode }) => {
       // modules in the browser. Not vm: its only user (asn1.js, under the
       // crypto polyfill) falls back without it, and its polyfill uses eval.
       nodePolyfills({ exclude: ["vm"], globals: { Buffer: true, global: true, process: true } }),
-      cofiDeployment(env.VITE_COFI_DEPLOYMENT || "../deployments/preprod.json"),
+      // The cofi deployment on the network (contract addresses, Settings, demo
+      // wallets), written by the preprod deploy; its path is VITE_COFI_DEPLOYMENT.
+      jsonModule("virtual:cofi-deployment", env.VITE_COFI_DEPLOYMENT || "../deployments/preprod.json"),
+      // The on-chain blueprint (AGENTS.md, golden rule 1): cofi's script.
+      jsonModule("virtual:cofi-blueprint", "../blueprint/plutus.json"),
     ],
     // Mesh's Cardano libraries alone weigh about 3 MB (750 kB gzipped).
     build: { target: "es2022", chunkSizeWarningLimit: 4_000 },

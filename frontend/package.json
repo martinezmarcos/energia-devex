@@ -15,9 +15,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@contracts-library/meshjs": "0.2.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@meshsdk/core": "2.0.1",
+    "@meshsdk/core-cst": "2.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -174,7 +174,7 @@ probe();
 CARDANO_INIT_REQUIRE_DEVNET=1 INDEXER_URL="$API_URL" node integration.test.mjs
 
 # Run any off-chain or fullstack component's suite against this devnet too.
-for component in off-chain protocol; do
+for component in off-chain protocol frontend; do
   if [ -f "../$component/Justfile" ]; then
     echo "Running $component integration tests against the devnet ..."
     INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
