@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   agreementView,
   formatCountdown,
+  historyWanted,
   isContention,
   type PartyView,
   type Receipt,
@@ -77,8 +78,8 @@ export function AgreementDetail({
 }) {
   const now = useNow(1_000);
   const live = list.kind === "ok" ? list.value.find((a) => a.datum.agreementId === agreementId) : undefined;
-  const version = list.kind !== "ok" ? "loading" : live === undefined ? "closed" : live.utxo.input.txHash;
-  const history = useAgreementHistory(historySource, policyId, agreementId, version);
+  const wanted = historyWanted(list.kind === "ok", live?.datum);
+  const history = useAgreementHistory(historySource, policyId, agreementId, wanted);
 
   const [busy, setBusy] = useState<Busy | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
@@ -149,7 +150,7 @@ export function AgreementDetail({
     );
   }
 
-  const receipt = live === undefined && history.kind === "ok" ? receiptOf(history.value) : null;
+  const receipt = live === undefined && history.kind === "ok" ? receiptOf(history.value, 0) : null;
   const view = agreementView(datum, deployment.treasuries, now);
   const closed = live === undefined && receipt !== null;
   const actions = live === undefined || confirming !== null ? [] : view.status.actions;
@@ -161,8 +162,18 @@ export function AgreementDetail({
     <section className="panel detail" aria-labelledby="detail-title">
       {header}
       <div className="detail-title">
-        <span className={`state state-${closed ? (receipt.kind === "paid" ? "ready" : "expired") : view.status.state}`}>
-          {closed ? (receipt.kind === "paid" ? "Liquidado" : "Devuelto") : STATE_LABELS[view.status.state]}
+        <span
+          className={`state state-${
+            closed ? (!receipt.verified ? "open" : receipt.kind === "paid" ? "ready" : "expired") : view.status.state
+          }`}
+        >
+          {closed
+            ? !receipt.verified
+              ? "Cerrado, pagos sin verificar"
+              : receipt.kind === "paid"
+                ? "Liquidado"
+                : "Devuelto"
+            : STATE_LABELS[view.status.state]}
         </span>
         <h1 id="detail-title">Acuerdo #{agreementId.slice(0, 8)}</h1>
       </div>
@@ -253,8 +264,9 @@ export function AgreementDetail({
             </th>
             <td>—</td>
             <td>
-              <strong>{formatAmount(receipt?.kind === "paid" ? view.total : 0n, info)}</strong>
-              {receipt?.kind !== "paid" && <span className="cell-note">hasta liquidar</span>}
+              <strong>{formatAmount(receipt?.kind === "paid" && receipt.verified ? view.total : 0n, info)}</strong>
+              {receipt === null && <span className="cell-note">hasta liquidar</span>}
+              {receipt !== null && !receipt.verified && <span className="cell-note">pago sin verificar</span>}
             </td>
             <td />
           </tr>
@@ -436,8 +448,16 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
   return (
     <section className="receipt" aria-labelledby="receipt-title">
       <h2 id="receipt-title">
-        Comprobante: {receipt.kind === "paid" ? "factura pagada" : "reservas devueltas"}
+        {receipt.verified
+          ? `Comprobante: ${receipt.kind === "paid" ? "factura pagada" : "reservas devueltas"}`
+          : "Cierre sin comprobante verificado"}
       </h2>
+      {!receipt.verified && (
+        <p className="notice notice-error" role="alert">
+          La transacción que cerró el acuerdo no muestra todos los pagos que fijaban sus términos. Las líneas marcadas no
+          se encontraron entre sus salidas: revisá la transacción en el explorador.
+        </p>
+      )}
       <p className="cell-note">
         {formatDate.format(receipt.blockTime)} · transacción{" "}
         <a href={explorerTxUrl(network, receipt.txHash)} target="_blank" rel="noreferrer">
@@ -454,6 +474,7 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
               </th>
               <td>
                 <strong>{formatAmount(line.quantity, info)}</strong>
+                {!line.verified && <span className="cell-note cell-note-error">no se encontró este pago en la transacción</span>}
                 {line.fee !== undefined && (
                   <span className="cell-note">incluye {formatAmount(line.fee, info)} de comisión</span>
                 )}

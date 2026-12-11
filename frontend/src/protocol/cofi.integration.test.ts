@@ -158,7 +158,8 @@ const quantityOf = (amount: Asset[], unit: string): bigint =>
       opener.script.policyId,
       opened.agreementId,
     );
-    const receipt = receiptOf(history);
+    const receipt = receiptOf(history, 0);
+    expect(receipt?.verified).toBe(true);
     expect(receipt?.kind).toBe("paid");
     expect(receipt?.txHash).toBe(settled.txHash);
     expect(receipt?.lines.map((l) => [addressToBech32(l.address, 0), l.quantity])).toEqual([

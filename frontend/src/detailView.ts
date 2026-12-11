@@ -1,6 +1,7 @@
 import type { DemoTreasury } from "./deployment";
 import type { TreasuryRule } from "./organizations";
 import {
+  addressToBech32,
   type AgreementDatum,
   type AgreementHistory,
   type AgreementStatus,
@@ -8,7 +9,7 @@ import {
   partyLetter,
   type PlutusAddress,
 } from "./protocol/agreements";
-import { protocolFee } from "./protocol/cofi";
+import { currencyUnit, protocolFee } from "./protocol/cofi";
 
 // The detail screen, apart from React: what an agreement shows (progress, each
 // party, the countdown), who may reserve, what a failed transaction means, and
@@ -132,6 +133,8 @@ export type ReceiptLine = {
   quantity: bigint;
   /** For a refund: the party's part of the fee, returned with its share. */
   fee?: bigint;
+  /** Whether the closing transaction's tagged outputs pay it. */
+  verified: boolean;
 };
 
 export type Receipt = {
@@ -141,6 +144,12 @@ export type Receipt = {
   blockTime: number;
   terms: AgreementDatum;
   lines: ReceiptLine[];
+  /**
+   * Whether the closing transaction pays every line: its outputs tagged with
+   * the agreement id hold, per address, at least what the lines add up to.
+   * Only a verified receipt says the invoice was paid or the shares returned.
+   */
+  verified: boolean;
 };
 
 /**
@@ -148,7 +157,7 @@ export type Receipt = {
  * gets the invoice total and the fee address the fee; on Refund each party
  * that deposited gets `amount + fee_i` back. Null while it is live.
  */
-export function receiptOf(history: AgreementHistory): Receipt | null {
+export function receiptOf(history: AgreementHistory, networkId: number): Receipt | null {
   const close = history.events.at(-1);
   if (history.outcome === "live" || close === undefined || (close.kind !== "settle" && close.kind !== "refund")) {
     return null;
@@ -156,7 +165,7 @@ export function receiptOf(history: AgreementHistory): Receipt | null {
   const { terms } = history;
   const total = terms.parties.reduce((sum, p) => sum + p.amount, 0n);
   const fee = protocolFee(total, terms.feeBps, terms.feeMin);
-  const lines: ReceiptLine[] =
+  const owed: Omit<ReceiptLine, "verified">[] =
     history.outcome === "paid"
       ? [
           { label: "Proveedor: total de la factura", address: terms.supplier, quantity: total },
@@ -167,5 +176,63 @@ export function receiptOf(history: AgreementHistory): Receipt | null {
             ? [{ label: `Devolución a la parte ${partyLetter(i)}`, address: p.refundTo, quantity: p.amount + p.fee, fee: p.fee }]
             : [],
         );
-  return { kind: history.outcome, txHash: close.txHash, blockTime: close.blockTime, terms, lines };
+
+  // What the closing transaction paid each address, in the agreement's currency.
+  const unit = currencyUnit(terms.currency);
+  const paid = new Map<string, bigint>();
+  for (const payout of close.payouts) {
+    const quantity = BigInt(payout.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+    paid.set(payout.address, (paid.get(payout.address) ?? 0n) + quantity);
+  }
+  // Lines to one address (the supplier may also be the fee address) add up.
+  const keyOf = (address: PlutusAddress): string | null => {
+    try {
+      return addressToBech32(address, networkId);
+    } catch {
+      return null;
+    }
+  };
+  const required = new Map<string, bigint>();
+  for (const line of owed) {
+    const key = keyOf(line.address);
+    if (key !== null) required.set(key, (required.get(key) ?? 0n) + line.quantity);
+  }
+  const lines = owed.map((line): ReceiptLine => {
+    const key = keyOf(line.address);
+    return { ...line, verified: key !== null && (paid.get(key) ?? 0n) >= required.get(key)! };
+  });
+  return {
+    kind: history.outcome,
+    txHash: close.txHash,
+    blockTime: close.blockTime,
+    terms,
+    lines,
+    verified: lines.length > 0 && lines.every((l) => l.verified),
+  };
 }
+
+// ---------------------------------------------------------------------------
+// History lag
+
+/**
+ * What the history must show to match the agreement as the list sees it:
+ * "closed" once the agreement is gone from the list, its deposit flags ("10"
+ * for A reserved and B not) while it is live, "any" while the list is loading.
+ * The indexer behind the history can lag behind the UTxO listing.
+ */
+export type HistoryWanted = "any" | "closed" | string;
+
+export function historyWanted(listLoaded: boolean, live: Pick<AgreementDatum, "parties"> | undefined): HistoryWanted {
+  if (!listLoaded) return "any";
+  return live === undefined ? "closed" : live.parties.map((p) => (p.deposited ? "1" : "0")).join("");
+}
+
+/** Whether a history read is as recent as `wanted`; if not, it is read again. */
+export function historyMatches(history: AgreementHistory, wanted: HistoryWanted): boolean {
+  if (wanted === "any") return true;
+  if (wanted === "closed") return history.outcome !== "live";
+  return history.outcome === "live" && history.terms.parties.map((p) => (p.deposited ? "1" : "0")).join("") === wanted;
+}
+
+/** Wait before reading a lagging history again: 5 s, doubling, at most a minute. */
+export const lagDelay = (tries: number): number => Math.min(5_000 * 2 ** Math.max(0, tries), 60_000);

@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import { hashOf, viewOf } from "./routes";
-import { agreementView, formatCountdown, isContention, receiptOf, reserveAccess } from "./detailView";
-import type { AgreementDatum, AgreementHistory, PlutusAddress } from "./protocol/agreements";
+import {
+  agreementView,
+  formatCountdown,
+  historyMatches,
+  historyWanted,
+  isContention,
+  lagDelay,
+  receiptOf,
+  reserveAccess,
+} from "./detailView";
+import {
+  addressToBech32,
+  type AgreementDatum,
+  type AgreementHistory,
+  type Payout,
+  type PlutusAddress,
+} from "./protocol/agreements";
 
 const key = (c: string): PlutusAddress => ({ paymentCredential: { type: "key", hash: c.repeat(56) }, stakeCredential: null });
 const ID = "9".repeat(56);
@@ -90,36 +105,98 @@ describe("isContention", () => {
 
 describe("receiptOf", () => {
   const tx = (txHash: string, blockTime: number) => ({ txHash, blockHeight: 1, blockTime });
-  const history = (outcome: AgreementHistory["outcome"], terms: AgreementDatum): AgreementHistory => ({
+  const bech = (c: string) => addressToBech32(key(c), 0);
+  const ada = (address: string, lovelace: bigint, outputIndex = 0): Payout => ({
+    outputIndex,
+    address,
+    amount: [{ unit: "lovelace", quantity: lovelace.toString() }],
+  });
+  const history = (outcome: AgreementHistory["outcome"], terms: AgreementDatum, payouts: Payout[] = []): AgreementHistory => ({
     agreementId: ID,
     unit: "x",
     terms,
     outcome,
     events: [
       { ...tx("01", NOW), kind: "open", datum: terms },
-      ...(outcome === "live" ? [] : [{ ...tx("02", NOW + 1), kind: outcome === "paid" ? ("settle" as const) : ("refund" as const), payouts: [] }]),
+      ...(outcome === "live"
+        ? []
+        : [{ ...tx("02", NOW + 1), kind: outcome === "paid" ? ("settle" as const) : ("refund" as const), payouts }]),
     ],
   });
+  const SETTLE_PAYOUTS = [ada(bech("5"), 1_000_000_000n), ada(bech("8"), 2_500_000n, 1), ada(bech("9"), 3_000_000n, 2)];
 
-  it("pays the supplier the total and the fee address the fee", () => {
-    const receipt = receiptOf(history("paid", datum([true, true])));
+  it("pays the supplier the total and the fee address the fee, as the closing outputs show", () => {
+    const receipt = receiptOf(history("paid", datum([true, true]), SETTLE_PAYOUTS), 0);
     expect(receipt?.kind).toBe("paid");
     expect(receipt?.txHash).toBe("02");
-    expect(receipt?.lines.map((l) => [l.label, l.quantity])).toEqual([
-      ["Proveedor: total de la factura", 1_000_000_000n],
-      ["Comisión del protocolo", 2_500_000n],
+    expect(receipt?.verified).toBe(true);
+    expect(receipt?.lines.map((l) => [l.label, l.quantity, l.verified])).toEqual([
+      ["Proveedor: total de la factura", 1_000_000_000n, true],
+      ["Comisión del protocolo", 2_500_000n, true],
     ]);
   });
 
+  it("does not vouch for payments the closing transaction does not show", () => {
+    const none = receiptOf(history("paid", datum([true, true]), []), 0);
+    expect(none?.verified).toBe(false);
+    expect(none?.lines.every((l) => !l.verified)).toBe(true);
+
+    const short = receiptOf(history("paid", datum([true, true]), [ada(bech("5"), 999_999_999n), SETTLE_PAYOUTS[1]!]), 0);
+    expect(short?.verified).toBe(false);
+    expect(short?.lines.map((l) => l.verified)).toEqual([false, true]);
+
+    // A token agreement is paid in its token, not in lovelace.
+    const tusd = { policy: "3".repeat(56), name: "74555344" };
+    const inLovelace = receiptOf(history("paid", { ...datum([true, true]), currency: tusd }, SETTLE_PAYOUTS), 0);
+    expect(inLovelace?.verified).toBe(false);
+  });
+
+  it("adds up lines to the same address", () => {
+    const terms = { ...datum([true, true]), feeAddress: key("5") };
+    const once = receiptOf(history("paid", terms, [ada(bech("5"), 1_000_000_000n)]), 0);
+    expect(once?.verified).toBe(false);
+    const both = receiptOf(history("paid", terms, [ada(bech("5"), 1_002_500_000n)]), 0);
+    expect(both?.verified).toBe(true);
+  });
+
   it("returns each deposited share with its fee", () => {
-    const receipt = receiptOf(history("refunded", datum([true, false])));
+    const receipt = receiptOf(history("refunded", datum([true, false]), [ada(bech("6"), 802_000_000n)]), 0);
+    expect(receipt?.verified).toBe(true);
     expect(receipt?.lines).toEqual([
-      { label: "Devolución a la parte A", address: key("6"), quantity: 802_000_000n, fee: 2_000_000n },
+      { label: "Devolución a la parte A", address: key("6"), quantity: 802_000_000n, fee: 2_000_000n, verified: true },
     ]);
   });
 
   it("has none while the agreement is live", () => {
-    expect(receiptOf(history("live", datum([false, false])))).toBeNull();
+    expect(receiptOf(history("live", datum([false, false])), 0)).toBeNull();
+  });
+});
+
+describe("history lag", () => {
+  const live = (flags: [boolean, boolean]): AgreementHistory => ({
+    agreementId: ID,
+    unit: "x",
+    terms: datum(flags),
+    outcome: "live",
+    events: [],
+  });
+
+  it("wants the state the list shows", () => {
+    expect(historyWanted(false, undefined)).toBe("any");
+    expect(historyWanted(true, undefined)).toBe("closed");
+    expect(historyWanted(true, datum([true, false]))).toBe("10");
+  });
+
+  it("reads again a history behind the list", () => {
+    expect(historyMatches(live([true, true]), "closed")).toBe(false);
+    expect(historyMatches({ ...live([true, true]), outcome: "paid" }, "closed")).toBe(true);
+    expect(historyMatches(live([true, false]), "11")).toBe(false);
+    expect(historyMatches(live([true, true]), "11")).toBe(true);
+    expect(historyMatches(live([false, false]), "any")).toBe(true);
+  });
+
+  it("waits 5 s, doubling, at most a minute", () => {
+    expect([0, 1, 2, 3, 4, 10].map(lagDelay)).toEqual([5_000, 10_000, 20_000, 40_000, 60_000, 60_000]);
   });
 });
 
