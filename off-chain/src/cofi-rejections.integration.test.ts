@@ -477,7 +477,6 @@ const quantityOf = (amount: Asset[], unit: string): bigint =>
         partyIx: 1,
         wallet: {
           script: orgs.B.wallet.script,
-          datum: orgs.B.wallet.datum,
           ...(await orgs.B.wallet.fetch()),
           signers: [orgs.B.member.keyHash],
         },

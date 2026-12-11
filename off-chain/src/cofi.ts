@@ -588,7 +588,7 @@ export type DepositPartsInput = {
   partyIx: number;
   wallet: {
     script: PlutusScript;
-    /** The wallet's datum, kept as it is in its continuation. */
+    /** The wallet's datum as it is on chain (`OrgWallet.fetch`), kept in its continuation. */
     datum: WalletDatum;
     walletUtxo: UTxO;
     /** The wallet's Settings UTxO (its `WalletConfig`), read as a reference input. */
@@ -887,7 +887,7 @@ export class CofiContract {
     }
     const until = this.until(datum.deadline, await this.time(now), agreementId);
 
-    const { walletUtxo, settingsUtxo, config } = await depositor.wallet.fetch();
+    const { walletUtxo, datum: walletDatum, settingsUtxo, config } = await depositor.wallet.fetch();
     assertSigners(depositor.signers, config);
     const { coinsPerUtxoSize } = (await this.builder.chain()).params;
     const parts = depositParts({
@@ -896,7 +896,7 @@ export class CofiContract {
       partyIx,
       wallet: {
         script: depositor.wallet.script,
-        datum: depositor.wallet.datum,
+        datum: walletDatum,
         walletUtxo,
         settingsUtxo,
         signers: depositor.signers,

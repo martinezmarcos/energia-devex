@@ -1,9 +1,10 @@
-import { deserializeAddress, resolveScriptHash, serializeData } from "@meshsdk/core";
+import { deserializeAddress, mConStr0, mConStr1, resolveScriptHash, serializeData } from "@meshsdk/core";
 import {
   settingsDatumToData,
   settingsScript,
   type WalletConfig,
   walletConfigToData,
+  walletDatumToData,
 } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +18,7 @@ import { demoCofiParams } from "./test-token.js";
 import {
   assertFundAssets,
   decodeWalletConfig,
+  decodeWalletDatum,
   DEFAULT_WALLET_TOKEN_NAME,
   mintSmartWallet,
   smartWalletParams,
@@ -210,4 +212,39 @@ describe("mintSmartWallet", () => {
       ).rejects.toThrow(/Wallet token name/);
     },
   );
+});
+
+describe("decodeWalletDatum", () => {
+  const hash = (c: string) => c.repeat(56);
+  const datum = {
+    spenders: [
+      { scriptHash: hash("a"), data: mConStr0([42n, "cafe", [1n, mConStr1([])], new Map([["00", 7n]])]) },
+      { scriptHash: hash("b"), data: 0n },
+    ],
+    depositors: [{ scriptHash: hash("c"), data: "beef" }],
+  };
+
+  it("reads back what the wallet was minted with, delegates and their data included", () => {
+    const cbor = serializeData(walletDatumToData(datum));
+    expect(decodeWalletDatum(cbor)).toEqual(datum);
+    expect(serializeData(walletDatumToData(decodeWalletDatum(cbor)))).toBe(cbor);
+    expect(decodeWalletDatum(serializeData(walletDatumToData({ spenders: [], depositors: [] })))).toEqual({
+      spenders: [],
+      depositors: [],
+    });
+  });
+
+  it("refuses anything that is not a WalletDatum", () => {
+    for (const data of [
+      42n,
+      mConStr1([new Map(), new Map()]),
+      mConStr0([new Map()]),
+      mConStr0([[], new Map()]),
+      mConStr0([new Map([["ab", 0n]]), new Map()]),
+      mConStr0([new Map([[1n, 0n]]), new Map()]),
+    ]) {
+      expect(() => decodeWalletDatum(serializeData(data))).toThrow("not a WalletDatum");
+    }
+    expect(() => decodeWalletDatum("zz")).toThrow("not a WalletDatum");
+  });
 });

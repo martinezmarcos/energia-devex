@@ -3,9 +3,11 @@ import {
   type BuiltTx,
   type Data,
   deserializeDatum,
+  mConStr,
   networkConfig,
   type PlutusScript,
   resolveScriptHash,
+  serializeData,
   toMeshUtxo,
   TxBuilder,
   type UTxO,
@@ -20,6 +22,7 @@ import {
   type WalletConfig,
   walletConfigToData,
   type WalletDatum,
+  walletDatumToData,
   walletDepositParts,
   walletMintParts,
   type WalletParams,
@@ -188,9 +191,62 @@ type PlutusJson = {
   constructor?: number | bigint;
   fields?: PlutusJson[];
   list?: PlutusJson[];
+  map?: { k: PlutusJson; v: PlutusJson }[];
   bytes?: string;
   int?: number | bigint;
 };
+
+/** Mesh `Data` for a decoded Plutus JSON value, so it re-encodes the same. */
+function plutusJsonToData(j: PlutusJson): Data {
+  if (j.constructor !== undefined && typeof j.constructor !== "function") {
+    return mConStr(Number(j.constructor), (j.fields ?? []).map(plutusJsonToData));
+  }
+  if (j.map !== undefined) return new Map(j.map.map(({ k, v }) => [plutusJsonToData(k), plutusJsonToData(v)]));
+  if (j.list !== undefined) return j.list.map(plutusJsonToData);
+  if (j.bytes !== undefined) return j.bytes;
+  if (j.int !== undefined) return BigInt(j.int);
+  throw new Error("Unsupported Plutus data");
+}
+
+const SCRIPT_HASH = /^[0-9a-f]{56}$/;
+
+/**
+ * Decode a Smart Wallet's inline datum (`WalletDatum`: its delegated
+ * `spenders` and `depositors`). A Deposit or Spend must keep it in the
+ * wallet's continuation, so it is read from the chain, never assumed. Throws
+ * if it is not a well-formed `WalletDatum`.
+ */
+export function decodeWalletDatum(walletDatumCbor: string): WalletDatum {
+  const fail = (): never => {
+    throw new Error("The wallet UTxO's datum is not a WalletDatum");
+  };
+  let json: PlutusJson;
+  try {
+    json = deserializeDatum<PlutusJson>(walletDatumCbor);
+  } catch {
+    return fail();
+  }
+  if (constrIndex(json) !== 0 || json.fields?.length !== 2) fail();
+  const pairs = (field: PlutusJson) => {
+    if (!Array.isArray(field.map)) fail();
+    return field.map!.map(({ k, v }) => {
+      if (typeof k.bytes !== "string" || !SCRIPT_HASH.test(k.bytes)) fail();
+      return { scriptHash: k.bytes as string, data: plutusJsonToData(v) };
+    });
+  };
+  let datum: WalletDatum;
+  try {
+    datum = { spenders: pairs(json.fields![0]!), depositors: pairs(json.fields![1]!) };
+  } catch {
+    return fail();
+  }
+  // Re-encoded, it must be the same data, or the continuation would change it.
+  const again = deserializeDatum<PlutusJson>(serializeData(walletDatumToData(datum)));
+  if (JSON.stringify(again, bigintJson) !== JSON.stringify(json, bigintJson)) fail();
+  return datum;
+}
+
+const bigintJson = (_: string, v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 
 /** Decode the `WalletConfig` held as `current` in a Settings UTxO's inline datum. */
 export function decodeWalletConfig(settingsDatumCbor: string): WalletConfig {
@@ -336,22 +392,29 @@ export function assertFundAssets(assets: Asset[], nftUnit: string): void {
  * If the body changes, the scripts are evaluated again and everyone signs again.
  */
 
+/** The datum of a wallet UTxO, which must be inline. */
+function walletDatumOf(walletUtxo: UTxO): WalletDatum {
+  const cbor = walletUtxo.output.plutusData;
+  if (cbor === undefined) {
+    throw new Error(`The wallet UTxO ${walletUtxo.input.txHash}#${walletUtxo.input.outputIndex} has no inline datum`);
+  }
+  return decodeWalletDatum(cbor);
+}
+
 /** A minted organization Smart Wallet: read it and fund it. */
 export class OrgWallet {
   readonly identity: WalletIdentity;
   readonly settingsRef: SettingsRef;
   readonly script: PlutusScript;
-  readonly datum: WalletDatum;
   private readonly input: SettingsInput;
   private readonly builder: TxBuilder;
 
-  constructor(input: SettingsInput & { deployment: SmartWalletDeployment; datum?: WalletDatum }) {
+  constructor(input: SettingsInput & { deployment: SmartWalletDeployment }) {
     const networkId = networkConfig(input.network).networkId;
     this.input = input;
     this.identity = walletIdentity(input.deployment, networkId);
     this.settingsRef = walletSettingsRef(input.deployment.settings, networkId);
     this.script = smartWalletScriptFor(input.deployment);
-    this.datum = input.datum ?? { spenders: [], depositors: [] };
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
   }
 
@@ -373,15 +436,19 @@ export class OrgWallet {
     return utxos[0]!;
   }
 
-  /** The wallet UTxO, its Settings UTxO and the decoded M-of-N config. */
-  async fetch(): Promise<{ walletUtxo: UTxO; settingsUtxo: UTxO; config: WalletConfig }> {
+  /**
+   * The wallet UTxO with its datum as it is on chain, its Settings UTxO and
+   * the decoded M-of-N config.
+   */
+  async fetch(): Promise<{ walletUtxo: UTxO; datum: WalletDatum; settingsUtxo: UTxO; config: WalletConfig }> {
     const walletUtxo = await this.walletUtxo();
+    const datum = walletDatumOf(walletUtxo);
     const settingsUtxo = await findSettingsUtxo(this.input.provider, this.settingsRef);
     if (settingsUtxo === undefined) {
       throw new Error(`Wallet Settings UTxO not found at ${this.settingsRef.address}`);
     }
     const config = decodeWalletConfig(settingsUtxo.output.plutusData!);
-    return { walletUtxo, settingsUtxo, config };
+    return { walletUtxo, datum, settingsUtxo, config };
   }
 
   /**
@@ -396,7 +463,7 @@ export class OrgWallet {
     const parts = walletDepositParts({
       script: this.script,
       walletUtxo,
-      datum: this.datum,
+      datum: walletDatumOf(walletUtxo),
       deposit: assets,
     });
     return this.builder.build(parts, { payer: this.input.wallet });

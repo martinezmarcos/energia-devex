@@ -182,10 +182,19 @@ type Org = {
   wallet: OrgWallet;
   member: string;
   identity: { policyId: string; nftName: string; address: string };
+  deployment: SmartWalletDeployment;
 };
 
+const EMPTY_WALLET_DATUM = serializeData(walletDatumToData({ spenders: [], depositors: [] }));
+
 /** A Smart Wallet on the chain (1-of-1, `member`) holding `assets`. */
-function putOrg(chain: MemoryChain, tag: string, member: string, assets: Asset[]): Org {
+function putOrg(
+  chain: MemoryChain,
+  tag: string,
+  member: string,
+  assets: Asset[],
+  walletDatum = EMPTY_WALLET_DATUM,
+): Org {
   const deployment: SmartWalletDeployment = {
     settings: { seedUtxo: { txHash: tag.repeat(32), outputIndex: 0 }, authKeyHash: member, applyDelay: 0 },
     seedUtxo: { txHash: tag.repeat(32), outputIndex: 1 },
@@ -208,7 +217,7 @@ function putOrg(chain: MemoryChain, tag: string, member: string, assets: Asset[]
   chain.put(
     identity.address,
     [...assets, { unit: identity.policyId + identity.nftName, quantity: "1" }],
-    serializeData(walletDatumToData({ spenders: [], depositors: [] })),
+    walletDatum,
   );
   const wallet = new OrgWallet({
     provider: chain,
@@ -216,7 +225,7 @@ function putOrg(chain: MemoryChain, tag: string, member: string, assets: Asset[]
     network: NETWORK,
     deployment,
   });
-  return { wallet, member, identity };
+  return { wallet, member, identity, deployment };
 }
 
 /** A chain with the protocol Settings, funded payers and three organizations. */
@@ -720,7 +729,7 @@ describe("payouts", () => {
       const contract = ctx.contract(OPS);
       const agreement = await contract.fetchAgreement(opened.agreementId);
       const org = ctx.orgs[0]!;
-      const { walletUtxo, settingsUtxo } = await org.wallet.fetch();
+      const { walletUtxo, datum: walletDatum, settingsUtxo } = await org.wallet.fetch();
       const parts = depositParts({
         cofi: {
           address: contract.script.address,
@@ -730,7 +739,7 @@ describe("payouts", () => {
         partyIx: 0,
         wallet: {
           script: org.wallet.script,
-          datum: org.wallet.datum,
+          datum: walletDatum,
           walletUtxo,
           settingsUtxo,
           signers: change.signers ?? [org.member],
@@ -755,5 +764,38 @@ describe("payouts", () => {
         /spend "agreement": script evaluation failed/,
       );
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The wallet datum is read from the chain (SCRUM-48)
+
+/** A wallet datum with a delegated depositor. */
+const DELEGATE = "d1".repeat(28);
+const DEPOSITOR_DATUM = { spenders: [], depositors: [{ scriptHash: DELEGATE, data: [1n, 2n] }] };
+
+function outputAt(built: BuiltTx, address: string) {
+  const outs = built.outputs.map(toMeshUtxo).filter((u) => u.output.address === address);
+  expect(outs).toHaveLength(1);
+  return outs[0]!;
+}
+
+(testBlueprint !== null ? describe : describe.skip)("the wallet datum on chain", () => {
+  it("a deposit keeps the wallet's datum, delegates included", async () => {
+    const ctx = setup([lovelace(200n * ADA_1)]);
+    const datum = serializeData(walletDatumToData(DEPOSITOR_DATUM));
+    const org = putOrg(ctx.chain, "e5", MEMBERS[0]!, [lovelace(200n * ADA_1)], datum);
+    const opened = await open(ctx, termsFor([org, ctx.orgs[1]!], ADA, [80n * ADA_1, 20n * ADA_1]));
+    const built = await ctx
+      .contract(OPS)
+      .deposit(opened.agreementId, 0, { wallet: org.wallet, signers: [org.member] }, NOW + HOUR);
+    expect(outputAt(built, org.identity.address).output.plutusData).toBe(datum);
+    expect((await org.wallet.fetch()).datum).toEqual(DEPOSITOR_DATUM);
+  });
+
+  it("refuses a wallet UTxO whose datum is not a WalletDatum", async () => {
+    const ctx = setup([lovelace(200n * ADA_1)]);
+    const org = putOrg(ctx.chain, "a7", MEMBERS[0]!, [lovelace(10n * ADA_1)], serializeData(42n));
+    await expect(org.wallet.fetch()).rejects.toThrow("not a WalletDatum");
   });
 });
