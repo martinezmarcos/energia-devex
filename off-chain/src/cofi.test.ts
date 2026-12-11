@@ -53,7 +53,7 @@ import {
   splitFee,
   validateCofiParams,
 } from "./cofi.js";
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import type { Currency } from "./plutus-data.js";
 import { type SettingsDeployment, settingsRefFor, settingsScriptFor } from "./settings.js";
 import {

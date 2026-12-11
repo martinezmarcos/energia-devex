@@ -1,5 +1,5 @@
 import { cofiScript } from "./agreements.js";
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import {
   assertCompatible,
   chainRunners,

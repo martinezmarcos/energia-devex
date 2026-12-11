@@ -14,7 +14,7 @@ It is a development/testing tool, never deployed, which is why it fills the
 | Command | What it does |
 |---|---|
 | `just test` | Spins up a throwaway devnet, runs the smoke test and any off-chain tests, then tears it down. Requires `yaci-devkit`. Run `just test` from the project root to also build the blueprint and require the off-chain round trip. |
-| `just dev` | Start a **persistent** devnet (for iterating on transactions with the off-chain `create`/`redeem`) and write its connection details into `../.env`. Long-running — Ctrl-C to stop. |
+| `just dev` | Start a **persistent** devnet (for iterating on transactions with the off-chain `deploy devnet` / `demo devnet`) and write its connection details into `../.env`. Long-running — Ctrl-C to stop. |
 | `just clean` | Stop the devnet and clear the connection details from `../.env`. |
 | `just build` | No-op (a devnet has nothing to build). |
 

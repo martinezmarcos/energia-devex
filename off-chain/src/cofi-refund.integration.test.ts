@@ -23,7 +23,7 @@ import {
   plutusAddressFromBech32,
 } from "./agreements.js";
 import { ADA, CofiContract, currencyUnit, launchCofiSettings } from "./cofi.js";
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { chainTime, paymentKeyHash, settingsRefFor } from "./settings.js";
 import {

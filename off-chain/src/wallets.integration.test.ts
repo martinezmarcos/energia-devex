@@ -12,7 +12,7 @@ import { mintSmartWallet, OrgWallet, type SmartWalletDeployment } from "./wallet
 // two organization Smart Wallets (Settings launch + wallet mint) and fund them
 // through the library's Deposit. It runs ONLY when a devnet is available
 // (INDEXER_URL, written to ../.env by `just -f devnet/Justfile dev` or exported
-// by the devnet component's ephemeral `just test`). Unlike the gift-card test it
+// by the devnet component's ephemeral `just test`). Unlike the cofi tests it
 // does not need the on-chain blueprint: Smart Wallet and Settings ship
 // precompiled in @contracts-library/meshjs. Test files run one at a time
 // (../vitest.config.ts) because the integration files share the devnet's faucet.
