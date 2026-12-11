@@ -95,11 +95,25 @@ A local throwaway chain for development and integration tests. Its `dev` is a **
 
 `spec/` holds the protocol's specification as plain Markdown: actors, assets, validators, transactions and invariants. It is the statement of intent the code is reviewed against. **Read the relevant spec before changing a validator or transaction, and update it in the same change.** If the code and the spec disagree, flag it rather than silently picking one.
 
-## The worked example
+## The protocol
 
-Every generated project ships the **same** worked example — a **gift card**: a one-shot minting policy that mints a unique token gated by a specific UTxO, plus a `redeem` validator that releases a locked gift when the token is burned. On- and off-chain sides share the same parameter ABI through the blueprint, which is why the project builds and its tests pass out of the box. Use it as the template for real logic; replace it, don't accrete around it. Its human-readable specification, when present, is under [`spec/`](spec/).
+The protocol is **cofi**: two to five organizations co-finance one invoice
+from their treasuries, and the supplier is paid in full or each share is
+refunded after the deadline. Its specification is [`spec/cofi.md`](spec/cofi.md);
+read it before changing a validator or a transaction builder. The scaffold's
+gift-card example has been removed; don't reintroduce it.
 
-This project was generated with `--contracts-library` (**beta**): the `redeem` validator also reads a Settings UTxO from the [contracts-library](https://github.com/input-output-hk/contracts-library) as a reference input and refuses to release a gift card while its `pause_protocol` flag is `True`. On-chain it uses the `input-output-hk/contracts-library-aiken` package; off-chain it drives Settings through `@contracts-library/meshjs` (`just settings-init`, `just pause`, `just unpause` in `off-chain/`). The Settings validator is **not** in `blueprint/plutus.json`: it ships precompiled in `@contracts-library/meshjs`, so don't look for it in (or add it to) the on-chain component. Another off-chain tool could read this blueprint, but it would have to compile Settings from `contracts-library-aiken` and write the Settings and gift-card transactions itself. The library is pre-release and not audited; keep the Aiken and npm package versions pinned and bump them together, and expect breaking changes between v0.x releases.
+This project was generated with `--contracts-library` (**beta**). `cofi`
+reads its terms (fee, allowlisted currencies) from a contracts-library
+Settings UTxO as a reference input, and each organization's treasury is a
+contracts-library Smart Wallet. On-chain it uses the
+`input-output-hk/contracts-library-aiken` package; off-chain it uses
+`@contracts-library/meshjs`. The Settings and Smart Wallet validators are
+**not** in `blueprint/plutus.json`: they ship precompiled in
+`@contracts-library/meshjs`, so don't look for them in (or add them to) the
+on-chain component. The library is pre-release and not audited; keep the
+Aiken and npm package versions pinned and bump them together, and expect
+breaking changes between v0.x releases.
 
 ## Cardano knowledge: use cardano-dev-skills
 

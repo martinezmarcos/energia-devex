@@ -14,9 +14,9 @@ import {
 
 import { addressToBech32, cofiScript } from "./agreements.js";
 import { launchCofiSettings } from "./cofi.js";
-import { findSettingsUtxo, hasBundledBlueprint, LANGUAGE_VERSION } from "./contract.js";
+import { hasBundledBlueprint, LANGUAGE_VERSION } from "./blueprint.js";
 import type { ChainProvider } from "./node.js";
-import { type SettingsDeployment, settingsRefFor } from "./settings.js";
+import { findSettingsUtxo, type SettingsDeployment, settingsRefFor } from "./settings.js";
 import {
   demoCofiParams,
   mintTestToken,

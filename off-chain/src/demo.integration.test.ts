@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { config as loadDotenv } from "dotenv";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import {
   DEMO_ROLES,
   type DemoAction,

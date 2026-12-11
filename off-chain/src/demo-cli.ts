@@ -1,7 +1,7 @@
 import { MeshWallet } from "@meshsdk/core";
 
 import { cofiScript } from "./agreements.js";
-import { hasBundledBlueprint } from "./contract.js";
+import { hasBundledBlueprint } from "./blueprint.js";
 import {
   DEMO_ROLES,
   DEMO_USAGE,

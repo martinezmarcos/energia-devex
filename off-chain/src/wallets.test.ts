@@ -7,12 +7,13 @@ import {
 } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
+import { cofiParamsToData } from "./cofi.js";
 import {
-  protocolSettingsData,
   type SettingsDeployment,
   settingsParams,
   settingsRefFor,
 } from "./settings.js";
+import { demoCofiParams } from "./test-token.js";
 import {
   assertFundAssets,
   decodeWalletConfig,
@@ -125,8 +126,15 @@ describe("decodeWalletConfig", () => {
   });
 
   it("rejects a ProtocolSettings datum", () => {
+    // The protocol instance's real value, `ProtocolSettings { params }`; any
+    // bech32 address serves as the fee address.
+    const feeAddress = settingsRefFor(SETTINGS, 0).address;
     const cbor = serializeData(
-      settingsDatumToData({ current: protocolSettingsData(false), next: null, nextApply: null }),
+      settingsDatumToData({
+        current: cofiParamsToData(demoCofiParams({ feeAddress })),
+        next: null,
+        nextApply: null,
+      }),
     );
     expect(() => decodeWalletConfig(cbor)).toThrow("Settings value is not a WalletConfig");
   });

@@ -48,12 +48,7 @@ import {
   listAgreements,
   partyLetter,
 } from "./agreements.js";
-import {
-  findSettingsUtxo,
-  type GiftCardProvider,
-  LANGUAGE_VERSION,
-  type SettingsRef,
-} from "./contract.js";
+import { LANGUAGE_VERSION } from "./blueprint.js";
 import {
   address,
   boolToData,
@@ -72,9 +67,12 @@ import {
 } from "./plutus-data.js";
 import {
   chainTime,
+  type ContractProvider,
+  findSettingsUtxo,
   paymentKeyHash,
   type SettingsDeployment,
   type SettingsInput,
+  type SettingsRef,
   settingsScriptFor,
 } from "./settings.js";
 import type { OrgWallet } from "./wallets.js";
@@ -89,7 +87,7 @@ import type { OrgWallet } from "./wallets.js";
 // signs. A transaction the validator would refuse fails here with the script's
 // error instead of at submission.
 //
-// Like ./contract.ts, this module has no Node-only dependencies.
+// This module has no Node-only dependencies.
 
 /** Bounds on the number of parties (`max_parties` on-chain). */
 export const MIN_PARTIES = 2;
@@ -187,7 +185,7 @@ const REFUND: Data = mConStr2([]);
 
 // ---------------------------------------------------------------------------
 // Protocol Settings (spec §4): `ProtocolSettings { params: CofiParams }`, held
-// by an instance of the typed Settings validator, like the gift card's.
+// by an instance of the typed Settings validator (`settings_typed`).
 
 export type AcceptedCurrency = { currency: Currency; feeMin: bigint };
 
@@ -680,7 +678,7 @@ export function depositParts(p: DepositPartsInput): TxPart[] {
 
 export type CofiContractInput = {
   /** Reads chain state and submits. Give a MeshWallet the same object. */
-  provider: GiftCardProvider;
+  provider: ContractProvider;
   /** "preview", "preprod", "mainnet", or a devnet's `customNetwork(...)`. */
   network: NetworkInput;
   /**
@@ -714,7 +712,7 @@ export type OpenedAgreement = {
 export class CofiContract {
   readonly script: CofiScript;
   readonly networkId: 0 | 1;
-  private readonly provider: GiftCardProvider;
+  private readonly provider: ContractProvider;
   private readonly wallet: Payer;
   private readonly settings: SettingsRef;
   private readonly source: PlutusScriptInput;

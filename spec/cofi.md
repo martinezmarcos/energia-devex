@@ -674,10 +674,9 @@ Every flow checks the following:
   `contracts_library/settings/reference` is the **body of the Settings
   validator itself** (`reference_spend` / `reference_mint`). It is not a
   reader for consumers, so `cofi` does not use it.
-- **Variant.** The protocol instance uses `settings_typed`, as the scaffold
-  does, so its value is the single-field `ProtocolSettings { params }`. Each
-  wallet's instance uses the untyped `settings`, because `WalletConfig` has two
-  fields.
+- **Variant.** The protocol instance uses `settings_typed`, so its value is
+  the single-field `ProtocolSettings { params }`. Each wallet's instance uses
+  the untyped `settings`, because `WalletConfig` has two fields.
 - **Changes.** The admin proposes and later applies new terms (with
   `apply_delay`): a new rate, a new minimum, a currency added or removed. They
   apply to agreements opened afterwards (invariant 11).
@@ -1121,7 +1120,14 @@ Future work:
     skips a step recorded in `deployments/<network>.json` after it finds it on
     chain, and stops if it does not. It never redeploys silently, because the
     `cofi` address depends on the Settings instance.
-12. **A signed transaction is saved before it is sent.** The deploy and the
+12. **The scaffold's gift-card example is gone.** cofi replaced it once it
+    passed its on-chain and devnet tests, as the scaffold asks ("replace
+    it, don't accrete around it"). What both used now lives in neutral
+    modules: the bundled blueprint in `off-chain/src/blueprint.ts`, and
+    the Settings lookup (`SettingsRef`, `findSettingsUtxo`) in
+    `off-chain/src/settings.ts`. The `pause_protocol` flag left with it
+    (§10).
+13. **A signed transaction is saved before it is sent.** The deploy and the
     demo write each step as `pending`, with its signed transaction, before
     submitting it, and finish a pending step with that same transaction. A
     crash between the submit and the save can then never repeat a step: the
