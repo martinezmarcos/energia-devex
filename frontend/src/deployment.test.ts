@@ -35,6 +35,24 @@ describe("readCofiDeployment", () => {
     });
   });
 
+  it("reads what re-derives a treasury's Smart Wallet, when the record has it", () => {
+    const full = {
+      ...treasury,
+      seedUtxo: { txHash: TX, outputIndex: 2 },
+      adminKeyHash: "6".repeat(56),
+      settings: { seedUtxo: { txHash: TX, outputIndex: 0 }, authKeyHash: "7".repeat(56), applyDelay: 0, policyId: "8".repeat(56) },
+    };
+    const [read] = readCofiDeployment({ settings, wallets: { sponsor: full } })!.treasuries;
+    expect(read?.wallet).toEqual({
+      settings: { seedUtxo: { txHash: TX, outputIndex: 0 }, authKeyHash: "7".repeat(56), applyDelay: 0 },
+      seedUtxo: { txHash: TX, outputIndex: 2 },
+      adminKeyHash: "6".repeat(56),
+      walletTokenName: "57414c4c4554",
+    });
+    const [partial] = readCofiDeployment({ settings, wallets: { sponsor: { ...full, adminKeyHash: "" } } })!.treasuries;
+    expect(partial?.wallet).toBeUndefined();
+  });
+
   it("works with the Settings alone", () => {
     expect(readCofiDeployment({ settings })).toEqual({
       settings: { policyId: "1".repeat(56), tokenName: "", address: ADDR },

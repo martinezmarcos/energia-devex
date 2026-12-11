@@ -4,6 +4,7 @@ import type { Network } from "./config";
 import type { TestToken } from "./deployment";
 import { addressToBech32, type Agreement, agreementStatus, partyLetter, STATE_LABELS } from "./protocol/agreements";
 import type { Reading } from "./useCofi";
+import { hashOf } from "./routes";
 import { shortAddress } from "./wallet";
 
 /** An agreement this browser just opened, until the provider lists it. */
@@ -128,9 +129,10 @@ function AgreementCard({
     <li className={`agreement-card${fresh ? " agreement-card-fresh" : ""}`}>
       <div className="agreement-card-top">
         <span className={`state state-${status.state}`}>{STATE_LABELS[status.state]}</span>
-        <span className="agreement-id" title={datum.agreementId}>
+        <a className="agreement-id agreement-link" href={hashOf({ kind: "detail", agreementId: datum.agreementId })} title={datum.agreementId}>
           #{datum.agreementId.slice(0, 8)}
-        </span>
+          <span className="visually-hidden"> (ver el acuerdo)</span>
+        </a>
       </div>
       <p className="agreement-total">{formatAmount(total, info)}</p>
       <dl className="agreement-facts">

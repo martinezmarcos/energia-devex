@@ -3,7 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeChainError } from "./chain";
 import { httpStatus, nextReadDelay, readProtocolParams } from "./cofiChain";
-import { type Agreement, type CofiScript, listAgreements } from "./protocol/agreements";
+import {
+  type Agreement,
+  type AgreementHistory,
+  agreementHistory,
+  type CofiScript,
+  type HistorySource,
+  listAgreements,
+} from "./protocol/agreements";
 import type { CofiParams } from "./protocol/cofi";
 import type { SettingsRef } from "./protocol/settings";
 
@@ -104,4 +111,43 @@ export function useNow(everyMs = 5_000): number {
     return () => clearInterval(timer);
   }, [everyMs]);
   return now;
+}
+
+/**
+ * An agreement's history (its transactions, and the receipt once closed),
+ * read when the screen opens and again whenever `version` changes: the caller
+ * bumps it when the agreement's state moves. A failed read retries with
+ * backoff; a transaction just sent can take a while to show up at the indexer.
+ */
+export function useAgreementHistory(
+  source: HistorySource,
+  policyId: string,
+  agreementId: string,
+  version: string,
+): Reading<AgreementHistory> {
+  const [state, setState] = useState<Reading<AgreementHistory>>({ kind: "loading" });
+  useEffect(() => {
+    let active = true;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = async () => {
+      try {
+        const value = await agreementHistory(source, policyId, agreementId);
+        if (active) setState({ kind: "ok", value, readAt: Date.now() });
+      } catch (error) {
+        if (!active) return;
+        failures++;
+        const message =
+          error instanceof Error && httpStatus(error) === undefined ? error.message : describeChainError(error, "el proveedor");
+        setState((previous) => (previous.kind === "ok" ? { ...previous, error: message } : { kind: "error", message }));
+        timer = setTimeout(run, nextReadDelay(failures));
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [source, policyId, agreementId, version]);
+  return state;
 }

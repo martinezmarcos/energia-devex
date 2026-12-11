@@ -1,19 +1,18 @@
 import type { IFetcher } from "@meshsdk/core";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { AgreementDetail } from "./AgreementDetail";
 import { AgreementList, type JustOpened } from "./AgreementList";
 import type { ChainProvider } from "./chain";
 import type { Network, ProviderSettings } from "./config";
 import { CreateAgreement } from "./CreateAgreement";
 import type { CofiDeployment } from "./deployment";
-import type { CofiScript } from "./protocol/agreements";
+import type { Organization } from "./organizations";
+import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs } from "./protocol/agreements";
 import { useAgreements, useNow, useProtocolParams } from "./useCofi";
+import { useTreasuries } from "./useWallet";
+import { hashOf, type View, viewOf } from "./routes";
 import type { WalletState } from "./wallet";
-
-type View = "list" | "create";
-
-const CREATE_HASH = "#/nuevo";
-const viewOf = (hash: string): View => (hash === CREATE_HASH ? "create" : "list");
 
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
 function useView(): [View, (view: View) => void] {
@@ -24,7 +23,7 @@ function useView(): [View, (view: View) => void] {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = (next: View) => {
-    window.location.hash = next === "create" ? CREATE_HASH : "";
+    window.location.hash = hashOf(next);
     setView(next);
   };
   return [view, go];
@@ -40,6 +39,7 @@ export function AgreementsPage({
   providerName,
   network,
   wallet,
+  organizations,
 }: {
   deployment: CofiDeployment;
   script: CofiScript;
@@ -49,12 +49,21 @@ export function AgreementsPage({
   providerName: string;
   network: Network;
   wallet: WalletState;
+  organizations: Organization[];
 }) {
   const [view, go] = useView();
   const [justOpened, setJustOpened] = useState<JustOpened | null>(null);
   const agreements = useAgreements(fetcher, script, providerName);
   const params = useProtocolParams(fetcher, deployment.settings, providerName);
   const now = useNow();
+  const treasuries = useTreasuries(provider, organizations);
+  const historySource = useMemo(
+    () => ({
+      fetchUTxOs: (hash: string) => provider.fetchUTxOs(hash),
+      assetTxs: settings.kind === "koios" ? koiosAssetTxs(provider) : blockfrostAssetTxs(provider),
+    }),
+    [provider, settings.kind],
+  );
 
   // The provider lists a new agreement a few seconds after its block: read
   // again soon instead of waiting for the next turn.
@@ -64,7 +73,7 @@ export function AgreementsPage({
     return () => clearTimeout(timer);
   }, [justOpened, agreements.refresh]);
 
-  if (view === "create") {
+  if (view.kind === "create") {
     if (params.state.kind === "ok") {
       return (
         <CreateAgreement
@@ -74,10 +83,10 @@ export function AgreementsPage({
           provider={provider}
           settings={settings}
           network={network}
-          onCancel={() => go("list")}
+          onCancel={() => go({ kind: "list" })}
           onOpened={(opened) => {
             setJustOpened(opened);
-            go("list");
+            go({ kind: "list" });
             agreements.refresh();
           }}
         />
@@ -93,10 +102,28 @@ export function AgreementsPage({
             No se pudieron leer los términos del protocolo: {params.state.message}
           </p>
         )}
-        <button type="button" className="button" onClick={() => go("list")}>
+        <button type="button" className="button" onClick={() => go({ kind: "list" })}>
           Volver a la lista
         </button>
       </section>
+    );
+  }
+
+  if (view.kind === "detail") {
+    return (
+      <AgreementDetail
+        key={view.agreementId}
+        agreementId={view.agreementId}
+        list={agreements.state}
+        deployment={deployment}
+        policyId={script.policyId}
+        historySource={historySource}
+        treasuries={treasuries}
+        wallet={wallet}
+        actionContext={{ provider, providerKind: settings.kind, network, deployment }}
+        onBack={() => go({ kind: "list" })}
+        onChanged={agreements.refresh}
+      />
     );
   }
 
@@ -107,7 +134,7 @@ export function AgreementsPage({
       testToken={deployment.testToken}
       justOpened={justOpened}
       now={now}
-      onCreate={() => go("create")}
+      onCreate={() => go({ kind: "create" })}
     />
   );
 }

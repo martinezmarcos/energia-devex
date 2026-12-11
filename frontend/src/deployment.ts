@@ -1,4 +1,5 @@
 import type { SettingsRef } from "./protocol/settings";
+import type { SmartWalletDeployment } from "./protocol/wallets";
 
 // What the agreement screens read from the deployment file (written by the
 // off-chain `just deploy-preprod` and `just demo-preprod`): the protocol
@@ -20,6 +21,8 @@ export type DemoTreasury = {
   nftName: string;
   /** Where the organization gets its share back on Refund, if the demo recorded it. */
   refundTo?: string;
+  /** What re-derives its Smart Wallet, to reserve from it; absent if the record lacks it. */
+  wallet?: SmartWalletDeployment;
 };
 
 export type CofiDeployment = {
@@ -49,6 +52,37 @@ function outRef(value: unknown): OutRefRecord | undefined {
   return typeof index === "number" && Number.isInteger(index) && index >= 0
     ? { txHash: str(o.txHash), outputIndex: index }
     : undefined;
+}
+
+const KEY_HASH = HEX_28;
+
+/**
+ * A treasury record's Smart Wallet parameters (off-chain `treasuryDeploymentOf`),
+ * or undefined if any is missing or malformed: the treasury is then listed
+ * but cannot be reserved from.
+ */
+function smartWalletOf(w: Json): SmartWalletDeployment | undefined {
+  const settings = obj(w.settings);
+  const seed = outRef(w.seedUtxo);
+  const settingsSeed = outRef(settings?.seedUtxo);
+  const applyDelay = settings?.applyDelay;
+  if (
+    seed === undefined ||
+    settingsSeed === undefined ||
+    !KEY_HASH.test(str(w.adminKeyHash)) ||
+    !KEY_HASH.test(str(settings?.authKeyHash)) ||
+    typeof applyDelay !== "number" ||
+    !Number.isSafeInteger(applyDelay) ||
+    applyDelay < 0
+  ) {
+    return undefined;
+  }
+  return {
+    settings: { seedUtxo: settingsSeed, authKeyHash: str(settings!.authKeyHash), applyDelay },
+    seedUtxo: seed,
+    adminKeyHash: str(w.adminKeyHash),
+    walletTokenName: str(w.nftName),
+  };
 }
 
 /**
@@ -103,11 +137,13 @@ export function readCofiDeployment(deployment: unknown): CofiDeployment | null {
     if (!ASSET_NAME.test(str(w.nftName))) fail(`wallets.${role}.nftName`);
     const refundTo = str(w.refundTo);
     if (refundTo !== "" && !ADDRESS.test(refundTo)) fail(`wallets.${role}.refundTo`);
+    const wallet = smartWalletOf(w);
     return {
       role,
       policyId: str(w.policyId),
       nftName: str(w.nftName),
       ...(refundTo === "" ? {} : { refundTo }),
+      ...(wallet === undefined ? {} : { wallet }),
     };
   });
 

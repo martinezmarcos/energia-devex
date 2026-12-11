@@ -93,6 +93,12 @@ protocol Settings read from the chain and previews the fee and each party's
 deposit; the invoice PDF is hashed in the browser and never uploaded. Mesh's
 providers answer an empty UTxO list when a read fails, so the app confirms an
 empty answer before trusting it (`checkedFetcher` in `src/cofiChain.ts`).
+The detail screen (`#/acuerdo/<id>`, `src/AgreementDetail.tsx`) shows the
+balances and a countdown and sends Reservar, Liquidar and Devolver with the
+connected wallet as payer (`src/cofiActions.ts`); Reservar signs for a demo
+treasury that needs one signature. A transaction that loses the race for the
+agreement UTxO is reported as such and the state is read again. Once closed,
+the receipt comes from the agreement's history (`src/detailView.ts`).
 The app refuses mainnet. It reads treasury membership from the chain
 (`src/organizations.ts`), never from the deployment file.
 

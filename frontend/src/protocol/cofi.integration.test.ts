@@ -5,8 +5,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { checkDraft, emptyParty, toDateTimeLocal } from "../agreementForm";
 import { ADA_INFO } from "../amounts";
+import { receiptOf, reserveAccess } from "../detailView";
 import { testBlueprint } from "./blueprint.fixture";
-import { agreementStatus, plutusAddressFromBech32 } from "./agreements";
+import {
+  addressToBech32,
+  agreementHistory,
+  agreementStatus,
+  blockfrostAssetTxs,
+  plutusAddressFromBech32,
+} from "./agreements";
 import { ADA, CofiContract } from "./cofi";
 import { chainTime, settingsRefFor } from "./settings";
 import {
@@ -120,7 +127,11 @@ const quantityOf = (amount: Asset[], unit: string): bigint =>
     // Each Smart Wallet loses exactly amount + fee_i.
     for (const [ix, { amount, fee }] of PARTIES.entries()) {
       const org = orgs[ix]!;
-      const before = (await org.org.fetch()).walletUtxo.output.amount;
+      const { walletUtxo, config } = await org.org.fetch();
+      const before = walletUtxo.output.amount;
+      // The detail screen's check, against the treasury's rule on chain.
+      const access = reserveAccess({ treasury: { role: `org${ix}`, ...org.org.identity, wallet: {} as never } }, config, [org.keyHash]);
+      expect(access.ok ? access.signer : access.reason).toBe(org.keyHash);
       const built = await operational.deposit(opened.agreementId, ix, {
         wallet: org.org,
         signers: [org.keyHash],
@@ -140,6 +151,20 @@ const quantityOf = (amount: Asset[], unit: string): bigint =>
     expect(await balanceAt(feeAddress, "lovelace"), "fee address").toBe(2_500_000n);
     await expect(opener.fetchAgreement(opened.agreementId)).rejects.toThrow(/is not live/);
     expect(await opener.listAgreements()).toEqual([]);
+
+    // The detail screen's receipt, from the agreement's history on chain.
+    const history = await agreementHistory(
+      { fetchUTxOs: (hash) => provider.fetchUTxOs(hash), assetTxs: blockfrostAssetTxs(provider) },
+      opener.script.policyId,
+      opened.agreementId,
+    );
+    const receipt = receiptOf(history);
+    expect(receipt?.kind).toBe("paid");
+    expect(receipt?.txHash).toBe(settled.txHash);
+    expect(receipt?.lines.map((l) => [addressToBech32(l.address, 0), l.quantity])).toEqual([
+      [supplier, 1_000n * ADA_1],
+      [feeAddress, 2_500_000n],
+    ]);
   }, 600_000);
 
   // The create screen's path: the form's draft, checked against the terms read
