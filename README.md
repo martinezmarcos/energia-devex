@@ -70,3 +70,12 @@ treasuries in the deployment file (`VITE_COFI_DEPLOYMENT`), under `wallets`:
 
 The off-chain's `walletIdentity` and `walletSettingsRef` return these values.
 They are all public.
+
+## Test stablecoin (tUSD)
+
+`tUSD` is a test token with no value. It exists only to show agreements
+denominated in a token on the local devnet and on preprod. Its minting policy
+is a native script signed by the deployer's payment key, so only that key can
+mint it, and the supply is unlimited. Amounts use 6 decimals by an off-chain
+convention (`1 tUSD = 1_000_000` units). See `off-chain/src/test-token.ts` and
+`spec/cofi.md` §9.6.

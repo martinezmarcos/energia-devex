@@ -61,8 +61,9 @@ person, or funds from a personal wallet, are not enough.
   `Currency { policy: "", name: "" }` (stdlib `ada_policy_id`,
   `ada_asset_name`), so `assets.quantity_of(value, currency.policy,
   currency.name)` reads both cases uniformly. It must be one of the currencies
-  the protocol Settings accepts (§4). For the demo, it is a test stablecoin
-  minted by the team on the devnet and preprod.
+  the protocol Settings accepts (§4). For the demo, it is `tUSD`, a test
+  stablecoin with no value that the team mints on the devnet and preprod
+  (§9.6).
 - **Agreement UTxO.** It lives at the `cofi` address
   `Address { payment_credential: Script(cofi_hash), stake_credential: None }`.
   It carries the agreement token, the opener's `base` lovelace, the reserved
@@ -726,6 +727,45 @@ fails to build.
   holds it as a reference script. Without it, each transaction attaches the
   script.
 
+### 9.6 Off-chain: the test stablecoin and the demo terms
+
+- **`tUSD`.** A test stablecoin with no value, used to show token agreements
+  on the devnet and preprod.
+  - Policy: a native script `sig(deployer payment key)`. Only the deployer's
+    key can mint or burn, and there is no supply cap.
+  - Asset name: `tUSD` (hex `74555344`). Amounts use 6 decimals by an
+    off-chain convention only: `1 tUSD = 1_000_000` smallest units. The chain
+    knows nothing about decimals.
+  - The policy ID depends only on the deployer's key. It is known before
+    anything is minted, and a repeated preprod deploy finds the same policy.
+  - `off-chain/src/test-token.ts` derives the policy and builds the mint. The
+    mint pays plain key addresses, such as the operational wallet. A Smart
+    Wallet is funded through its own `Deposit` (`OrgWallet.fund`), never
+    through a plain output: an output without the wallet NFT at a wallet
+    address can never be spent (§9.4).
+- **Protocol Settings value.** It is launched and read with the builders of
+  §9.5 (`launchCofiSettings`, `decodeCofiSettings`). `demoCofiParams` in
+  `off-chain/src/test-token.ts` gives the demo terms below.
+- **Demo terms.** Devnet tests and the preprod deploy use the same terms:
+
+  | Field | Value |
+  |---|---|
+  | `fee_bps` | `25` (0.25%) |
+  | `max_duration` | `7_776_000_000` ms (90 days) |
+  | ADA `fee_min` | `2_000_000` lovelace (2 ADA) |
+  | tUSD `fee_min` | `1_000_000` (1 tUSD) |
+
+  On a 1,000 tUSD invoice the fee is `max(1, 2.5) = 2.5` tUSD, the example in
+  §1. The ADA minimum keeps an ADA fee payout above the min-UTxO of an output
+  carrying the 28-byte `agreement_id` tag.
+- **Order.** On the devnet: mint `tUSD`, fund the Smart Wallets, then launch
+  the Settings with ADA and `tUSD`. On preprod, the deploy (SCRUM-35) launches
+  the Settings with the derived policy and records it in
+  `deployments/preprod.json`.
+- **Changing the allowlist later** (adding or removing a currency) follows the
+  library's Propose → `apply_delay` → Apply flow. The off-chain builders for
+  it are not written yet.
+
 ## 10. Out of scope and future work
 
 Out of scope:
@@ -779,6 +819,14 @@ Future work:
    priced in stable units, so stablecoins make the product usable. The
    allowlist in Settings keeps junk tokens out, and carries a minimum fee per
    currency, because `fee_min` has no meaning without a unit.
+8. **The test stablecoin uses a single-signature native policy.** A one-shot
+   policy with a fixed supply needs a Plutus script or a seed UTxO, and its ID
+   changes with every deploy. `sig(deployer key)` gives a stable policy ID per
+   deployer, lets the team top up demo wallets, and needs no audit. The token
+   has no value, so an unlimited supply is not a risk.
+9. **Demo terms: 0.25% with a minimum of 2 ADA or 1 tUSD** (§9.6). A
+   stablecoin minimum is a round amount a payer understands. The ADA minimum
+   covers the min-UTxO of the fee payout.
 
 ### Open (new)
 

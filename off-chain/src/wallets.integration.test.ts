@@ -1,18 +1,12 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { type BuiltTx, MeshWallet, type UTxO, YaciProvider } from "@meshsdk/core";
+import { type UTxO } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { resolveNetwork, waitForTx } from "./node.js";
 import { paymentKeyHash, type SettingsDeployment } from "./settings.js";
-import {
-  launchWalletSettings,
-  mintSmartWallet,
-  OrgWallet,
-  type SmartWalletDeployment,
-  walletIdentity,
-} from "./wallets.js";
+import { createOrg, devnet, freshWallet } from "./testing/devnet.js";
+import { mintSmartWallet, OrgWallet, type SmartWalletDeployment } from "./wallets.js";
 
 // End-to-end integration test against a real local devnet (Yaci DevKit): create
 // two organization Smart Wallets (Settings launch + wallet mint) and fund them
@@ -34,105 +28,16 @@ const canRun = indexerUrl !== "";
 // No blueprint gate, so CARDANO_INIT_REQUIRE_DEVNET needs no extra check here:
 // the suite only skips when INDEXER_URL is blank, i.e. no devnet is live.
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Sign a built transaction with its payer and submit it. Returns the tx hash. */
-async function signAndSubmit(built: BuiltTx): Promise<string> {
-  await built.sign();
-  await built.submit();
-  return built.txHash;
-}
-
-/** Poll `fn` until `ok(result)` or we run out of tries. */
-async function poll<T>(
-  fn: () => Promise<T>,
-  ok: (v: T) => boolean,
-  tries = 60,
-  ms = 1000,
-): Promise<T> {
-  let last!: T;
-  for (let i = 0; i < tries; i++) {
-    last = await fn();
-    if (ok(last)) return last;
-    await wait(ms);
-  }
-  throw new Error("timed out waiting for the devnet to reach the expected state");
-}
-
 const lovelace = (utxo: UTxO): bigint =>
   BigInt(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
 
 (canRun ? describe : describe.skip)("Organization Smart Wallets on a Yaci devnet", () => {
-  const provider = new YaciProvider(indexerUrl, adminUrl);
-
-  /** A fresh wallet (faucet-funded unless `fund` is false) and the devnet's network. */
-  async function freshWallet(fund = true) {
-    const brewed = MeshWallet.brew();
-    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
-    const wallet = new MeshWallet({
-      networkId: 0,
-      fetcher: provider,
-      submitter: provider,
-      key: { type: "mnemonic", words },
-    });
-    await wallet.init();
-    const address = await wallet.getChangeAddress();
-
-    if (fund) {
-      // NOTE: Yaci's topup amount is in ADA, not lovelace.
-      await provider.addressTopup(address, "10"); // collateral
-      await provider.addressTopup(address, "1000");
-      await provider.addressTopup(address, "1000");
-      await poll(
-        () => provider.fetchAddressUTxOs(address),
-        (utxos) => utxos.length >= 3,
-      );
-    }
-
-    const network = await resolveNetwork(
-      {
-        network: "preview",
-        networkId: 0,
-        provider: { kind: "yaci", url: indexerUrl, adminUrl },
-        mnemonic: words,
-      },
-      provider,
-    );
-    return { wallet, address, network };
-  }
-
-  /** Launch the wallet Settings (1-of-1), mint the Smart Wallet, and fund it. */
-  async function createOrg(label: string, fundLovelace: bigint) {
-    const { wallet, address, network } = await freshWallet();
-    const keyHash = paymentKeyHash(address);
-    const input = { provider, wallet, network };
-
-    const launch = await launchWalletSettings({
-      ...input,
-      config: { members: [keyHash], threshold: 1 },
-    });
-    await waitForTx(provider, await signAndSubmit(launch.built));
-
-    const minted = await mintSmartWallet({ ...input, settings: launch.settings });
-    await waitForTx(
-      provider,
-      await signAndSubmit(minted.built),
-      walletIdentity(minted.deployment, 0).address,
-    );
-
-    const org = new OrgWallet({ ...input, deployment: minted.deployment });
-    const before = await org.fetch();
-
-    const fund = await org.fund([{ unit: "lovelace", quantity: fundLovelace.toString() }]);
-    await waitForTx(provider, await signAndSubmit(fund), org.identity.address);
-    const after = await org.fetch();
-
-    return { label, org, before, after, keyHash, fundLovelace };
-  }
+  const net = devnet(indexerUrl, adminUrl);
+  const { provider } = net;
 
   it("creates and funds the SPONSOR and COMMUNITY smart wallets", async () => {
-    const sponsor = await createOrg("SPONSOR", 50_000_000n);
-    const community = await createOrg("COMMUNITY", 20_000_000n);
+    const sponsor = await createOrg(net, "SPONSOR", 50_000_000n);
+    const community = await createOrg(net, "COMMUNITY", 20_000_000n);
 
     for (const { label, org, before, after, keyHash, fundLovelace } of [sponsor, community]) {
       const { policyId, nftName, address } = org.identity;
@@ -153,7 +58,7 @@ const lovelace = (utxo: UTxO): bigint =>
 
   it("refuses to mint on, or read, a wallet whose Settings was never launched", async () => {
     // No transactions: both checks fail before anything is built.
-    const { wallet, address, network } = await freshWallet(false);
+    const { wallet, address, network } = await freshWallet(net, false);
     const input = { provider, wallet, network };
     const keyHash = paymentKeyHash(address);
     const neverLaunched: SettingsDeployment = {
