@@ -1,0 +1,206 @@
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { config as loadDotenv } from "dotenv";
+import { describe, expect, it } from "vitest";
+
+import { hasBundledBlueprint } from "./contract.js";
+import {
+  DEMO_ROLES,
+  type DemoAction,
+  type DemoContext,
+  type DemoRecord,
+  describeDemo,
+  runDemo,
+  TREASURY_TARGETS,
+  treasuryDeploymentOf,
+} from "./demo.js";
+import { chainRunners, type DeploymentRecord, readDeployment, runDeploy, writeDeployment } from "./deploy.js";
+import { waitForTx } from "./node.js";
+import { chainTime, paymentKeyHash } from "./settings.js";
+import { devnet, freshWallet, poll } from "./testing/devnet.js";
+import { OrgWallet } from "./wallets.js";
+
+// The demo setup (spec/cofi.md §9.8) against a local Yaci devnet, right after
+// a deploy: a first run creates and funds the treasuries and opens the two
+// agreements; a second one sends nothing and leaves the file byte for byte; a
+// run cut between the two transactions of a treasury resumes; `refund` and
+// `fund` do only what they say.
+//
+// Same gate as ./deploy.integration.test.ts.
+
+for (const path of ["../.env", ".env.local", ".env"]) {
+  if (existsSync(path)) loadDotenv({ path, override: false });
+}
+
+const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
+const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
+const canRun = indexerUrl !== "" && hasBundledBlueprint();
+
+const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
+if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
+  describe("cofi demo on a Yaci devnet", () => {
+    it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
+      throw new Error("Devnet is live but no bundled blueprint: build the on-chain component first.");
+    });
+  });
+}
+
+(canRun ? describe : describe.skip)("cofi demo on a Yaci devnet", () => {
+  const net = devnet(indexerUrl, adminUrl);
+  const { provider } = net;
+
+  it("prepares the demo once, resumes, and opens new agreements on request", async () => {
+    // As on preprod: the deployer starts with one UTxO of about 5,300 ADA.
+    const deployer = await freshWallet(net, false);
+    await provider.addressTopup(deployer.address, "5300");
+    await poll(
+      () => provider.fetchAddressUTxOs(deployer.address),
+      (utxos) => utxos.length === 1,
+    );
+    const sponsor = await freshWallet(net);
+    const community = await freshWallet(net, false);
+    const supplier = await freshWallet(net, false);
+
+    const path = join(mkdtempSync(join(tmpdir(), "cofi-demo-")), "devnet.json");
+    const wait = (txHash: string, address?: string) => waitForTx(provider, txHash, address);
+    const { wallet, address: deployerAddress, network } = deployer;
+    await runDeploy({
+      path,
+      record: {
+        version: 1,
+        network: "devnet",
+        networkId: 0,
+        updatedAt: new Date().toISOString(),
+        deployer: { address: deployerAddress, keyHash: paymentKeyHash(deployerAddress) },
+      } satisfies DeploymentRecord,
+      runners: chainRunners({
+        provider,
+        wallet,
+        network,
+        networkId: 0,
+        deployerAddress,
+        wait: (txHash) => wait(txHash, deployerAddress),
+      }),
+      chain: provider,
+      wait,
+    });
+
+    let writes = 0;
+    let cutAt: number | undefined;
+    const ctx: DemoContext = {
+      provider,
+      wallet,
+      deployerAddress,
+      network,
+      networkId: 0,
+      addresses: {
+        sponsor: sponsor.address,
+        community: community.address,
+        supplier: supplier.address,
+      },
+      wait,
+      now: () => chainTime(provider),
+      write: (record) => {
+        writeDeployment(path, record);
+        writes += 1;
+        if (writes === cutAt) throw new Error("cut");
+      },
+    };
+    const run = (action?: DemoAction, extra: Partial<DemoContext> = {}) =>
+      runDemo({ ...ctx, ...extra }, readDeployment(path) as DemoRecord, action);
+    const treasury = (record: DemoRecord, role: (typeof DEMO_ROLES)[number]) =>
+      new OrgWallet({
+        provider,
+        wallet,
+        network,
+        deployment: treasuryDeploymentOf(record.wallets![role]!),
+      }).fetch();
+    const held = async (record: DemoRecord, role: (typeof DEMO_ROLES)[number], unit: string) =>
+      BigInt(
+        (await treasury(record, role)).walletUtxo.output.amount.find((a) => a.unit === unit)
+          ?.quantity ?? "0",
+      );
+
+    // 1. A run cut right after the sponsor's Settings are submitted...
+    cutAt = 1;
+    await expect(run()).rejects.toThrow("cut");
+    const halfway = readDeployment(path) as DemoRecord;
+    expect(halfway.wallets).toBeUndefined();
+    const launched = halfway.demo!.launching!.sponsor!;
+
+    // ...resumes with the mint, on the same Settings.
+    const first = await run();
+    expect(Object.keys(first.sent)).toEqual([
+      "sponsor treasury",
+      "community settings",
+      "community treasury",
+      "sponsor funds",
+      "community funds",
+      "main agreement",
+      "refund agreement",
+    ]);
+    const done = readDeployment(path) as DemoRecord;
+    expect(done).toEqual(JSON.parse(JSON.stringify(first.record)));
+    expect(done.wallets!.sponsor!.settings.txHash).toBe(launched.txHash);
+    expect(done.demo!.launching).toBeUndefined();
+
+    // Each treasury is its organization's, with the funds of the demo.
+    const tUSD = done.testToken!.unit;
+    for (const [role, member] of [
+      ["sponsor", sponsor.address],
+      ["community", community.address],
+    ] as const) {
+      expect((await treasury(done, role)).config).toEqual({
+        members: [paymentKeyHash(member)],
+        threshold: 1,
+      });
+      expect(await held(done, role, "lovelace")).toBe(TREASURY_TARGETS[role].lovelace);
+      expect(await held(done, role, tUSD)).toBe(TREASURY_TARGETS[role].testToken);
+    }
+
+    // 1,000 ADA plus 0.25%: 800 + 2 and 200 + 0.5.
+    expect(done.demo!.agreements!.main!.deposits).toEqual({
+      sponsor: "802000000",
+      community: "200500000",
+    });
+
+    // 2. A second run sends nothing and leaves the file as it is.
+    const before = readFileSync(path);
+    expect((await run()).sent).toEqual({});
+    expect(readFileSync(path).equals(before)).toBe(true);
+
+    // 3. With the sponsor's wallet, it reserves the sponsor's share.
+    const reserved = await run(undefined, { sponsorWallet: sponsor.wallet });
+    expect(Object.keys(reserved.sent)).toEqual(["refund agreement, sponsor share"]);
+    expect(await held(reserved.record, "sponsor", "lovelace")).toBe(
+      TREASURY_TARGETS.sponsor.lovelace - 401_600_000n,
+    );
+
+    // 4. `refund` opens another one, reserved too; `main` stays as it was.
+    const again = await run({ kind: "refund", minutes: 2 }, { sponsorWallet: sponsor.wallet });
+    expect(Object.keys(again.sent)).toEqual([
+      "refund agreement",
+      "refund agreement, sponsor share",
+    ]);
+    expect(again.record.demo!.agreements!.main).toEqual(done.demo!.agreements!.main);
+    expect(again.record.demo!.agreements!.refund!.agreementId).not.toBe(
+      done.demo!.agreements!.refund!.agreementId,
+    );
+
+    // 5. `fund` tops up what the reservations took, and only that.
+    const funded = await run({ kind: "fund" });
+    expect(Object.keys(funded.sent)).toEqual(["sponsor funds"]);
+    expect(funded.record.wallets!.sponsor!.funding).toMatchObject({
+      lovelace: "803200000",
+      testToken: "0",
+    });
+    expect(await held(funded.record, "sponsor", "lovelace")).toBe(TREASURY_TARGETS.sponsor.lovelace);
+
+    const summary = (await describeDemo(ctx, funded.record, (p) => p)).join("\n");
+    expect(summary).toContain("sponsor treasury: 2500 ADA, 100000 tUSD");
+    expect(summary).toContain("main agreement: Abierto, 0 of 2 reserved");
+    expect(summary).toMatch(/refund agreement: (Parcial|Vencido), 1 of 2 reserved/);
+  }, 900_000);
+});

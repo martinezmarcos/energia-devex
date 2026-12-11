@@ -63,3 +63,9 @@ clean:
 deploy network="preprod": _install
     @npm run --silent bundle-blueprint
     npx tsx src/deploy-cli.ts {{network}}
+
+# The args repeat one part: fund | main [minutes] | refund [minutes].
+# Prepare the demo on <network>: two funded treasuries and two agreements. Idempotent.
+demo network="preprod" *args: _install
+    @npm run --silent bundle-blueprint
+    npx tsx src/demo-cli.ts {{network}} {{args}}

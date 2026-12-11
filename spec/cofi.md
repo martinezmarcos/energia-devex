@@ -653,7 +653,7 @@ treasuries, pair it with `asset_allow_list`.
   `mintSmartWallet` mints the wallet NFT. The mint refuses to build if that
   Settings UTxO is not on chain, since the wallet could never spend without it.
   The paying key is the wallet `admin` and the Settings propose/apply key. The
-  demo uses 1-of-1 with that same key as the only member.
+  demo treasuries are 1-of-1 (§9.8).
 - **Identity.** `walletIdentity()` returns `{ policyId, nftName, address }`:
   `policyId` is `Party.wallet_policy` and `nftName` is `Party.wallet_nft`. The
   address is for lookups only. A party's `refund_to` must **not** be its Smart
@@ -815,9 +815,9 @@ file (`VITE_COFI_DEPLOYMENT`), and the demo scripts build on it.
   derived from the current blueprint and the recorded Settings is the recorded
   one. If the validator changed after the deploy, the deploy stops: a new
   `cofi` is a new address, and live agreements stay at the old one.
-- **Not in the deploy** (SCRUM-36): creating and funding the demo Smart
-  Wallets and opening demo agreements. They may add their own top-level keys
-  to the file; the deploy keeps keys it does not know.
+- **Not in the deploy:** creating and funding the demo Smart Wallets and
+  opening demo agreements (§9.8). They add their own top-level keys to the
+  file; the deploy keeps keys it does not know.
 
 #### The deployment file
 
@@ -875,6 +875,96 @@ Addresses are bech32. Times are ISO 8601 in UTC.
   on chain; the chain is the source of truth for the active terms.
 - `settings.seedUtxo`, `authKeyHash` and `applyDelay` are the
   `SettingsDeployment` that re-derives the Settings instance.
+
+### 9.8 Off-chain: the demo data (`off-chain/src/demo.ts`)
+
+`just demo-preprod` runs the deploy (§9.7) and then prepares what the demo
+shows. The deployer, the OPERATOR wallet on preprod, signs and pays for all of
+it.
+
+- **Treasuries.** One Smart Wallet for the sponsor and one for the community,
+  created and funded as in §9.4. Each is 1-of-1, and its only member is that
+  organization's own test wallet, so only that wallet can reserve.
+  - The deployer is the wallets' `admin` and the key that may change their
+    Settings. It needs no organization's seed, but it could close a treasury or
+    change its members (§8.3). That is a shortcut for the demo: a real
+    organization creates its own wallet.
+  - Each is topped up to a target: 2,500 ADA and 100,000 `tUSD` for the sponsor,
+    800 ADA and 50,000 `tUSD` for the community.
+- **Agreements.** Both are in ADA, with the sponsor as party 0 and the
+  community as party 1. Each organization's refund goes to its member's address.
+
+  | Agreement | Shares | Deadline | Shows |
+  |---|---|---|---|
+  | `main` | 800 + 200 ADA | 60 days | reserve and settle |
+  | `refund` | 400 + 100 ADA | 60 minutes | the money going back |
+
+  `invoice_hash` is the SHA-256 of a sample PDF in `deployments/demo/`.
+- **The sponsor's share of `refund`.** A refund with no deposit only returns the
+  opener's `base`. If `DEMO_SPONSOR_MNEMONIC` is set, the setup also reserves
+  the sponsor's share, signed and paid by the sponsor's wallet. The community
+  never reserves, so the agreement cannot settle.
+- **Idempotent and crash-safe**, like the deploy: each step is written to the
+  file as soon as its transaction is submitted, and a step in the file is
+  checked on chain, never sent again. A treasury takes two transactions; until
+  its mint is sent, its Settings instance waits under `demo.launching`.
+- **Rehearsals.** An argument repeats one part: `main [minutes]` and
+  `refund [minutes]` open a new agreement in place of the recorded one, which
+  stays on chain, and `fund` tops the treasuries up again.
+
+It adds two keys to the deployment file. The web app finds the treasuries in
+`wallets`, and reads their members from the chain.
+
+```json
+{
+  "wallets": {
+    "sponsor": {
+      "policyId": "…",
+      "nftName": "57414c4c4554",
+      "address": "addr_test1…",
+      "refundTo": "addr_test1…",
+      "seedUtxo": { "txHash": "…", "outputIndex": 0 },
+      "adminKeyHash": "…",
+      "settings": {
+        "policyId": "…",
+        "tokenName": "…",
+        "address": "addr_test1…",
+        "seedUtxo": { "txHash": "…", "outputIndex": 0 },
+        "authKeyHash": "…",
+        "applyDelay": 0,
+        "txHash": "…"
+      },
+      "txHash": "…",
+      "submittedAt": "…",
+      "funding": { "lovelace": "…", "testToken": "…", "txHash": "…", "submittedAt": "…" }
+    },
+    "community": { "…": "the same fields" }
+  },
+  "demo": {
+    "supplier": "addr_test1…",
+    "agreements": {
+      "main": {
+        "agreementId": "…",
+        "unit": "…",
+        "invoice": { "file": "factura-muestra-001.pdf", "sha256": "…" },
+        "deadline": "…",
+        "deposits": { "sponsor": "802000000", "community": "200500000" },
+        "txHash": "…",
+        "submittedAt": "…"
+      },
+      "refund": {
+        "…": "the same fields",
+        "sponsorDeposit": { "txHash": "…", "submittedAt": "…" }
+      }
+    }
+  }
+}
+```
+
+- `settings` (without `policyId`, `tokenName`, `address` and `txHash`),
+  `seedUtxo`, `adminKeyHash` and `nftName` are the `SmartWalletDeployment` that
+  re-derives a treasury.
+- `address` is for lookups only (§9.4): never pay to it directly.
 
 ## 10. Out of scope and future work
 

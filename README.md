@@ -68,8 +68,7 @@ treasuries in the deployment file (`VITE_COFI_DEPLOYMENT`), under `wallets`:
 }
 ```
 
-The off-chain's `walletIdentity` and `walletSettingsRef` return these values.
-They are all public.
+`just demo-preprod` writes them (see *Prepare the demo*). They are all public.
 
 ## Test stablecoin (tUSD)
 
@@ -106,3 +105,35 @@ with nothing left to do leaves the file as it is. The file holds no secrets,
 only addresses, hashes and transaction ids. The same deploy runs against a
 local devnet with `just -f off-chain/Justfile deploy devnet`. See
 `spec/cofi.md` §9.7.
+
+## Prepare the demo
+
+`just demo-preprod` runs the deploy if it is missing, and then:
+
+1. Creates the sponsor's and the community's treasuries, two Smart Wallets that
+   each organization's own test wallet signs for.
+2. Funds them: 2,500 tADA and 100,000 tUSD for the sponsor, 800 tADA and 50,000
+   tUSD for the community.
+3. Opens an agreement for 1,000 tADA (800 and 200) with 60 days to go, and
+   one for 500 tADA (400 and 100) that expires in an hour, to show the refund.
+
+The deployer pays for all of it and needs about 3,400 tADA, the deploy included.
+Like the deploy, it is safe to run again: it only does what is missing. It ends
+with the explorer links, the treasuries' balances and the agreements' state.
+
+A refund needs money to give back. Set `DEMO_SPONSOR_MNEMONIC` in
+`off-chain/.env.local` and the setup also reserves the sponsor's 400 tADA.
+Without it, reserve them from the web app before the deadline.
+
+To rehearse, repeat only the part you need:
+
+```sh
+just demo-preprod refund 10   # a new agreement that expires in 10 minutes
+just demo-preprod main        # a new 1,000 tADA agreement
+just demo-preprod fund        # top the treasuries up again
+```
+
+The invoices are the two sample PDFs in `deployments/demo/`; each agreement
+records the SHA-256 of its own. Everything is written to
+`deployments/preprod.json`, which the web app reads. It holds no secrets: commit
+it after a run. See `spec/cofi.md` §9.8.
