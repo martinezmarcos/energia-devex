@@ -268,8 +268,8 @@ export async function mintSmartWallet(
 
 /** Build the transaction that deposits `assets` into a Smart Wallet, paid by `input.wallet`. */
 export async function fundWallet(input: SettingsInput & { org: OrgWallet; assets: Asset[] }): Promise<BuiltTx> {
-  const { walletUtxo } = await input.org.fetch();
-  const parts = walletDepositParts({ script: input.org.script, walletUtxo, datum: input.org.datum, deposit: input.assets });
+  const { walletUtxo, datum } = await input.org.fetch();
+  const parts = walletDepositParts({ script: input.org.script, walletUtxo, datum, deposit: input.assets });
   return new TxBuilder({ network: input.network, provider: input.provider }).build(parts, { payer: input.wallet });
 }
 

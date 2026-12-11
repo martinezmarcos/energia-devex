@@ -1,11 +1,14 @@
-import { deserializeAddress, resolveScriptHash, serializeData } from "@meshsdk/core";
+import { deserializeAddress, mConStr0, mConStr1, resolveScriptHash, serializeData } from "@meshsdk/core";
 import {
   settingsDatumToData,
   settingsScript,
   type WalletConfig,
   walletConfigToData,
+  walletDatumToData,
 } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
+
+import { ODD_DELEGATE_DATA, walletDatumWith } from "../testing/wallet-datum";
 
 import { ADA, cofiParamsToData } from "./cofi";
 import { plutusAddressFromBech32 } from "./plutus-data";
@@ -16,6 +19,7 @@ import {
 } from "./settings";
 import {
   decodeWalletConfig,
+  decodeWalletDatum,
   DEFAULT_WALLET_TOKEN_NAME,
   smartWalletParams,
   type SmartWalletDeployment,
@@ -174,6 +178,59 @@ describe("walletDatumFor", () => {
         { script, data: 1 },
       ]),
     ).toThrow(/unique/);
+  });
+});
+
+
+describe("decodeWalletDatum", () => {
+  const hash = (c: string) => c.repeat(56);
+  const datum = {
+    spenders: [
+      { scriptHash: hash("a"), data: mConStr0([42n, "cafe", [1n, mConStr1([])], new Map([["00", 7n]])]) },
+      { scriptHash: hash("b"), data: 0n },
+    ],
+    depositors: [{ scriptHash: hash("c"), data: "beef" }],
+  };
+
+  it("reads back what the wallet was minted with, delegates and their data included", () => {
+    const cbor = serializeData(walletDatumToData(datum));
+    const decoded = decodeWalletDatum(cbor);
+    expect(decoded.spenders.map((s) => s.scriptHash)).toEqual([hash("a"), hash("b")]);
+    expect(decoded.depositors.map((s) => s.scriptHash)).toEqual([hash("c")]);
+    expect(serializeData(walletDatumToData(decoded))).toBe(cbor);
+    expect(decodeWalletDatum(serializeData(walletDatumToData({ spenders: [], depositors: [] })))).toEqual({
+      spenders: [],
+      depositors: [],
+    });
+  });
+
+  it("keeps data Mesh's Data would lose: repeated map keys and huge constructor indexes", () => {
+    for (const [label, data] of Object.entries(ODD_DELEGATE_DATA)) {
+      const cbor = walletDatumWith(data);
+      const datum = decodeWalletDatum(cbor);
+      const again = serializeData(walletDatumToData(datum));
+      expect(again, label).toContain(data);
+      expect(() => decodeWalletDatum(again), label).not.toThrow();
+    }
+  });
+
+  it("refuses two delegates under one script hash, which would collapse", () => {
+    const entry = "581c" + hash("a") + "00";
+    expect(() => decodeWalletDatum("d87982a2" + entry + entry + "a0")).toThrow("not a WalletDatum");
+  });
+
+  it("refuses anything that is not a WalletDatum", () => {
+    for (const data of [
+      42n,
+      mConStr1([new Map(), new Map()]),
+      mConStr0([new Map()]),
+      mConStr0([[], new Map()]),
+      mConStr0([new Map([["ab", 0n]]), new Map()]),
+      mConStr0([new Map([[1n, 0n]]), new Map()]),
+    ]) {
+      expect(() => decodeWalletDatum(serializeData(data))).toThrow("not a WalletDatum");
+    }
+    expect(() => decodeWalletDatum("zz")).toThrow("not a WalletDatum");
   });
 });
 
