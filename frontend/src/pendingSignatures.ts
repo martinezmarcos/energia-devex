@@ -1,5 +1,13 @@
 import type { Network } from "./config";
-import { decodeRequest, type SigningRequest, spendsOutput, validUntilOf } from "./multisig";
+import {
+  collectWitnesses,
+  decodeRequest,
+  encodeRequest,
+  type SigningRequest,
+  spendsOutput,
+  txIdOf,
+  validUntilOf,
+} from "./multisig";
 import type { Agreement } from "./protocol/agreements";
 
 // The signing requests a member started in this browser (SCRUM-57), so that
@@ -20,6 +28,15 @@ export type PendingSignature = {
 
 /** localStorage in the app, a plain map in the tests. */
 export type PendingStorage = Pick<Storage, "getItem" | "setItem">;
+
+/** localStorage, or a store that keeps nothing where the browser refuses it. */
+export function browserStorage(): PendingStorage {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}
 
 const keyOf = (agreementId: string, partyIx: number) => `${agreementId}:${partyIx}`;
 
@@ -111,4 +128,65 @@ export function pendingState(
   }
   if (validUntil === undefined || validUntil <= at.now) return { kind: "stale", reason: "expired" };
   return { kind: "valid", request, validUntil };
+}
+
+// ---------------------------------------------------------------------------
+// The signatures gathered on the co-signer's screen, kept per order: a
+// signature given after leaving the screen is not lost, and the request of
+// whoever started the order here does not fall behind. They are apart from the
+// party's request above, which may be another order.
+
+/** Longer than any order is valid (./multisigDeposit.ts `MULTISIG_TTL_MS`). */
+const KEPT_MS = 24 * 3_600_000;
+const ORDER_KEY = /^order:/;
+const orderKeyOf = (txId: string) => `order:${txId}`;
+
+/** `request` with the signatures of a kept payload, if that is the same order. Each one is verified. */
+async function withSignaturesOf(request: SigningRequest, kept: PendingSignature | undefined): Promise<SigningRequest> {
+  if (kept === undefined) return request;
+  try {
+    const other = decodeRequest(kept.payload);
+    if (txIdOf(other.tx) !== txIdOf(request.tx)) return request;
+    const { tx, added } = await collectWitnesses(request.tx, other.tx);
+    return added.length === 0 ? request : { ...request, tx };
+  } catch {
+    return request;
+  }
+}
+
+/** The order with the signatures this browser kept for it; the same request if there are none to add. */
+export function recoverOrder(storage: PendingStorage, request: SigningRequest): Promise<SigningRequest> {
+  return withSignaturesOf(request, readAll(storage)[orderKeyOf(txIdOf(request.tx))]);
+}
+
+/** Keep the order's signatures, and bring the party's request up to date if it is this same order. */
+export async function keepOrder(storage: PendingStorage, request: SigningRequest, now: number): Promise<void> {
+  const txId = txIdOf(request.tx);
+  const order = await recoverOrder(storage, request);
+  const started = loadPending(storage, request.agreementId, request.partyIx);
+  const sameOrder = started !== undefined && isOrder(started, txId);
+  const all = sameOrder ? await withSignaturesOf(order, started) : order;
+  const payload = encodeRequest(all);
+  const fresh = Object.entries(readAll(storage)).filter(([key, p]) => !ORDER_KEY.test(key) || p.createdAt > now - KEPT_MS);
+  writeAll(storage, {
+    ...Object.fromEntries(fresh),
+    [orderKeyOf(txId)]: { payload, createdAt: now },
+    ...(sameOrder && { [keyOf(request.agreementId, request.partyIx)]: { ...started, payload } }),
+  });
+}
+
+function isOrder(pending: PendingSignature, txId: string): boolean {
+  try {
+    return txIdOf(decodeRequest(pending.payload).tx) === txId;
+  } catch {
+    return false;
+  }
+}
+
+/** Forget an order that was sent or can no longer be. */
+export function dropOrder(storage: PendingStorage, txId: string): void {
+  const all = readAll(storage);
+  if (!(orderKeyOf(txId) in all)) return;
+  delete all[orderKeyOf(txId)];
+  writeAll(storage, all);
 }

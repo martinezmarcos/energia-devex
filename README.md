@@ -244,10 +244,35 @@ From there you can:
 The demo's treasuries only take the team's signatures. To run a whole
 agreement with your own wallet, open **Tus tesorerías** and make two
 treasuries: each is a ContractsLibrary Smart Wallet with your wallet as its
-only member (1 of 1), made with two signatures (its Settings, then the
-wallet) and funded with a third. The app remembers them in that browser and
+only member (1 of 1) unless you add co-signers, made with two signatures (its
+Settings, then the wallet) and funded with a third. The app remembers them in that browser and
 offers them wherever a treasury is chosen or paid from. Get test ADA from the
 [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
+
+### Reserve with several signatures
+
+A treasury can have up to ten members and need several of them to reserve:
+
+1. Each co-signer connects their wallet, opens **Tus tesorerías** and copies
+   **Tu dirección de firmante**.
+2. Whoever makes the treasury ticks **Varios firmantes**, pastes those
+   addresses and chooses how many signatures it needs.
+3. To reserve, a member opens the agreement, chooses who signs next and signs.
+   The app gives them a link. Nothing is sent yet.
+4. Each co-signer opens the link, checks the amount, the supplier and the
+   invoice, and signs. The last one sends the reserve. The others pass on the
+   new link the app gives them.
+
+The link carries the whole transaction, and the app has no server that stores
+it. It lasts up to 12 hours and stops working if the agreement or the treasury
+changes first; the member who started it then makes another. The app checks
+the transaction against the chain before it lets anyone sign
+([`spec/cofi.md` §9.10](spec/cofi.md)).
+
+Whoever makes a treasury keeps control of it: their key alone can change its
+members or close it and take the funds. The app has no button for either, nor
+one to withdraw: from the app, funds leave a treasury only to reserve in an
+agreement.
 
 ### Host the web app on Vercel
 
@@ -359,7 +384,8 @@ The main risks for a validator like this one, and how `cofi` closes them
   the Settings allowlist.
 
 Accepted risks, documented in the spec: a treasury's members decide where the
-rest of a deposit transaction's value goes; Smart Wallet spending limits cover
+rest of a deposit transaction's value goes; whoever makes a treasury can change
+its rule or close it alone; Smart Wallet spending limits cover
 ADA only, not stablecoins; payout addresses must be able to receive funds;
 and nothing happens by itself, so someone has to submit Settle or Refund
 (anyone can).
@@ -393,7 +419,10 @@ and nothing happens by itself, so someone has to submit Settle or Refund
     chain;
   - one wallet making two treasuries from the app, one of them resumed after
     a reload, then opening an agreement between them, reserving both shares
-    and settling it.
+    and settling it;
+  - two wallets sharing a 2-of-2 treasury: one starts the deposit, the node
+    refuses it with one signature missing, and the other signs it from the
+    link and sends it.
 - Unit tests for the off-chain builders, the agreement queries and the web
   app.
 

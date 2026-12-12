@@ -403,7 +403,7 @@ export function MergeLink({
   request: SigningRequest;
   payerKeys: string[];
   disabled: boolean;
-  onMerged: (payload: string) => void;
+  onMerged: (request: SigningRequest, payload: string) => void;
 }) {
   const id = useId();
   const [text, setText] = useState("");
@@ -413,7 +413,7 @@ export function MergeLink({
     setResult(merged);
     if (merged.kind === "merged") {
       setText("");
-      onMerged(merged.payload);
+      onMerged(merged.request, merged.payload);
     }
   };
   return (

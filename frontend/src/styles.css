@@ -2044,6 +2044,64 @@ legend,
   margin: 0;
 }
 
+.several-signers {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.several-signers input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.co-signers {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+}
+
+.co-signers > .notice {
+  margin: 0;
+}
+
+.co-signers > .notice ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.co-signer {
+  display: grid;
+  justify-self: stretch;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.co-signer .field {
+  justify-self: stretch;
+}
+
+.signer-address {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin: 1.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+.signer-address p {
+  margin: 0;
+}
+
+.treasury-rule {
+  overflow-wrap: anywhere;
+}
+
 .treasury-steps {
   display: grid;
   gap: 0.4rem;

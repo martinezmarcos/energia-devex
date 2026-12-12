@@ -3,6 +3,7 @@ import {
   type Asset,
   deserializeAddress,
   deserializeDatum,
+  type NetworkInput,
   serializeData,
   timeAt,
   type UTxO,
@@ -149,7 +150,7 @@ export function requiredSignersOf(txCbor: string): string[] {
  * POSIX ms before which the transaction is valid (its upper bound, as
  * `inspectDeposit` reads it), or undefined if it has none.
  */
-export function validUntilOf(txCbor: string, network: Network): number | undefined {
+export function validUntilOf(txCbor: string, network: NetworkInput): number | undefined {
   const ttl = readTx(txCbor).tx.body().ttl();
   return ttl === undefined ? undefined : timeAt(network, BigInt(ttl));
 }
@@ -322,7 +323,8 @@ const safeNumber = (n: bigint): number => {
 
 /** What the chain says the transaction must do, read by the co-signer's app. */
 export type DepositExpectation = {
-  network: Network;
+  /** Its slot clock turns the validity into time. */
+  network: NetworkInput;
   /** The cofi script address. */
   cofiAddress: string;
   /** The live agreement, from the chain. */

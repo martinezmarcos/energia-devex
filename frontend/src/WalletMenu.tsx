@@ -114,7 +114,7 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
                 </div>
               </dl>
               <div className="wallet-actions">
-                <CopyButton text={state.account.address} />
+                <CopyAddress text={state.account.address} />
                 <button type="button" className="button" onClick={disconnect}>
                   {t({
                     es: "Desconectar",
@@ -252,7 +252,7 @@ function Chooser({
   );
 }
 
-function CopyButton({ text }: { text: string }) {
+export function CopyAddress({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;

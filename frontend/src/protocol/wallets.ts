@@ -3,7 +3,9 @@ import {
   type BuiltTx,
   type Data,
   deserializeDatum,
+  minCoin,
   networkConfig,
+  output,
   type PlutusScript,
   resolveScriptHash,
   serializeData,
@@ -14,6 +16,7 @@ import {
 import { CborReader, HexBlob, PlutusData, PlutusDataKind, type PlutusList, Serialization } from "@meshsdk/core-cst";
 import {
   launchParts,
+  settingsDatumToData,
   SETTINGS_TOKEN_NAME,
   settingsScript,
   settingsScriptAddress,
@@ -413,6 +416,31 @@ const networkIdOf = (input: SettingsInput): 0 | 1 => (networkConfig(input.networ
 const ASSET_NAME = /^([0-9a-f]{2}){1,32}$/;
 
 /**
+ * The lovelace a wallet's Settings needs. The library's default (1.5 ADA)
+ * covers one or two members; a longer list does not fit in it. Propose keeps
+ * the UTxO's value while it adds the pending rule, so a rule of several
+ * members is sized for another one as long, or it could never be changed.
+ */
+async function settingsLovelace(
+  builder: TxBuilder,
+  script: PlutusScript,
+  config: WalletConfig,
+): Promise<bigint | undefined> {
+  if (config.members.length === 1) return undefined;
+  const rule = walletConfigToData(config);
+  const pending = output({
+    address: settingsScriptAddress(script, 0),
+    value: { lovelace: 1n, [resolveScriptHash(script.code, script.version) + SETTINGS_TOKEN_NAME]: 1n },
+    datum: {
+      type: "inline",
+      data: settingsDatumToData({ current: rule, next: rule, nextApply: Number.MAX_SAFE_INTEGER }),
+    },
+  });
+  const { coinsPerUtxoSize } = (await builder.chain()).params;
+  return minCoin(pending, { coinsPerUtxoSize });
+}
+
+/**
  * Build the transaction that launches a wallet's Settings instance (untyped
  * variant) holding `config`. The paying wallet's key may propose and apply
  * changes to it. Returns the built, UNSIGNED transaction and the deployment to
@@ -434,12 +462,14 @@ export async function launchWalletSettings(
     applyDelay: input.applyDelay ?? 0,
   };
 
+  const script = walletSettingsScript(settings);
   const parts = launchParts({
-    script: walletSettingsScript(settings),
+    script,
     seedUtxo: toMeshUtxo(seed),
     datum: { current: walletConfigToData(input.config), next: null, nextApply: null },
     applyAuth: { kind: "key", hash: authKeyHash },
     networkId: networkIdOf(input),
+    minUtxoLovelace: await settingsLovelace(builder, script, input.config),
   });
   const built = await builder.build(parts, { payer: input.wallet });
   return { built, settings };

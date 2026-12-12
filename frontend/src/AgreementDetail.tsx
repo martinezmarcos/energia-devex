@@ -20,15 +20,15 @@ import { describeTxError, explorerTxUrl } from "./cofiChain";
 import type { CofiDeployment, DemoTreasury } from "./deployment";
 import { type SignatureStatus, signatureStatus } from "./multisig";
 import {
+  browserStorage,
   dropPending,
   loadPending,
   type PendingSignature,
   pendingState,
-  type PendingStorage,
   savePending,
   type StaleReason,
 } from "./pendingSignatures";
-import { signingUrl } from "./routes";
+import { hashOf, signingUrl } from "./routes";
 import {
   addressToBech32,
   type Agreement,
@@ -783,15 +783,6 @@ function PartyRowView({
 /** A key hash as the screen shows it, there being no names: "1a2b3c4d…9f0e". */
 export const shortKey = (keyHash: string) => `${keyHash.slice(0, 8)}…${keyHash.slice(-4)}`;
 
-/** localStorage, or a store that keeps nothing where the browser refuses it. */
-function browserStorage(): PendingStorage {
-  try {
-    return window.localStorage;
-  } catch {
-    return { getItem: () => null, setItem: () => {} };
-  }
-}
-
 /**
  * Reserving from a treasury that needs N > 1 signatures (SCRUM-57): the
  * connected member chooses the N − 1 others who will sign, signs first
@@ -935,6 +926,26 @@ function MultisigReserve({
               it: `Hai firmato la riserva di ${formatAmount(party.deposit, info)}. Non è stato ancora inviato nulla: parte quando firma l'ultimo. Passa questo link a chi deve ancora firmare.`,
             })}
           </p>
+          {status?.ready && (
+            <p className="notice notice-ok" role="status">
+              {t({
+                es: "Ya están todas las firmas.",
+                en: "Every signature is in.",
+                pt: "Já estão todas as assinaturas.",
+                fr: "Toutes les signatures y sont.",
+                it: "Ci sono tutte le firme.",
+              })}{" "}
+              <a href={hashOf({ kind: "sign", payload: pending!.payload })}>
+                {t({
+                  es: "Abrí el pedido para enviarla",
+                  en: "Open the request to send it",
+                  pt: "Abra o pedido para enviá-la",
+                  fr: "Ouvrez la demande pour l'envoyer",
+                  it: "Apri la richiesta per inviarla",
+                })}
+              </a>
+            </p>
+          )}
           <SigningLink id={`${titleId}-link`} url={signingUrl(window.location, pending!.payload)} />
           <p>
             <strong>

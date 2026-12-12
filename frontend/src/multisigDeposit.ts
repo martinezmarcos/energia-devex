@@ -1,4 +1,4 @@
-import { toMeshUtxo } from "@meshsdk/core";
+import { type NetworkInput, toMeshUtxo } from "@meshsdk/core";
 
 import type { Network } from "./config";
 import {
@@ -49,6 +49,8 @@ export type DepositRequestInput = {
   /** The connected wallet: the payer and the first member to sign. */
   api: Pick<WalletApi, "signTx">;
   network: Network;
+  /** The chain's slot clock, when it is not the network's own (a devnet). */
+  clock?: NetworkInput;
   /** POSIX ms, the chain's. */
   now: number;
 };
@@ -69,7 +71,7 @@ export async function signDepositRequest(
   coSigners: string[],
   onPhase: (phase: Phase) => void,
 ): Promise<SignedRequest> {
-  const { contract, wallet, api, network, now } = input;
+  const { contract, wallet, api, network, now, clock = network } = input;
   onPhase("building");
   const [agreement, { walletUtxo, config }] = await Promise.all([
     contract.fetchAgreement(agreementId),
@@ -99,7 +101,7 @@ export async function signDepositRequest(
   const { tx } = await collectWitnesses(built.tx, witnesses, built.signers.keyHashes);
 
   const inspection = inspectDeposit(tx, {
-    network,
+    network: clock,
     cofiAddress: contract.script.address,
     agreement,
     partyIx,

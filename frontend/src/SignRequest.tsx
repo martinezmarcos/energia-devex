@@ -9,7 +9,7 @@ import type { CofiDeployment } from "./deployment";
 import { agreementView, isContention } from "./detailView";
 import { t } from "./i18n";
 import { InvoiceCheck } from "./InvoiceCheck";
-import type { SigningRequest } from "./multisig";
+import { encodeRequest, type SigningRequest } from "./multisig";
 import {
   type Blocked,
   type OrderFacts,
@@ -24,6 +24,7 @@ import {
   signOrder,
   submitOrder,
 } from "./multisigReview";
+import { browserStorage, dropOrder, keepOrder, recoverOrder } from "./pendingSignatures";
 import { type Agreement, type CofiScript, partyLetter } from "./protocol/agreements";
 import { signingUrl } from "./routes";
 import { MergeLink, OrderTerms, SignatureList, SignerActions } from "./SignRequestParts";
@@ -314,6 +315,21 @@ function Order({
     };
   }, []);
 
+  // Signatures this browser holds for the order and its link does not: one
+  // given after leaving the screen, for instance.
+  const storage = useMemo(browserStorage, []);
+  const replace = useRef(onReplace);
+  replace.current = onReplace;
+  useEffect(() => {
+    let active = true;
+    void recoverOrder(storage, request).then((found) => {
+      if (active && found.tx !== request.tx) replace.current(encodeRequest(found));
+    });
+    return () => {
+      active = false;
+    };
+  }, [storage, request]);
+
   // The order is read when the screen opens, when the agreement moves and
   // after a failure: signing and sending read it again by themselves. What is
   // read depends on the transaction's body only, so not on new signatures.
@@ -364,6 +380,11 @@ function Order({
       active = false;
     };
   }, [facts, network, request, keys]);
+
+  const ended = reviewed !== null && (reviewed.review.kind === "done" || reviewed.review.kind === "stale");
+  useEffect(() => {
+    if (ended) dropOrder(storage, txId);
+  }, [ended, storage, txId]);
 
   // A sent order is confirmed once the chain shows the party's reserve.
   const landed = reviewed?.review.kind === "done";
@@ -420,8 +441,10 @@ function Order({
         if (result.kind === "blocked") return blocked(result);
         signed = result.request;
         ready = result.status.ready;
-        // In the URL before anything is sent: a failure loses no signature.
-        // Not once the person has left this screen: the URL is another's.
+        // Kept before anything is sent: a failure loses no signature. Once
+        // the person has left this screen the URL is another's, and opening
+        // the link again recovers it from this browser.
+        await keepOrder(storage, signed, Date.now());
         if (mounted.current) onReplace(result.payload);
         setJustSigned(true);
       } catch (error) {
@@ -607,7 +630,10 @@ function Order({
             request={request}
             payerKeys={review.summary.payerKeyHashes}
             disabled={busy !== null}
-            onMerged={onReplace}
+            onMerged={(merged, mergedPayload) => {
+              void keepOrder(storage, merged, Date.now());
+              onReplace(mergedPayload);
+            }}
           />
         )}
         {seeAgreement}

@@ -184,11 +184,11 @@ export function RolePanel({
             })}
           </a>
           {t({
-            es: ": quedás como su único miembro.",
-            en: ": you are their only member.",
-            pt: ": você fica como único membro delas.",
-            fr: " : vous en êtes l'unique membre.",
-            it: ": ne sei l'unico membro.",
+            es: ": con tu wallet como miembro.",
+            en: ": with your wallet as a member.",
+            pt: ": com sua carteira como membro.",
+            fr: " : votre portefeuille en est membre.",
+            it: ": con il tuo wallet come membro.",
           })}
         </p>
       )}

@@ -7,8 +7,9 @@ import { t } from "./i18n";
 
 // The treasuries a person makes in this browser, so that anyone with a test
 // wallet can run a whole agreement: the demo's two treasuries only take their
-// members' signatures. Each one is a ContractsLibrary Smart Wallet whose only
-// member is the wallet that made it (1 of 1).
+// members' signatures. Each one is a ContractsLibrary Smart Wallet whose first
+// member is the wallet that made it: the only one (1 of 1), unless the person
+// named co-signers (./treasuryMembers.ts).
 //
 // Making one takes two transactions (the wallet's Settings, then the wallet
 // itself; ./protocol/wallets.ts), so a record is kept after each one is sent:

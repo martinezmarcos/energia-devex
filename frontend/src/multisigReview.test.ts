@@ -26,6 +26,7 @@ import {
 } from "./multisigReview";
 import type { TreasuryRule } from "./organizations";
 import { settingsPolicyOf } from "./partyTreasury";
+import { dropOrder, keepOrder, loadPending, PENDING_KEY, recoverOrder, savePending } from "./pendingSignatures";
 import { plutusAddressFromBech32 } from "./protocol/agreements";
 import { testBlueprint } from "./protocol/blueprint.fixture";
 import { ADA, CofiContract, type CofiParams, cofiParamsToData } from "./protocol/cofi";
@@ -560,5 +561,59 @@ suite("signing and sending when something goes wrong", () => {
     expect(await submitOrder(ctx.source, again, () => {})).toMatchObject({ kind: "sent" });
     expect(ctx.submitTx.mock.calls.map(([tx]) => tx)).toEqual([request.tx, request.tx]);
     expect((await signatureStatus(request.tx, ctx.rule, review.summary.payerKeyHashes)).ready).toBe(true);
+  });
+});
+
+suite("the signatures this browser keeps", () => {
+  const memory = () => {
+    const items = new Map<string, string>();
+    return { items, getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v) };
+  };
+  const signersOf = async (request: SigningRequest, rule: TreasuryRule) =>
+    (await signatureStatus(request.tx, rule)).signed.toSorted();
+
+  it("gives back a signature made after leaving the screen when the old link is opened again", async () => {
+    const ctx = await start(3, [ana, beto, caro], [beto, caro]);
+    const storage = memory();
+    expect(await recoverOrder(storage, ctx.request)).toBe(ctx.request);
+    const { request } = await ctx.sign(ctx.request, beto);
+    await keepOrder(storage, request, NOW);
+    // It is not offered as a request started here.
+    expect(loadPending(storage, ctx.request.agreementId, 0)).toBeUndefined();
+
+    expect((await recoverOrder(storage, ctx.request)).tx).toBe(request.tx);
+    // Along with the ones the link already has.
+    const byCaro = await ctx.sign(ctx.request, caro);
+    const both = await recoverOrder(storage, byCaro.request);
+    expect(await signersOf(both, ctx.rule)).toEqual([ana.keyHash, beto.keyHash, caro.keyHash].toSorted());
+
+    dropOrder(storage, txIdOf(ctx.request.tx));
+    expect(await recoverOrder(storage, ctx.request)).toBe(ctx.request);
+  });
+
+  it("brings the initiator's saved link up to date, and leaves another order's alone", async () => {
+    const ctx = await start(3, [ana, beto, caro], [beto, caro]);
+    const storage = memory();
+    savePending(storage, ctx.request.agreementId, 0, { payload: ctx.payload, createdAt: 7 });
+    await keepOrder(storage, (await ctx.sign(ctx.request, beto)).request, NOW);
+    await keepOrder(storage, (await ctx.sign(ctx.request, caro)).request, NOW);
+    const saved = loadPending(storage, ctx.request.agreementId, 0)!;
+    expect(saved.createdAt).toBe(7);
+    expect(await signersOf(decodeRequest(saved.payload), ctx.rule)).toHaveLength(3);
+
+    const other = tampered(ctx.request, (body) => body.setFee(body.fee() + 1n));
+    await keepOrder(storage, other, NOW);
+    expect(loadPending(storage, ctx.request.agreementId, 0)).toEqual(saved);
+  });
+
+  it("forgets orders older than any can be valid, and ignores what it cannot read", async () => {
+    const ctx = await start(2, [ana, beto], [beto]);
+    const storage = memory();
+    const { request } = await ctx.sign(ctx.request, beto);
+    await keepOrder(storage, request, NOW);
+    await keepOrder(storage, tampered(request, (body) => body.setFee(body.fee() + 1n)), NOW + 25 * HOUR);
+    expect(await recoverOrder(storage, ctx.request)).toBe(ctx.request);
+    storage.setItem(PENDING_KEY, JSON.stringify({ [`order:${txIdOf(ctx.request.tx)}`]: { payload: "garbage!", createdAt: NOW } }));
+    expect(await recoverOrder(storage, ctx.request)).toBe(ctx.request);
   });
 });

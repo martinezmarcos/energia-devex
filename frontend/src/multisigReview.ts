@@ -1,4 +1,4 @@
-import { type IFetcher, type ISubmitter, networkConfig, type UTxO } from "@meshsdk/core";
+import { type IFetcher, type ISubmitter, networkConfig, type NetworkInput, type UTxO } from "@meshsdk/core";
 
 import type { Network } from "./config";
 import { httpStatus } from "./cofiChain";
@@ -59,6 +59,8 @@ export function readLink(payload: string, network: Network): LinkReading {
 /** Where the order is checked and sent. The tests pass an in-memory chain. */
 export type OrderSource = {
   network: Network;
+  /** The chain's slot clock, when it is not the network's own (a devnet). */
+  clock?: NetworkInput;
   cofi: Pick<CofiScript, "policyId" | "address">;
   /** Current UTxOs by address. It must throw when a read fails (`checkedFetcher`). */
   fetcher: Pick<IFetcher, "fetchAddressUTxOs">;
@@ -189,10 +191,10 @@ const refused = (...problems: OrderProblemCode[]): OrderReview => ({ kind: "refu
 
 /**
  * Judge an order against the chain, for the wallet holding `keyHashes` (null
- * without one). Anything but "open" means nobody may sign or send it.
+ * without one). `network` gives the slot clock. Anything but "open" means nobody may sign or send it.
  */
 export async function reviewOrder(
-  network: Network,
+  network: NetworkInput,
   request: SigningRequest,
   facts: OrderFacts,
   keyHashes: string[] | null,
@@ -315,7 +317,7 @@ export async function signOrder(
 ): Promise<SignResult> {
   onPhase("checking");
   const [facts, account] = await Promise.all([readOrder(source, request), readAccount(api)]);
-  const review = await reviewOrder(source.network, request, facts, account?.keyHashes ?? null);
+  const review = await reviewOrder(source.clock ?? source.network, request, facts, account?.keyHashes ?? null);
   if (review.kind !== "open" || review.access.kind !== "can-sign") return { kind: "blocked", facts, review };
 
   onPhase("signing");
@@ -346,7 +348,7 @@ export async function submitOrder(
 ): Promise<{ kind: "sent"; txHash: string } | Blocked> {
   onPhase("checking");
   const facts = await readOrder(source, request);
-  const review = await reviewOrder(source.network, request, facts, null);
+  const review = await reviewOrder(source.clock ?? source.network, request, facts, null);
   if (review.kind !== "open" || !review.status.ready) return { kind: "blocked", facts, review };
   onPhase("sending");
   await submitSigned(source.submitter, request.tx);
