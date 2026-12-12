@@ -110,6 +110,13 @@ describe("describeTxError", () => {
     expect(describeTxError(http(429), "Eternl")).toMatch(/429/);
     expect(describeTxError(new Error("boom"), "Eternl")).toBe("No se pudo crear el acuerdo: boom");
   });
+
+  it("speaks of what the screen was doing", () => {
+    const context = { failed: "No se pudo completar el paso", lowFunds: "Sin fondos para este paso." };
+    expect(describeTxError(new Error("boom"), "Lace", context)).toBe("No se pudo completar el paso: boom");
+    expect(describeTxError({ code: "INSUFFICIENT_FUNDS" }, "Lace", context)).toBe("Sin fondos para este paso.");
+    expect(describeTxError({ code: "SIGN_DECLINED" }, "Lace", context)).toMatch(/Lace no firmó/);
+  });
 });
 
 describe("explorerTxUrl and relativeTime", () => {

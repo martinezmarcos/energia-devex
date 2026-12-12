@@ -22,6 +22,12 @@ import { formatAda, type WalletState } from "./wallet";
 const DEFAULT_FIRST_DEPOSIT = "150";
 const FAUCET_URL = "https://docs.cardano.org/cardano-testnets/tools/faucet";
 
+const TREASURY_ERRORS = {
+  failed: "No se pudo completar el paso",
+  lowFunds:
+    "Tu wallet no tiene ADA suficiente para este paso: cada uno deja unos ADA en la tesorería, más la comisión de la red.",
+};
+
 const STEPS: { step: TreasuryStep; title: string }[] = [
   { step: "settings", title: "Reglas de la tesorería (tu wallet, 1 de 1)" },
   { step: "wallet", title: "La tesorería (una Smart Wallet)" },
@@ -80,7 +86,7 @@ export function TreasuriesPage({
     try {
       await run(setProgress);
     } catch (error) {
-      setProblem(describeTxError(error, connected?.wallet.name ?? "tu wallet"));
+      setProblem(describeTxError(error, connected?.wallet.name ?? "tu wallet", TREASURY_ERRORS));
     } finally {
       setRunning(null);
       setProgress(null);
