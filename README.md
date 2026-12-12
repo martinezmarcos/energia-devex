@@ -233,6 +233,14 @@ From there you can:
 - see the receipt of a paid or refunded agreement, checked against the
   outputs of the transaction that closed it.
 
+The demo's treasuries only take the team's signatures. To run a whole
+agreement with your own wallet, open **Tus tesorerías** and make two
+treasuries: each is a ContractsLibrary Smart Wallet with your wallet as its
+only member (1 of 1), made with two signatures (its Settings, then the
+wallet) and funded with a third. The app remembers them in that browser and
+offers them wherever a treasury is chosen or paid from. Get test ADA from the
+[Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
+
 ### Deploy to preprod
 
 The protocol is already deployed (see above). To deploy your own instance:
@@ -343,7 +351,10 @@ and nothing happens by itself, so someone has to submit Settle or Refund
     demo setup, including that running them again sends nothing twice;
   - the web app's own transaction builders, from opening an agreement on
     the create screen to settling it and rebuilding its receipt from the
-    chain.
+    chain;
+  - one wallet making two treasuries from the app, one of them resumed after
+    a reload, then opening an agreement between them, reserving both shares
+    and settling it.
 - Unit tests for the off-chain builders, the agreement queries and the web
   app.
 

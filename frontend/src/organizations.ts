@@ -13,7 +13,8 @@ export type OrganizationRole = Exclude<Role, "supplier">;
 export const ORGANIZATION_ROLES: readonly OrganizationRole[] = ["sponsor", "community"];
 
 export type Organization = {
-  role: OrganizationRole;
+  /** The demo's "sponsor" or "community", or the key of a treasury made in this browser. */
+  role: string;
   /** The treasury as an agreement names it: `wallet_policy` and `wallet_nft`. */
   policyId: string;
   nftName: string;

@@ -16,7 +16,10 @@ export type TestToken = { name: string; policyId: string; assetName: string; dec
 
 /** A treasury the create form offers in its selector. */
 export type DemoTreasury = {
+  /** "sponsor" or "community" for the demo's; a key of its own for one made in this browser. */
   role: string;
+  /** The name the person gave it, for one made in this browser. */
+  name?: string;
   policyId: string;
   nftName: string;
   /** Where the organization gets its share back on Refund, if the demo recorded it. */

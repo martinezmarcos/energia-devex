@@ -32,6 +32,7 @@ export function AgreementList({
   justOpened,
   now,
   onCreate,
+  onTreasuries,
 }: {
   reading: Reading<Agreement[]>;
   network: Network;
@@ -39,6 +40,7 @@ export function AgreementList({
   justOpened: JustOpened | null;
   now: number;
   onCreate: (() => void) | null;
+  onTreasuries: () => void;
 }) {
   const agreements =
     reading.kind === "ok" ? [...reading.value].sort((a, b) => a.datum.deadline - b.datum.deadline) : [];
@@ -58,11 +60,16 @@ export function AgreementList({
               }`}
           </p>
         </div>
-        {onCreate !== null && (
-          <button type="button" className="button button-primary" onClick={onCreate}>
-            Nuevo acuerdo
+        <div className="agreements-actions">
+          <button type="button" className="button" onClick={onTreasuries}>
+            Tus tesorerías
           </button>
-        )}
+          {onCreate !== null && (
+            <button type="button" className="button button-primary" onClick={onCreate}>
+              Nuevo acuerdo
+            </button>
+          )}
+        </div>
       </div>
 
       {reading.kind === "error" && <p className="notice notice-error">{reading.message}</p>}

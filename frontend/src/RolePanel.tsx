@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChainProvider } from "./chain";
 import type { Network, ProviderSettings } from "./config";
 import { isMember, type Organization, ORGANIZATION_ROLES, type Role } from "./organizations";
+import { hashOf } from "./routes";
 import { type Treasury, useForeignFunds, useTreasuries } from "./useWallet";
 import type { WalletState } from "./wallet";
 
@@ -42,13 +43,18 @@ export function RolePanel({
   const [chosen, setChosen] = useState<Role | null>(storedRole);
 
   // Until the person chooses, the only treasury the wallet belongs to decides.
-  const suggested = useMemo(() => {
-    const roles = ORGANIZATION_ROLES.filter((role) => {
-      const treasury = treasuries[role];
-      return treasury?.kind === "ok" && isMember(treasury.rule, account.keyHashes);
-    });
-    return roles.length === 1 ? roles[0]! : null;
-  }, [treasuries, account.keyHashes]);
+  const memberOf = useMemo(
+    () =>
+      ORGANIZATION_ROLES.filter((role) => {
+        const treasury = treasuries[role];
+        return treasury?.kind === "ok" && isMember(treasury.rule, account.keyHashes);
+      }),
+    [treasuries, account.keyHashes],
+  );
+  const suggested = memberOf.length === 1 ? memberOf[0]! : null;
+  // Only once every demo treasury was read: a wallet of the team is not told to make its own.
+  const outsider =
+    memberOf.length === 0 && ORGANIZATION_ROLES.every((role) => treasuries[role]?.kind === "ok");
   const role = chosen ?? suggested;
 
   useEffect(() => {
@@ -90,6 +96,16 @@ export function RolePanel({
           </label>
         ))}
       </fieldset>
+      {outsider && (
+        <p className="setup-lead">
+          Las tesorerías de la demo solo aceptan las firmas del equipo. Para recorrer un acuerdo completo con tu
+          wallet,{" "}
+          <a className="cell-link" href={hashOf({ kind: "treasuries" })}>
+            creá tus tesorerías
+          </a>
+          : quedás como su único miembro.
+        </p>
+      )}
     </section>
   );
 }

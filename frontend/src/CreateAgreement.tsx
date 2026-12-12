@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { type ChangeEvent, type FormEvent, useMemo, useState } from "react";
 
 import {
   type AgreementDraft,
@@ -17,13 +17,12 @@ import { chainNow, cofiContract, signAndSend } from "./cofiActions";
 import { describeTxError } from "./cofiChain";
 import type { Network, ProviderSettings } from "./config";
 import type { CofiDeployment, DemoTreasury } from "./deployment";
+import { treasuryLabel } from "./detailView";
+import { Field } from "./Field";
 import { hashInvoice, latestPick } from "./invoice";
 import { partyLetter } from "./protocol/agreements";
 import { type CofiParams, currencyUnit, MAX_PARTIES, MIN_PARTIES } from "./protocol/cofi";
 import { formatAda, type WalletState } from "./wallet";
-
-const TREASURY_NAMES: Record<string, string> = { sponsor: "Patrocinador", community: "Comunidad" };
-const treasuryName = (role: string) => TREASURY_NAMES[role] ?? role;
 
 /** Below this, opening an agreement (min-UTxO locked + network fee) will likely not fit. */
 const LOW_BALANCE = 5_000_000n;
@@ -292,37 +291,6 @@ export function CreateAgreement({
   );
 }
 
-function Field({
-  label,
-  error,
-  hint,
-  children,
-}: {
-  label: string;
-  error?: string;
-  hint?: string;
-  children: (id: string, describedBy: string | undefined) => ReactNode;
-}) {
-  const id = `f-${label.replace(/\W+/g, "-").toLowerCase()}`;
-  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
-  return (
-    <div className={`field${error ? " field-invalid" : ""}`}>
-      <label htmlFor={id}>{label}</label>
-      {children(id, describedBy)}
-      {hint && (
-        <p className="field-hint" id={`${id}-hint`}>
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p className="field-error" id={`${id}-error`}>
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 function PartyRow({
   index,
   party,
@@ -371,7 +339,7 @@ function PartyRow({
             >
               {treasuries.map((t) => (
                 <option key={t.role} value={t.role}>
-                  {treasuryName(t.role)}
+                  {treasuryLabel(t)}
                 </option>
               ))}
               <option value={OTHER_WALLET}>Otra Smart Wallet…</option>
@@ -480,8 +448,8 @@ function PreviewTable({
             </thead>
             <tbody>
               {preview.parties.map((p, i) => {
-                const role = draft.parties[i]?.treasury;
-                const name = role !== undefined && treasuries.some((t) => t.role === role) ? treasuryName(role) : "Smart Wallet";
+                const chosen = treasuries.find((t) => t.role === draft.parties[i]?.treasury);
+                const name = chosen === undefined ? "Smart Wallet" : treasuryLabel(chosen);
                 return (
                   <tr key={i}>
                     <th scope="row">

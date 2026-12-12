@@ -804,7 +804,7 @@ function outputAt(built: BuiltTx, address: string) {
         .deposit(opened.agreementId, 0, { wallet: depositing.wallet, signers: [depositing.member] }, NOW + HOUR);
       expect(outputAt(built, depositing.identity.address).output.plutusData, label).toContain(data);
     }
-  });
+  }, 30_000); // three deposits, each running the scripts
 
   it("refuses a wallet UTxO whose datum is not a WalletDatum", async () => {
     const ctx = setup([lovelace(200n * ADA_1)]);

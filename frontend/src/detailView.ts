@@ -20,6 +20,10 @@ const TREASURY_NAMES: Record<string, string> = { sponsor: "Patrocinador", commun
 /** How the app names a treasury of the deployment. */
 export const treasuryName = (role: string): string => TREASURY_NAMES[role] ?? role;
 
+/** How the app names a treasury: the name given to it, or the demo's. */
+export const treasuryLabel = (treasury: Pick<DemoTreasury, "role" | "name">): string =>
+  treasury.name ?? treasuryName(treasury.role);
+
 export type PartyView = {
   index: number;
   letter: string;
@@ -52,7 +56,7 @@ export function agreementView(datum: AgreementDatum, treasuries: DemoTreasury[],
       index,
       letter: partyLetter(index),
       treasury,
-      name: treasury === undefined ? "Smart Wallet" : treasuryName(treasury.role),
+      name: treasury === undefined ? "Smart Wallet" : treasuryLabel(treasury),
       amount: p.amount,
       fee: p.fee,
       deposit: p.amount + p.fee,

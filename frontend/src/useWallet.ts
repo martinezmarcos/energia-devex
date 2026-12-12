@@ -5,7 +5,6 @@ import type { ProviderSettings } from "./config";
 import {
   fetchTreasuryRule,
   type Organization,
-  type OrganizationRole,
   type TreasuryRule,
 } from "./organizations";
 import { browserWallets, type WalletState, WalletStore } from "./wallet";
@@ -81,8 +80,8 @@ export type Treasury =
 export function useTreasuries(
   provider: ChainProvider,
   organizations: Organization[],
-): Partial<Record<OrganizationRole, Treasury>> {
-  const [treasuries, setTreasuries] = useState<Partial<Record<OrganizationRole, Treasury>>>({});
+): Partial<Record<string, Treasury>> {
+  const [treasuries, setTreasuries] = useState<Partial<Record<string, Treasury>>>({});
   useEffect(() => {
     let active = true;
     const read = (organization: Organization) =>
