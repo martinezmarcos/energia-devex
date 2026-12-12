@@ -426,7 +426,7 @@ legend,
   z-index: 20;
   top: calc(100% + 0.6rem);
   right: 0;
-  width: min(22rem, calc(100vw - 2rem));
+  width: min(24rem, calc(100vw - 2rem));
   padding: 1rem 1rem 1.1rem;
   border-radius: var(--radius);
   box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.3);
@@ -494,6 +494,7 @@ legend,
 
 .quote-menu .notice {
   margin: 0.8rem 0 0;
+  font-size: var(--step--1);
 }
 
 .quote-note {
