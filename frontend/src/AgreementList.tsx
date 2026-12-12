@@ -1,3 +1,4 @@
+import { FiatValue } from "./AdaPrice";
 import { currencyInfo, formatAmount } from "./amounts";
 import { explorerTxUrl } from "./cofiChain";
 import type { Network } from "./config";
@@ -211,6 +212,7 @@ function AgreementCard({
         </a>
       </div>
       <p className="agreement-total">{formatAmount(total, info)}</p>
+      <FiatValue quantity={total} info={info} block className="agreement-fiat" />
       <dl className="agreement-facts">
         <div>
           <dt>{t({

@@ -10,6 +10,7 @@ import {
   type Preview,
   toDateTimeLocal,
 } from "./agreementForm";
+import { FiatValue } from "./AdaPrice";
 import { type CurrencyInfo, currencyInfo, formatAmount } from "./amounts";
 import type { JustOpened } from "./AgreementList";
 import type { ChainProvider } from "./chain";
@@ -714,6 +715,7 @@ function PreviewTable({
                     <td>{formatAmount(p.fee, preview.info)}</td>
                     <td>
                       <strong>{formatAmount(p.deposit, preview.info)}</strong>
+                      <FiatValue quantity={p.deposit} info={preview.info} />
                     </td>
                   </tr>
                 );
@@ -722,10 +724,14 @@ function PreviewTable({
             <tfoot>
               <tr>
                 <th scope="row">Total</th>
-                <td>{formatAmount(preview.total, preview.info)}</td>
+                <td>
+                  {formatAmount(preview.total, preview.info)}
+                  <FiatValue quantity={preview.total} info={preview.info} />
+                </td>
                 <td>{formatAmount(preview.fee, preview.info)}</td>
                 <td>
                   <strong>{formatAmount(preview.total + preview.fee, preview.info)}</strong>
+                  <FiatValue quantity={preview.total + preview.fee} info={preview.info} />
                 </td>
               </tr>
             </tfoot>

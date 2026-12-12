@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
+import { FiatValue } from "./AdaPrice";
 import type { Network } from "./config";
 import { walletStore } from "./useWallet";
 import { browserWallets, formatAda, type InstalledWallet, shortAddress, type WalletState } from "./wallet";
 import { t } from "./i18n";
+import { useDismiss } from "./useDismiss";
 
 /** The header's wallet button, and the panel it opens to connect or disconnect. */
 export function WalletMenu({ state, network }: { state: WalletState; network: Network }) {
@@ -11,23 +13,7 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useDismiss(open, setOpen, root, button);
 
   const connect = async (wallet: InstalledWallet) => {
     await walletStore.connect(wallet);
@@ -121,7 +107,10 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
                     fr: "Solde",
                     it: "Saldo",
                   })}</dt>
-                  <dd>{formatAda(state.account.lovelace)}</dd>
+                  <dd>
+                    {formatAda(state.account.lovelace)}
+                    <FiatValue quantity={state.account.lovelace} className="account-fiat" />
+                  </dd>
                 </div>
               </dl>
               <div className="wallet-actions">

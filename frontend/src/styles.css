@@ -159,13 +159,13 @@ legend,
   box-shadow: 0 22px 48px -16px #0007;
 }
 
-.panel, .chip, .wallet-menu, .lang-menu, .figures {
+.panel, .chip, .wallet-menu, .lang-menu, .quote-menu, .figures {
   border: 1px solid #ffffff12;
   background: linear-gradient(160deg, #ffffff08, transparent 54%), var(--surface);
   backdrop-filter: blur(14px);
 }
 
-:is(.panel, .chip, .wallet-menu, .figures, .role, .agreement-card, .party, .preview, .detail-progress, .footer)::before {
+:is(.panel, .chip, .wallet-menu, .quote-menu, .figures, .role, .agreement-card, .party, .preview, .detail-progress, .footer)::before {
   content: "";
   position: absolute;
   inset: -1px;
@@ -268,7 +268,7 @@ legend,
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 1.4rem;
+  gap: 1rem;
 }
 
 /* Language picker: the current code in the bar, the five names below it. */
@@ -374,6 +374,158 @@ legend,
 :is(.lang-button, .lang-menu button):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* The price of one ADA in the bar: a figure that opens the four currencies. */
+.quote {
+  position: relative;
+}
+
+.quote-button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.quote-button:hover,
+.quote-button[aria-expanded="true"] {
+  border-color: var(--rule);
+  background: var(--silver-wash);
+}
+
+.quote-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.quote-unit {
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.quote-price {
+  font-weight: 450;
+}
+
+.quote-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1rem 1rem 1.1rem;
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.3);
+  animation: fade-in 200ms ease both;
+}
+
+.quote-list {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quote-list legend {
+  margin-bottom: 0.45rem;
+  padding: 0 0.25rem;
+  color: var(--ink-faint);
+  font-size: var(--step--1);
+}
+
+.quote-row {
+  display: grid;
+  grid-template-columns: auto 2.6rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out);
+}
+
+.quote-row:hover,
+.quote-row:has(input:checked) {
+  background: var(--silver-wash);
+}
+
+.quote-row:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.quote-row input {
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.quote-code {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+
+.quote-name {
+  overflow: hidden;
+  color: var(--ink-faint);
+  font-size: var(--step--1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+}
+
+.quote-menu .notice {
+  margin: 0.8rem 0 0;
+  font-size: var(--step--1);
+}
+
+.quote-note {
+  margin: 0.85rem 0.25rem 0;
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* What an ADA amount is worth in the chosen currency, under or beside it. */
+.fiat {
+  color: var(--ink-faint);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.agreement-fiat {
+  margin: -0.2rem 0 0;
+}
+
+.detail-fiat {
+  margin: 0.35rem 0 0;
+}
+
+.preview-table .fiat,
+.account-fiat {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
 }
 
 .network-badge {
@@ -2111,6 +2263,37 @@ legend,
   .footer-main {
     grid-template-columns: 1fr;
   }
+
+  .quote-unit {
+    display: none;
+  }
+
+  .masthead-inner {
+    gap: 1rem;
+    padding: 0 1rem;
+  }
+
+  .masthead-nav {
+    gap: 1.1rem;
+  }
+
+  .masthead-end {
+    gap: 0.8rem;
+  }
+}
+
+/* The narrowest bar that still shows the sections: the network is named in the footer. */
+@media (min-width: 721px) and (max-width: 800px) {
+  .network-badge {
+    display: none;
+  }
+}
+
+/* Wide enough for the whole bar on one line: the wallet button keeps its words together. */
+@media (min-width: 981px) {
+  .wallet-button {
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 720px) {
@@ -2128,7 +2311,8 @@ legend,
     gap: 0.9rem;
   }
 
-  .wallet-menu {
+  .wallet-menu,
+  .quote-menu {
     position: fixed;
     top: 4.6rem;
     left: 1rem;
@@ -2234,6 +2418,13 @@ legend,
   .chain {
     grid-template-columns: 1fr;
   }
+}
+
+/* The ring alone names the app, so the price of ADA fits beside the wallet. */
+@media (max-width: 520px) {
+  .masthead .brand-name { display: none; }
+  .masthead-end { gap: .5rem; }
+  .quote-button { padding: .45rem .6rem; }
 }
 
 @media (max-width: 480px) {

@@ -232,6 +232,10 @@ From there you can:
   the deadline;
 - see the receipt of a paid or refunded agreement, checked against the
   outputs of the transaction that closed it.
+- see what one ADA is worth now in pesos, dollars, euros or reais (the
+  header), and each ADA amount in the currency you choose. It is mainnet
+  ADA's price from CoinGecko (Binance if it fails), for reference: tADA are
+  worth nothing.
 
 The demo's treasuries only take the team's signatures. To run a whole
 agreement with your own wallet, open **Tus tesorerías** and make two
