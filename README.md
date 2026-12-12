@@ -11,6 +11,10 @@ treasury and not from someone's personal wallet. Agreements can be in ADA or
 in an allowlisted stablecoin, and the protocol charges a small fee only when an
 invoice is paid.
 
+**Try it: [confi.site](https://confi.site)**, the web app on Cardano preprod.
+Connect a preprod wallet (Eternl, Lace, …), make a treasury of your own and run
+an agreement from start to finish.
+
 ## The problem
 
 Think of a sponsor that promises to fund 800 of a 1,000 security audit, with
@@ -192,7 +196,7 @@ tests against it and tears it down. It fails, instead of skipping them, if
 
 ### Run the web app
 
-The web app lives in `frontend/` (Vite, React and MeshJS) and runs against
+It is live at [confi.site](https://confi.site). The web app lives in `frontend/` (Vite, React and MeshJS) and runs against
 Cardano preprod. It needs the blueprint, so run `just build` once first.
 
 ```sh
