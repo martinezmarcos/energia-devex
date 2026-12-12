@@ -4,6 +4,7 @@ import type { Network } from "./config";
 import type { TestToken } from "./deployment";
 import { addressToBech32, type Agreement, agreementStatus, partyLetter, STATE_LABELS } from "./protocol/agreements";
 import type { Reading } from "./useCofi";
+import { PartsRing } from "./PartsRing";
 import { hashOf } from "./routes";
 import { shortAddress } from "./wallet";
 
@@ -142,27 +143,31 @@ function AgreementCard({
         </div>
       </dl>
       <div className="progress">
-        <p className="progress-label">
-          {status.deposited} de {datum.parties.length} reservados
-        </p>
-        <ol
-          className="progress-bar"
-          aria-label={`Reservaron ${datum.parties
+        <PartsRing
+          size={40}
+          thickness={16}
+          gap={8}
+          parts={datum.parties.map((p) => ({ weight: p.amount, done: p.deposited }))}
+          label={`Reservaron ${datum.parties
             .flatMap((p, i) => (p.deposited ? [partyLetter(i)] : []))
             .join(", ") || "ninguna parte"}`}
-        >
-          {datum.parties.map((party, i) => (
-            <li
-              key={i}
-              className={party.deposited ? "progress-done" : ""}
-              title={`Parte ${partyLetter(i)}: ${formatAmount(party.amount + party.fee, info)}${
-                party.deposited ? " reservado" : " pendiente"
-              }`}
-            >
-              {partyLetter(i)}
-            </li>
-          ))}
-        </ol>
+        />
+        <p className="progress-label">
+          {status.deposited} de {datum.parties.length} partes reservadas
+          <span className="progress-parts">
+            {datum.parties.map((party, i) => (
+              <span
+                key={i}
+                className={`party-letter party-letter-small party-${i % 5}${party.deposited ? "" : " party-pending"}`}
+                title={`Parte ${partyLetter(i)}: ${formatAmount(party.amount + party.fee, info)}${
+                  party.deposited ? " reservado" : " pendiente"
+                }`}
+              >
+                {partyLetter(i)}
+              </span>
+            ))}
+          </span>
+        </p>
       </div>
     </li>
   );

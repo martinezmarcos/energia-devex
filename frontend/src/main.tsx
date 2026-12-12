@@ -1,6 +1,5 @@
-import "@fontsource-variable/funnel-display";
-import "@fontsource-variable/funnel-sans";
-import "@fontsource-variable/martian-mono/standard.css";
+import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 
 import { StrictMode } from "react";

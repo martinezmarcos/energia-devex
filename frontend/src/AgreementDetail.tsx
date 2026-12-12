@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PartsRing } from "./PartsRing";
 
 import {
   agreementView,
@@ -179,24 +180,33 @@ export function AgreementDetail({
 
       <div className="detail-hero">
         <div className="detail-progress">
-          <p className="detail-progress-figure">
-            <strong>{formatAmount(view.reserved, { ...info, label: "" }).trim()}</strong> de{" "}
-            {formatAmount(view.total, info)} reservados
-          </p>
           <div
-            className="meter"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
             aria-label="Parte de la factura reservada"
           >
-            <span style={{ width: `${percent}%` }} />
+            <PartsRing
+              size={148}
+              thickness={12}
+              gap={3}
+              animate
+              parts={view.parties.map((p) => ({ weight: p.amount, done: p.deposited }))}
+            >
+              <span className="ring-figure ring-figure-small">{Math.round(percent)}%</span>
+            </PartsRing>
           </div>
-          <p className="agreements-sub">
-            {view.status.deposited} de {view.parties.length} partes reservaron. Cada una deposita su monto más su parte de la
-            comisión ({formatAmount(view.fee, info)} en total).
-          </p>
+          <div>
+            <p className="detail-progress-figure">
+              <strong>{formatAmount(view.reserved, { ...info, label: "" }).trim()}</strong> de{" "}
+              {formatAmount(view.total, info)} reservados
+            </p>
+            <p className="agreements-sub">
+              {view.status.deposited} de {view.parties.length} partes reservaron. Cada una deposita su monto más su parte
+              de la comisión ({formatAmount(view.fee, info)} en total).
+            </p>
+          </div>
         </div>
         <div className={`countdown${view.remainingMs <= 0 ? " countdown-over" : ""}`} aria-live="off">
           <p className="countdown-label">{view.remainingMs > 0 ? "Vence en" : "Venció"}</p>
@@ -378,7 +388,7 @@ function PartyRowView({
   return (
     <tr>
       <th scope="row">
-        <span className="party-letter" aria-hidden="true">
+        <span className={`party-letter party-${party.index % 5}`} aria-hidden="true">
           {party.letter}
         </span>{" "}
         {party.name}

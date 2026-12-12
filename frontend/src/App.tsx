@@ -23,6 +23,7 @@ import { type CofiDeployment, readCofiDeployment } from "./deployment";
 import { type Organization, readOrganizations } from "./organizations";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { cofiScript, type CofiScript } from "./protocol/agreements";
+import { BrandMark } from "./PartsRing";
 import { RolePanel } from "./RolePanel";
 import { hashOf } from "./routes";
 import { useWallet } from "./useWallet";
@@ -74,22 +75,32 @@ export function App() {
       />
     ) : null;
   const listsAgreements = "script" in cofi && fetcher !== null;
+  const section = useSection();
   return (
     <>
       <Backdrop />
-      <div className="shell">
-        <header className="masthead">
+      <header className="masthead">
+        <div className="masthead-inner">
           <a className="brand" href="#" aria-label="cofi, inicio" title="Cofinanciamiento de facturas entre instituciones">
             <BrandMark />
             <span className="brand-name">cofi</span>
           </a>
           <nav className="masthead-nav" aria-label="Secciones">
-            <a href="#">Acuerdos</a>
-            <a href={hashOf({ kind: "treasuries" })}>Tesorerías</a>
+            <a href="#" aria-current={section === "agreements" ? "page" : undefined}>
+              Acuerdos
+            </a>
+            <a href={hashOf({ kind: "treasuries" })} aria-current={section === "treasuries" ? "page" : undefined}>
+              Tesorerías
+            </a>
+            <a href="#como-funciona">Cómo funciona</a>
           </nav>
-          <NetworkBadge network={network} />
-          <WalletMenu state={wallet} network={network} />
-        </header>
+          <div className="masthead-end">
+            <NetworkBadge network={network} />
+            <WalletMenu state={wallet} network={network} />
+          </div>
+        </div>
+      </header>
+      <div className="shell">
 
         <main className="content">
           {wallet.kind === "mainnet" && <MainnetNotice wallet={wallet.wallet} network={network} />}
@@ -164,34 +175,36 @@ export function App() {
 const REPO = "https://github.com/martinezmarcos/energia-devex";
 
 /**
- * The colour behind the glass: four soft blobs that drift slowly, painted by
- * CSS alone. Decorative, so hidden from assistive technology.
+ * The light behind the page: two soft glows, the sun of the mark and the sage
+ * of the parties, drifting slowly. CSS alone; decorative.
  */
 function Backdrop() {
   return (
     <div className="backdrop" aria-hidden="true">
-      <span className="blob blob-sun" />
-      <span className="blob blob-sage" />
-      <span className="blob blob-peach" />
-      <span className="blob blob-sky" />
+      <span className="glow glow-sun" />
+      <span className="glow glow-sage" />
     </div>
   );
 }
 
-function BrandMark() {
-  // Two arcs that close one coin: the parties that fund one invoice.
-  return (
-    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" />
-      <path d="M9 20.5a6 6 0 1 1 0-9M23 11.5a6 6 0 1 1 0 9" />
-    </svg>
-  );
+/** Which part of the app the URL is on, for the navigation's current link. */
+function useSection(): "agreements" | "treasuries" {
+  const read = (): "agreements" | "treasuries" => (window.location.hash.startsWith("#/tesorerias") ? "treasuries" : "agreements");
+  const [section, setSection] = useState<"agreements" | "treasuries">(read);
+  useEffect(() => {
+    const onHash = () => setSection(read());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  return section;
 }
 
 function NetworkBadge({ network }: { network: Network }) {
   return (
-    <p className="network-badge">
-      Red de prueba <strong>{network}</strong>
+    <p className="network-badge" title={`Red de prueba de Cardano: ${network}. Los montos no tienen valor.`}>
+      <span className="network-dot" aria-hidden="true" />
+      {network}
+      <span className="visually-hidden"> (red de prueba)</span>
     </p>
   );
 }

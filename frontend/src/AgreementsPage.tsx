@@ -37,11 +37,20 @@ function smoothly(change: () => void): void {
 function useView(): [View, (view: View) => void] {
   const [view, setView] = useState<View>(() => viewOf(window.location.hash));
   useEffect(() => {
-    const onHash = () =>
+    const onHash = () => {
+      const { hash } = window.location;
+      // "#como-funciona" and the like are places on the list, not views.
+      const anchor = hash.length > 1 && !hash.startsWith("#/") ? hash.slice(1) : null;
+      if (anchor !== null) {
+        setView({ kind: "list" });
+        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }));
+        return;
+      }
       smoothly(() => {
-        setView(viewOf(window.location.hash));
+        setView(viewOf(hash));
         window.scrollTo({ top: 0 });
       });
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -192,7 +201,8 @@ export function AgreementsPage({
       <Hero
         reading={agreements.state}
         now={now}
-        network={network}
+        treasuries={deployment.treasuries}
+        testToken={deployment.testToken}
         onCreate={() => go({ kind: "create" })}
         onTreasuries={() => go({ kind: "treasuries" })}
       />

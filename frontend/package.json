@@ -17,9 +17,8 @@
   },
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
-    "@fontsource-variable/funnel-display": "^5.3.1",
-    "@fontsource-variable/funnel-sans": "^5.3.1",
-    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@meshsdk/core": "2.0.1",
     "@meshsdk/core-cst": "2.0.1",
     "react": "^19.3.1",

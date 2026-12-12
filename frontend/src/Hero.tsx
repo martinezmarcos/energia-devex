@@ -1,53 +1,71 @@
-import type { Network } from "./config";
-import { heroFigures } from "./heroFigures";
+import { currencyInfo, formatAmount } from "./amounts";
+import type { DemoTreasury, TestToken } from "./deployment";
+import { agreementView, formatCountdown } from "./detailView";
+import { featuredAgreement, heroFigures } from "./heroFigures";
+import { PartsRing } from "./PartsRing";
 import type { Agreement } from "./protocol/agreements";
+import { hashOf } from "./routes";
 import type { Reading } from "./useCofi";
 
 const whole = new Intl.NumberFormat("es-AR");
 
 /**
- * The opening of the list: what cofi does in one sentence, the two ways in,
- * and the live agreements in four figures read from the chain.
+ * The opening of the home page: what cofi does, the two ways in, and one live
+ * agreement drawn as the ring its parties complete. Then the live figures and
+ * how an agreement goes, in the same ring.
  */
 export function Hero({
   reading,
   now,
-  network,
+  treasuries,
+  testToken,
   onCreate,
   onTreasuries,
 }: {
   reading: Reading<Agreement[]>;
   now: number;
-  network: Network;
+  treasuries: DemoTreasury[];
+  testToken: TestToken | undefined;
   onCreate: (() => void) | null;
   onTreasuries: () => void;
 }) {
-  const figures = reading.kind === "ok" ? heroFigures(reading.value, now) : null;
+  const agreements = reading.kind === "ok" ? reading.value : [];
+  const figures = reading.kind === "ok" ? heroFigures(agreements, now) : null;
+  const featured = featuredAgreement(agreements, now);
   const shown = (value: number | bigint | undefined) => (value === undefined ? "–" : whole.format(value));
+
   return (
-    <section className="hero" aria-labelledby="hero-title">
-      <p className="hero-live">
-        <span className="hero-pulse" aria-hidden="true" />
-        En vivo en Cardano {network}
-      </p>
-      <h1 id="hero-title" className="hero-title">
-        <span>Una factura.</span> <span>Varias instituciones.</span> <span>Un solo pago.</span>
-      </h1>
-      <p className="hero-lead">
-        Cada organización reserva su parte desde su tesorería. Cuando están todas, el proveedor cobra la factura
-        completa; si vence antes, cada una recupera lo suyo. Lo garantiza un contrato, no un intermediario.
-      </p>
-      <div className="hero-actions">
-        {onCreate !== null && (
-          <button type="button" className="button button-primary button-large" onClick={onCreate}>
-            Nuevo acuerdo
-          </button>
-        )}
-        <button type="button" className="button button-glass button-large" onClick={onTreasuries}>
-          Tus tesorerías
-        </button>
-      </div>
-      <dl className="hero-figures" aria-live="polite" aria-busy={figures === null}>
+    <>
+      <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <h1 id="hero-title" className="hero-title">
+            Una factura, pagada entre varias instituciones.
+          </h1>
+          <p className="hero-lead">
+            Cada organización reserva su parte desde su tesorería. Cuando el círculo se completa, el proveedor cobra
+            todo; si vence antes, cada una recupera lo suyo. Lo garantiza un contrato en Cardano, no un intermediario.
+          </p>
+          <div className="hero-actions">
+            {onCreate !== null && (
+              <button type="button" className="button button-primary button-large" onClick={onCreate}>
+                Nuevo acuerdo
+              </button>
+            )}
+            <button type="button" className="button button-large" onClick={onTreasuries}>
+              Tus tesorerías
+            </button>
+          </div>
+        </div>
+        <FeaturedRing
+          agreement={featured}
+          now={now}
+          treasuries={treasuries}
+          testToken={testToken}
+          loading={reading.kind === "loading"}
+        />
+      </section>
+
+      <dl className="figures" aria-live="polite" aria-busy={figures === null}>
         <div>
           <dt>Acuerdos vivos</dt>
           <dd>{shown(figures?.live)}</dd>
@@ -65,6 +83,116 @@ export function Hero({
           <dd>{shown(figures?.ready)}</dd>
         </div>
       </dl>
-    </section>
+
+      <section className="how-band" id="como-funciona" aria-labelledby="how-title">
+        <h2 id="how-title" className="visually-hidden">
+          Cómo funciona
+        </h2>
+        <ol className="how">
+          <li>
+            <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[0]!} />
+            <h3>Abrir</h3>
+            <p>Se cargan la factura y la parte de cada tesorería. El PDF no se sube: solo viaja su huella.</p>
+          </li>
+          <li>
+            <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[1]!} />
+            <h3>Reservar</h3>
+            <p>Cada organización firma su parte. El dinero queda en el contrato, a la vista de todas.</p>
+          </li>
+          <li>
+            <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[2]!} />
+            <h3>Pagar o devolver</h3>
+            <p>Completo, el proveedor cobra. Vencido, cada una recupera su reserva. Cualquiera puede ejecutarlo.</p>
+          </li>
+        </ol>
+      </section>
+    </>
+  );
+}
+
+const STEP_RINGS = [
+  [
+    { weight: 6n, done: false },
+    { weight: 3n, done: false },
+    { weight: 2n, done: false },
+  ],
+  [
+    { weight: 6n, done: true },
+    { weight: 3n, done: false },
+    { weight: 2n, done: false },
+  ],
+  [
+    { weight: 6n, done: true },
+    { weight: 3n, done: true },
+    { weight: 2n, done: true },
+  ],
+];
+
+/** Where each party's label sits around the ring, in party order. */
+const CHIP_SPOTS = ["chip-spot-1", "chip-spot-2", "chip-spot-3", "chip-spot-4"];
+
+/** One live agreement as its ring, labelled with its parties and its time left. */
+function FeaturedRing({
+  agreement,
+  now,
+  treasuries,
+  testToken,
+  loading,
+}: {
+  agreement: Agreement | undefined;
+  now: number;
+  treasuries: DemoTreasury[];
+  testToken: TestToken | undefined;
+  loading: boolean;
+}) {
+  if (agreement === undefined) {
+    return (
+      <div className="hero-ring">
+        <PartsRing size={420} thickness={11} gap={2.5} animate parts={STEP_RINGS[1]!}>
+          <span className="ring-figure">{loading ? "…" : "0"}</span>
+          <span className="ring-caption">{loading ? "leyendo los acuerdos" : "acuerdos vivos: abrí el primero"}</span>
+        </PartsRing>
+      </div>
+    );
+  }
+  const { datum } = agreement;
+  const view = agreementView(datum, treasuries, now);
+  const info = currencyInfo(datum.currency, testToken);
+  const live = view.remainingMs > 0;
+  return (
+    <a
+      className="hero-ring"
+      href={hashOf({ kind: "detail", agreementId: datum.agreementId })}
+      aria-label={`Acuerdo #${datum.agreementId.slice(0, 8)}: ${formatAmount(view.reserved, info)} de ${formatAmount(
+        view.total,
+        info,
+      )} reservados. Ver el acuerdo.`}
+    >
+      <PartsRing
+        size={420}
+        thickness={11}
+        gap={2.5}
+        animate
+        parts={view.parties.map((p) => ({ weight: p.amount, done: p.deposited }))}
+      >
+        <span className="ring-figure">{formatAmount(view.reserved, { ...info, label: "" }).trim()}</span>
+        <span className="ring-caption">de {formatAmount(view.total, info)} reservados</span>
+      </PartsRing>
+      {view.parties.slice(0, CHIP_SPOTS.length).map((party) => (
+        <span key={party.index} className={`chip ${CHIP_SPOTS[party.index]}`} aria-hidden="true">
+          <i className="swatch" style={{ background: `var(--part-${"abcde"[party.index]})` }} />
+          <span>
+            <b>{party.name}</b>
+            {formatAmount(party.amount, info)}, {party.deposited ? "reservado" : "pendiente"}
+          </span>
+        </span>
+      ))}
+      <span className="chip chip-time" aria-hidden="true">
+        <span>
+          <b className="chip-clock">{live ? formatCountdown(view.remainingMs) : "vencido"}</b>
+          {live ? "para el vencimiento" : "se devuelve lo reservado"}
+        </span>
+      </span>
+    </a>
   );
 }

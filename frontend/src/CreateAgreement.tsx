@@ -317,7 +317,7 @@ function PartyRow({
   return (
     <div className="party">
       <div className="party-head">
-        <span className="party-letter" aria-hidden="true">
+        <span className={`party-letter party-${index % 5}`} aria-hidden="true">
           {letter}
         </span>
         <h3>Parte {letter}</h3>
