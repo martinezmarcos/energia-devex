@@ -987,8 +987,36 @@ code {
   text-decoration: none;
 }
 
-.agreement-link:hover {
+/* The whole card opens the agreement: its id link stretches over the card,
+   so a click anywhere on it, Cmd-click and "open in a new tab" all work, and
+   the keyboard still reaches one link per card. */
+.agreement-card {
+  position: relative;
+  transition: border-color 120ms ease;
+}
+
+.agreement-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.agreement-card:hover {
+  border-color: var(--ink-soft);
+}
+
+.agreement-card:hover .agreement-link {
   text-decoration: underline;
+}
+
+.agreement-link:focus-visible {
+  outline: none;
+}
+
+.agreement-card:has(.agreement-link:focus-visible) {
+  outline: 3px solid var(--pine);
+  outline-offset: 3px;
 }
 
 .detail-title {
