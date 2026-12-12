@@ -5,6 +5,8 @@
   --ink-faint: #d0d1d9;
   --page: #17181c;
   --surface: rgb(18 19 23 / 83%);
+  --card: radial-gradient(ellipse 90% 105% at 95% 0%, #e5e8ff19, transparent),
+    linear-gradient(145deg, #ffffff09, transparent 60%), #25262c;
   --rule: #ffffff45;
   --hairline: #ffffff24;
   --silver: #eff0f6;
@@ -18,7 +20,7 @@
   --part-d: #9d9fa9;
   --part-e: #888a94;
 
-  --text: "Sora Variable", system-ui, sans-serif;
+  --text: "Instrument Sans Variable", system-ui, sans-serif;
   --display: var(--text);
   --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
@@ -159,7 +161,7 @@ legend,
 
 .panel, .chip, .wallet-menu, .figures {
   border: 1px solid #ffffff12;
-  background: var(--surface);
+  background: linear-gradient(160deg, #ffffff08, transparent 54%), var(--surface);
   backdrop-filter: blur(14px);
 }
 
@@ -169,7 +171,7 @@ legend,
   inset: -1px;
   padding: 1px;
   border-radius: inherit;
-  background: linear-gradient(35deg, #ffffff12, #ffffff08 34%, #ffffff27 77%, #ffffff62);
+  background: linear-gradient(35deg, #ffffff22, #ffffff0d 34%, #ffffff38 77%, #ffffff85);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   pointer-events: none;
@@ -198,13 +200,13 @@ legend,
   inset: .55rem max(.5rem, calc(50% - 39rem));
   pointer-events: none;
   border-radius: 1.45rem;
-  border: 1px solid #ffffff32;
+  border: 1px solid #ffffff42;
   background:
     linear-gradient(115deg, transparent 34%, #ffffff22 47%, transparent 60%) 100% 0 / 280% 100%,
-    linear-gradient(168deg, #ffffff10, transparent 38%, #ffffff08),
-    rgb(14 15 19 / 70%);
-  backdrop-filter: blur(24px) saturate(115%);
-  box-shadow: inset 0 1px 1px #ffffff36, inset 0 -1px 2px #ffffff0d, 0 8px 30px #0003;
+    linear-gradient(168deg, #ffffff1a, transparent 38%, #ffffff0d),
+    rgb(10 11 15 / 55%);
+  backdrop-filter: blur(19px) saturate(115%);
+  box-shadow: inset 0 1px 1px #ffffff50, inset 0 -1px 3px #ffffff1a, 0 8px 30px #0003;
   opacity: 0;
   transition: opacity 420ms ease, background-position 900ms ease-in-out;
 }
@@ -537,7 +539,7 @@ legend,
 
 .ring-figure {
   font-size: clamp(2.6rem, 5vw, 4.4rem);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.055em;
   line-height: 1;
 }
@@ -572,10 +574,10 @@ legend,
 .hero-title {
   max-width: 100%;
   margin: 0;
-  font-size: clamp(2.45rem, 4.7vw, 4rem);
-  font-weight: 300;
-  letter-spacing: -0.055em;
-  line-height: 1.01;
+  font-size: clamp(2.45rem, 5vw, 4.35rem);
+  font-weight: 450;
+  letter-spacing: -0.032em;
+  line-height: 1.04;
   text-wrap: balance;
 }
 
@@ -709,7 +711,7 @@ legend,
 .figures dd {
   margin: 0;
   font-size: clamp(1.7rem, 2.6vw, 2.2rem);
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -0.055em;
   line-height: 1.1;
 }
@@ -743,7 +745,7 @@ legend,
 .how h3 {
   margin: 0;
   font-size: 1.35rem;
-  font-weight: 350;
+  font-weight: 430;
   letter-spacing: -0.025em;
 }
 
@@ -774,13 +776,13 @@ legend,
 
 .panel h1 {
   font-size: var(--step-3);
-  font-weight: 350;
+  font-weight: 430;
 }
 
 .panel h2 {
   margin-bottom: 0.5rem;
   font-size: var(--step-1);
-  font-weight: 350;
+  font-weight: 430;
   letter-spacing: -0.02em;
 }
 
@@ -837,7 +839,7 @@ legend,
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
   cursor: pointer;
   transition:
     border-color 180ms ease,
@@ -990,8 +992,8 @@ legend,
 
 .agreement-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.15rem;
   margin: 1.5rem 0 0;
   padding: 0;
   list-style: none;
@@ -1005,10 +1007,11 @@ legend,
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-  padding: 1.2rem 1.3rem 1.25rem;
+  padding: clamp(1.15rem, 2vw, 1.65rem);
+  box-shadow: 0 12px 26px -16px #000b;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
   transition:
     border-color 180ms ease,
     background-color 180ms ease;
@@ -1016,7 +1019,7 @@ legend,
 
 .agreement-card:hover {
   border-color: #ffffffad;
-  background-color: #33343a;
+  background-color: #36383f;
 }
 
 .agreement-card-fresh {
@@ -1091,7 +1094,7 @@ legend,
 
 .agreement-total {
   margin: 0;
-  font-size: var(--step-2);
+  font-size: var(--step-3);
   font-weight: 450;
   letter-spacing: -0.035em;
   line-height: 1.1;
@@ -1239,6 +1242,19 @@ legend,
     box-shadow 160ms ease;
 }
 
+/* Keep the native picker and reserve the same inset as the text on the left. */
+@media (forced-colors: none) {
+  select.input {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m3 6 5 5 5-5' stroke='%23e0e1e6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-size: 1rem 1rem;
+    background-repeat: no-repeat;
+    background-position: right .85rem center;
+  }
+}
+
 .input::placeholder { color: var(--ink-faint); }
 .input, .button:not(.button-primary), .wallet-button:not(.wallet-button-disconnected) {
   border-color: #888a94;
@@ -1337,7 +1353,7 @@ legend,
   padding: 1.2rem 1.3rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
 }
 
 .party-head {
@@ -1349,14 +1365,14 @@ legend,
 .party-head h3 {
   margin: 0;
   font-size: var(--step-0);
-  font-weight: 350;
+  font-weight: 430;
 }
 
 .preview {
   padding: 1.3rem 1.45rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
 }
 
 .preview h2 {
@@ -1447,7 +1463,7 @@ legend,
   padding: 1.25rem 1.5rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
 }
 
 .detail-progress-figure {
@@ -1558,7 +1574,7 @@ legend,
   padding: 1.25rem 1.4rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
 }
 
 .detail-actions .button-primary {
@@ -1647,7 +1663,7 @@ legend,
   padding: 1.3rem 1.45rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: linear-gradient(155deg, #ffffff06, transparent 55%), #202126;
+  background: var(--card);
 }
 
 .treasury-create h2 {
@@ -1807,7 +1823,7 @@ legend,
 
 .footer-brand .brand-name {
   font-size: 3.75rem;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -.075em;
 }
 

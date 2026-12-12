@@ -1,4 +1,5 @@
-// Vite-only review page. Stable example amounts keep the three views comparable.
+// Vite-only review page. Stable example amounts keep the four views comparable.
+import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource-variable/public-sans";
 import "@fontsource-variable/encode-sans";
@@ -23,7 +24,7 @@ const datum = {
 };
 const ready = { ...datum, parties: parties.map((p) => ({ ...p, deposited: true })) };
 const reading = { kind: "ok", value: [{ datum }, { datum: ready }] };
-const fonts = ["IBM Plex Sans", "Public Sans", "Encode Sans"];
+const fonts = ["IBM Plex Sans", "Public Sans", "Encode Sans", "Instrument Sans"];
 const font = fonts[Number(location.search.slice(1))] ?? fonts[0];
 const family = font + " Variable";
 
