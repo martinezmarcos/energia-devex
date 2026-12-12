@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import deployment, { path as deploymentPath } from "virtual:cofi-deployment";
 
 import {
@@ -23,6 +23,7 @@ import { type CofiDeployment, readCofiDeployment } from "./deployment";
 import { type Organization, readOrganizations } from "./organizations";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { cofiScript, type CofiScript } from "./protocol/agreements";
+import { GrainField } from "./GrainField";
 import { BrandMark } from "./PartsRing";
 import { RolePanel } from "./RolePanel";
 import { hashOf } from "./routes";
@@ -179,10 +180,19 @@ const REPO = "https://github.com/martinezmarcos/energia-devex";
  * of the parties, drifting slowly. CSS alone; decorative.
  */
 function Backdrop() {
+  // The live gradient; the two CSS glows only where WebGL2 is missing.
+  const [glows, setGlows] = useState(false);
+  const fallBack = useCallback(() => setGlows(true), []);
   return (
     <div className="backdrop" aria-hidden="true">
-      <span className="glow glow-sun" />
-      <span className="glow glow-sage" />
+      {glows ? (
+        <>
+          <span className="glow glow-sun" />
+          <span className="glow glow-sage" />
+        </>
+      ) : (
+        <GrainField onUnavailable={fallBack} />
+      )}
     </div>
   );
 }

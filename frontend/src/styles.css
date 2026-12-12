@@ -151,6 +151,29 @@ legend,
   view-transition-name: backdrop;
 }
 
+.grain-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+
+.grain-field.is-ready {
+  opacity: 1;
+}
+
+/* Film grain over the light, so the gradient has a surface. */
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.055;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 .glow {
   position: absolute;
   border-radius: 50%;
@@ -738,6 +761,7 @@ legend,
 }
 
 .how li {
+  position: relative;
   display: grid;
   gap: 0.35rem;
   align-content: start;
@@ -759,6 +783,105 @@ legend,
   margin: 0;
   color: var(--ink-soft);
   line-height: 1.55;
+}
+
+/* The path between the steps (after a process diagram): a dotted line draws
+   itself from ring to ring as the steps come on screen, each step comes into
+   focus when the line reaches it, and then a darker stretch keeps travelling
+   along the line, the way an agreement moves through them. */
+.how li:not(:last-child)::before,
+.how li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 21px;
+  left: 58px;
+  height: 2px;
+}
+
+.how li:not(:last-child)::before {
+  width: calc(100% + 2rem - 72px);
+  background: repeating-linear-gradient(90deg, rgba(15, 29, 25, 0.28) 0 4px, transparent 4px 9px);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.how li:not(:last-child)::after {
+  width: 2.2rem;
+  background: var(--ink);
+  border-radius: 2px;
+  opacity: 0;
+}
+
+.how li {
+  opacity: 0;
+}
+
+.how.is-in li {
+  animation: step-focus 700ms var(--ease-out) both;
+}
+
+.how.is-in li:nth-child(2) {
+  animation-delay: 950ms;
+}
+
+.how.is-in li:nth-child(3) {
+  animation-delay: 1900ms;
+}
+
+.how.is-in li:not(:last-child)::before {
+  animation: path-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) 250ms both;
+}
+
+.how.is-in li:nth-child(2)::before {
+  animation-delay: 1200ms;
+}
+
+.how.is-in li:not(:last-child)::after {
+  animation: path-travel 2600ms cubic-bezier(0.65, 0, 0.35, 1) 2800ms infinite;
+}
+
+.how.is-in li:nth-child(2)::after {
+  animation-delay: 4100ms;
+}
+
+@keyframes step-focus {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes path-draw {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes path-draw-down {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes path-travel {
+  0% {
+    left: 58px;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% + 2rem - 14px - 2.2rem);
+    opacity: 0;
+  }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -1966,35 +2089,51 @@ legend,
   }
 }
 
-/* The opening presents itself once: the title's words rise out of their own
-   lines, then the lead and the actions appear, while the ring draws its shares
-   and the figures count up to the chain's numbers. */
-.hero-title .word {
-  display: inline-block;
-  overflow: hidden;
-  /* Room for descenders inside the clip, given back to the line. */
-  padding-bottom: 0.12em;
-  margin-bottom: -0.12em;
-  vertical-align: top;
+/* The opening presents itself once. The title comes into focus word by word
+   under a travelling focusing frame (FocusTitle), the lead and the actions
+   follow it, the ring draws its shares and the figures count up. */
+.focus-title {
+  position: relative;
 }
 
-.hero-title .word > span {
+.focus-word {
   display: inline-block;
-  animation: word-rise 900ms var(--ease-out) both;
 }
 
-@keyframes word-rise {
-  from {
-    transform: translateY(105%);
-  }
+.is-focusing .focus-word {
+  filter: blur(14px);
+  opacity: 0.18;
+}
+
+/* Four corner ticks, like a viewfinder's. */
+.focus-frame {
+  --tick: 0.2em;
+  --weight: 2px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ink), var(--ink)) top left / var(--tick) var(--weight),
+    linear-gradient(var(--ink), var(--ink)) top left / var(--weight) var(--tick),
+    linear-gradient(var(--ink), var(--ink)) top right / var(--tick) var(--weight),
+    linear-gradient(var(--ink), var(--ink)) top right / var(--weight) var(--tick),
+    linear-gradient(var(--ink), var(--ink)) bottom left / var(--tick) var(--weight),
+    linear-gradient(var(--ink), var(--ink)) bottom left / var(--weight) var(--tick),
+    linear-gradient(var(--ink), var(--ink)) bottom right / var(--tick) var(--weight),
+    linear-gradient(var(--ink), var(--ink)) bottom right / var(--weight) var(--tick);
+  background-repeat: no-repeat;
 }
 
 .hero-lead {
-  animation: appear 700ms ease 520ms both;
+  animation: appear 800ms ease 1000ms both;
 }
 
 .hero-actions {
-  animation: appear 700ms ease 680ms both;
+  animation: appear 800ms ease 1200ms both;
 }
 
 @keyframes appear {
@@ -2077,6 +2216,40 @@ legend,
   .how {
     grid-template-columns: 1fr;
     gap: 1.75rem;
+  }
+
+  .hero-title {
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+
+  /* Stacked, the ring sits beside its text and the path runs down. */
+  .how li {
+    grid-template-columns: 44px 1fr;
+    column-gap: 1rem;
+  }
+
+  .how .ring {
+    grid-row: 1 / span 2;
+    margin-bottom: 0;
+  }
+
+  .how li:not(:last-child)::before {
+    top: 54px;
+    left: 21px;
+    width: 2px;
+    height: calc(100% - 54px + 1.75rem - 8px);
+    background: repeating-linear-gradient(180deg, rgba(15, 29, 25, 0.28) 0 4px, transparent 4px 9px);
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  .how.is-in li:not(:last-child)::before {
+    animation-name: path-draw-down;
+  }
+
+  .how li:not(:last-child)::after {
+    display: none;
   }
 
   .roles,

@@ -54,6 +54,8 @@ function useView(): [View, (view: View) => void] {
         return;
       }
       const next = viewOf(hash);
+      // go() already showed this view; its own hashchange must not show it again.
+      if (hashOf(next) === hashOf(current.current)) return;
       smoothly(
         () => {
           setView(next);

@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { currencyInfo, formatAmount } from "./amounts";
 import type { DemoTreasury, TestToken } from "./deployment";
 import { agreementView, formatCountdown } from "./detailView";
 import { featuredAgreement, heroFigures } from "./heroFigures";
+import { FocusTitle } from "./FocusTitle";
 import { PartsRing } from "./PartsRing";
 import type { Agreement } from "./protocol/agreements";
 import { hashOf } from "./routes";
@@ -33,21 +34,13 @@ export function Hero({
   const agreements = reading.kind === "ok" ? reading.value : [];
   const figures = reading.kind === "ok" ? heroFigures(agreements, now) : null;
   const featured = featuredAgreement(agreements, now);
+  const stepsRef = useInView<HTMLOListElement>();
 
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title" className="hero-title" aria-label={TITLE}>
-            {TITLE.split(" ").map((word, i) => (
-              <Fragment key={i}>
-                {i > 0 && " "}
-                <span className="word" aria-hidden="true">
-                  <span style={{ animationDelay: `${120 + i * 70}ms` }}>{word}</span>
-                </span>
-              </Fragment>
-            ))}
-          </h1>
+          <FocusTitle id="hero-title" className="hero-title" text={TITLE} />
           <p className="hero-lead">
             Cada organización reserva su parte desde su tesorería. Cuando el círculo se completa, el proveedor cobra
             todo; si vence antes, cada una recupera lo suyo. Lo garantiza un contrato en Cardano, no un intermediario.
@@ -95,7 +88,7 @@ export function Hero({
         <h2 id="how-title" className="visually-hidden">
           Cómo funciona
         </h2>
-        <ol className="how">
+        <ol className="how" ref={stepsRef}>
           <li>
             <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[0]!} />
             <h3>Abrir</h3>
@@ -136,6 +129,31 @@ const STEP_RINGS = [
 ];
 
 const TITLE = "Una factura, pagada entre varias instituciones.";
+
+/** Marks the element with `is-in` the first time most of it is on screen. */
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    if (typeof IntersectionObserver !== "function") {
+      el.classList.add("is-in");
+      return;
+    }
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          el.classList.add("is-in");
+          seen.disconnect();
+        }
+      },
+      { threshold: 0.6 },
+    );
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  return ref;
+}
 
 /**
  * A live figure that counts to its value when it first arrives, and from the
