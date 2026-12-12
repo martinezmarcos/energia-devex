@@ -107,8 +107,8 @@ the receipt comes from the agreement's history (`src/detailView.ts`).
 The app refuses mainnet. It reads treasury membership from the chain
 (`src/organizations.ts`), never from the deployment file.
 The header shows what one ADA is worth in ARS, USD, EUR and BRL, and ADA
-amounts carry their equivalent in the chosen currency (`src/fiat.ts`,
-`src/AdaPrice.tsx`). It is mainnet ADA's price, for reference, read in the
+amounts carry their equivalent in the chosen currency, by default the
+language's (`src/fiat.ts`, `src/AdaPrice.tsx`). It is mainnet ADA's price, for reference, read in the
 browser from CoinGecko, or from Binance when that fails (both send CORS
 headers, so there is no proxy), every minute while the tab is visible.
 Without a price the app works as before, without the equivalents.
