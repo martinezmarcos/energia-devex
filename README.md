@@ -292,6 +292,23 @@ just demo-preprod fund        # top the treasuries up again
 The invoices are the two sample PDFs in `deployments/demo/`; each agreement
 records the SHA-256 of its own.
 
+### Run the keeper
+
+Settle and Refund are open to anyone, and the web app offers both. The keeper
+does them without anyone clicking: every minute it settles each agreement
+whose shares are all in and refunds each one past its deadline.
+
+```sh
+just keeper --dry-run   # report what it would do, send nothing
+just keeper             # run it; Ctrl+C to stop
+just keeper --once      # one round, e.g. from cron
+```
+
+Its wallet is `MNEMONIC` in `off-chain/.env.local` and only pays the network
+fee: the payouts go to the addresses fixed in each agreement, so it cannot
+divert them. It never deploys. Details in
+[`spec/cofi.md` §9.9](spec/cofi.md).
+
 ## Security
 
 ### Threat model, in short
@@ -349,6 +366,9 @@ and nothing happens by itself, so someone has to submit Settle or Refund
     and leave the agreement unchanged;
   - creating and funding Smart Wallets, minting tUSD, the deploy and the
     demo setup, including that running them again sends nothing twice;
+  - the keeper, after the demo setup: one round settles the agreement whose
+    shares are all in and refunds the expired one, and the next sends
+    nothing;
   - the web app's own transaction builders, from opening an agreement on
     the create screen to settling it and rebuilding its receipt from the
     chain;
@@ -391,7 +411,8 @@ repository (`08bfcbf`) is the project exactly as `cardano-init` generated it;
 - `off-chain/src/cofi.ts` (Open, Deposit, Settle, Refund builders),
   `agreements.ts` (listing agreements, their state and history),
   `wallets.ts` (organization Smart Wallets), `test-token.ts` (tUSD),
-  `deploy.ts`, `demo.ts` and their CLIs (preprod deploy and demo setup),
+  `deploy.ts`, `demo.ts`, `keeper.ts` and their CLIs (preprod deploy, demo
+  setup and the keeper),
   `pending.ts`, `blueprint.ts`, `plutus-data.ts`, and their unit and
   end-to-end tests.
 - `frontend/`: the web app (the scaffold had none).
