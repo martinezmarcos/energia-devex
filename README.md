@@ -224,9 +224,9 @@ wallet is a member of that organization's treasury.
 From there you can:
 
 - list the agreements, with their state, deposits and deadline;
-- open a new one: the invoice PDF is hashed in the browser and never
-  uploaded, and the screen previews the fee and each party's deposit before
-  you sign;
+- open a new one: the invoice PDF is shown in the form, so you can check it
+  is the right document, and hashed in the browser; it is never uploaded. The
+  screen previews the fee and each party's deposit before you sign;
 - open an agreement to see its balances and countdown, reserve your
   organization's share, settle it once every share is in, or refund it after
   the deadline;
