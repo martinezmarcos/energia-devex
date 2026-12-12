@@ -96,6 +96,20 @@ describe("the receipt for the books", () => {
     expect(csvOf(unverified).split("\r\n")[3]).toBe("Pagos verificados en la cadena,No");
   });
 
+  it("records the closing when nobody had reserved, as verified", () => {
+    const empty: AgreementHistory = {
+      ...paid,
+      terms: terms([false, false]),
+      outcome: "refunded",
+      events: [paid.events[0]!, { ...tx("b9", T0 + 86_400_000), kind: "refund", payouts: [] }],
+    };
+    const lines = csvOf(empty).trimEnd().split("\r\n");
+    expect(lines[2]).toBe("Resultado,Cerrado sin reservas");
+    expect(lines[3]).toBe("Pagos verificados en la cadena,Sí");
+    expect(lines.slice(7)).toHaveLength(2);
+    expect(lines[8]).toMatch(/^2026-12-12 12:00:00,Cierre sin reservas que devolver,,,,b9,/);
+  });
+
   it("names the file after the agreement", () => {
     expect(receiptFileName(ID)).toBe("confi-99999999.csv");
   });

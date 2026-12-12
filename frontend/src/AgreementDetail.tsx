@@ -210,7 +210,15 @@ export function AgreementDetail({
           }`}
         >
           {closed
-            ? !receipt.verified
+            ? receipt.lines.length === 0
+              ? t({
+                es: "Cerrado sin reservas",
+                en: "Closed with no reserves",
+                pt: "Fechado sem reservas",
+                fr: "Clôturé sans réserves",
+                it: "Chiuso senza riserve",
+              })
+              : !receipt.verified
               ? t({
                 es: "Cerrado, pagos sin verificar",
                 en: "Closed, payments unverified",
@@ -788,7 +796,15 @@ function ReceiptView({
   return (
     <section className="receipt" aria-labelledby="receipt-title">
       <h2 id="receipt-title">
-        {receipt.verified
+        {receipt.lines.length === 0
+          ? t({
+            es: "Cerrado sin reservas",
+            en: "Closed with no reserves",
+            pt: "Fechado sem reservas",
+            fr: "Clôturé sans réserves",
+            it: "Chiuso senza riserve",
+          })
+          : receipt.verified
           ? receipt.kind === "paid"
             ? t({
               es: "Comprobante: factura pagada",
@@ -812,6 +828,17 @@ function ReceiptView({
             it: "Chiusura senza ricevuta verificata",
           })}
       </h2>
+      {receipt.lines.length === 0 && (
+        <p className="agreements-sub">
+          {t({
+            es: "Venció sin que ninguna parte reservara: no había nada que pagar ni que devolver.",
+            en: "It expired before any party reserved: there was nothing to pay or refund.",
+            pt: "Venceu sem que nenhuma parte reservasse: não havia nada a pagar nem a devolver.",
+            fr: "Il a expiré sans qu'aucune partie ne réserve : il n'y avait rien à payer ni à rembourser.",
+            it: "È scaduto senza che nessuna parte riservasse: non c'era nulla da pagare né da rimborsare.",
+          })}
+        </p>
+      )}
       {!receipt.verified && (
         <p className="notice notice-error" role="alert">
           {t({
@@ -835,7 +862,7 @@ function ReceiptView({
           <code>{receipt.txHash}</code>
         </a>
       </p>
-      <table className="preview-table">
+      {receipt.lines.length > 0 && <table className="preview-table">
         <tbody>
           {receipt.lines.map((line) => (
             <tr key={line.label}>
@@ -871,7 +898,7 @@ function ReceiptView({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
       {onDownload !== undefined && (
         <div className="receipt-actions">
           <button type="button" className="button" onClick={onDownload}>

@@ -54,7 +54,15 @@ export function receiptCsv({ history, receipt, info, partyName, address, txUrl }
     ],
     [
       t({ es: "Resultado", en: "Outcome", pt: "Resultado", fr: "Résultat", it: "Esito" }),
-      receipt.kind === "paid"
+      receipt.lines.length === 0
+        ? t({
+            es: "Cerrado sin reservas",
+            en: "Closed with no reserves",
+            pt: "Fechado sem reservas",
+            fr: "Clôturé sans réserves",
+            it: "Chiuso senza riserve",
+          })
+        : receipt.kind === "paid"
         ? t({ es: "Factura pagada", en: "Invoice paid", pt: "Fatura paga", fr: "Facture payée", it: "Fattura pagata" })
         : t({
             es: "Reservas devueltas",
@@ -127,7 +135,25 @@ export function receiptCsv({ history, receipt, info, partyName, address, txUrl }
       ]);
     }
   }
-  // The closing transaction's payouts, as the receipt states them.
+  // The closing transaction's payouts, as the receipt states them; with none
+  // (nobody had reserved), the closing itself.
+  if (receipt.lines.length === 0) {
+    movements.push([
+      utc(receipt.blockTime),
+      t({
+        es: "Cierre sin reservas que devolver",
+        en: "Closed with no reserves to refund",
+        pt: "Fechamento sem reservas a devolver",
+        fr: "Clôture sans réserves à rembourser",
+        it: "Chiusura senza riserve da rimborsare",
+      }),
+      "",
+      "",
+      "",
+      receipt.txHash,
+      txUrl(receipt.txHash),
+    ]);
+  }
   for (const line of receipt.lines) {
     movements.push([
       utc(receipt.blockTime),
