@@ -94,7 +94,8 @@ The agreement screens (`src/AgreementsPage.tsx`) list the live agreements
 every 20 s, backing off after errors (Demeter's 429 has no Retry-After), and
 open new ones: the form (`src/agreementForm.ts`) checks the draft against the
 protocol Settings read from the chain and previews the fee and each party's
-deposit; the invoice PDF is hashed in the browser and never uploaded. Mesh's
+deposit; the invoice PDF is shown and hashed in the browser
+(`src/InvoicePreview.tsx`, from a `blob:` URL) and never uploaded. Mesh's
 providers answer an empty UTxO list when a read fails, so the app confirms an
 empty answer before trusting it (`checkedFetcher` in `src/cofiChain.ts`).
 The detail screen (`#/acuerdo/<id>`, `src/AgreementDetail.tsx`) shows the

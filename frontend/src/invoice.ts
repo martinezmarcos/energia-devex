@@ -1,8 +1,9 @@
-import { t } from "./i18n";
+import { numberFormat, t } from "./i18n";
 
 // The invoice's fingerprint: the agreement stores the SHA-256 of the PDF
 // (`invoice_hash`), never the file. It is computed here, in the browser, with
-// Web Crypto; the file is not sent anywhere.
+// Web Crypto; the file is not sent anywhere. The form also shows the PDF, from
+// a `blob:` URL of the same bytes, so the person checks it is the right one.
 
 /** Largest invoice the form takes. A PDF invoice is far smaller. */
 export const MAX_INVOICE_BYTES = 20 * 1024 * 1024;
@@ -21,8 +22,15 @@ export function looksLikePdf(bytes: Uint8Array): boolean {
 
 export type HashedInvoice = { name: string; size: number; sha256: string };
 
-/** Read and fingerprint a chosen file. Throws, in words for the person, if it is not an invoice PDF. */
-export async function hashInvoice(file: Pick<File, "name" | "size" | "arrayBuffer">): Promise<HashedInvoice> {
+/**
+ * Read and fingerprint a chosen file, and keep its bytes as a PDF for the
+ * preview: typed `application/pdf` whatever type the system gave the file, so
+ * the browser's viewer opens it. Throws, in words for the person, if it is not
+ * an invoice PDF.
+ */
+export async function readInvoice(
+  file: Pick<File, "name" | "size" | "arrayBuffer">,
+): Promise<{ invoice: HashedInvoice; pdf: Blob }> {
   if (file.size === 0) throw new Error(t({
     es: "El archivo está vacío.",
     en: "The file is empty.",
@@ -47,7 +55,18 @@ export async function hashInvoice(file: Pick<File, "name" | "size" | "arrayBuffe
     fr: "Le fichier n'est pas un PDF.",
     it: "Il file non è un PDF.",
   }));
-  return { name: file.name, size: file.size, sha256: await sha256Hex(bytes) };
+  return {
+    invoice: { name: file.name, size: file.size, sha256: await sha256Hex(bytes) },
+    pdf: new Blob([bytes], { type: "application/pdf" }),
+  };
+}
+
+/** A file size for people, in the current language: "830 B", "48 KB", "1,2 MB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const format = numberFormat({ maximumFractionDigits: 1 });
+  if (bytes < 1024 * 1024) return `${format.format(Math.round(bytes / 1024))} KB`;
+  return `${format.format(bytes / (1024 * 1024))} MB`;
 }
 
 /**

@@ -1432,6 +1432,54 @@ legend,
   color: var(--ink-soft);
 }
 
+.invoice-preview {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: #1d1e23;
+}
+
+.invoice-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  padding: 0.65rem 0.9rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.invoice-preview-name {
+  min-width: 0;
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+
+.invoice-preview-head .link-button {
+  margin-left: 0;
+}
+
+.invoice-preview-open {
+  color: var(--silver);
+}
+
+.invoice-preview-frame {
+  display: block;
+  width: 100%;
+  height: clamp(22rem, 70vh, 44rem);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: #fff;
+}
+
+.invoice-preview-note {
+  margin: 0;
+  padding: 0 0.9rem 0.75rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
 .parties {
   display: grid;
   gap: 0.9rem;

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { hashInvoice, latestPick, looksLikePdf, MAX_INVOICE_BYTES, sha256Hex } from "./invoice";
+import { formatFileSize, latestPick, looksLikePdf, MAX_INVOICE_BYTES, readInvoice, sha256Hex } from "./invoice";
 
 const file = (bytes: Uint8Array, name = "factura.pdf") => ({
   name,
@@ -22,28 +22,46 @@ describe("sha256Hex", () => {
   });
 });
 
-describe("hashInvoice", () => {
+describe("readInvoice", () => {
+  const demoPdf = () =>
+    new Uint8Array(readFileSync(new URL("../../deployments/demo/factura-muestra-001.pdf", import.meta.url)));
+
   it("fingerprints the demo invoice as the off-chain demo does", async () => {
-    const pdf = new Uint8Array(readFileSync(new URL("../../deployments/demo/factura-muestra-001.pdf", import.meta.url)));
-    const hashed = await hashInvoice(file(pdf));
-    expect(hashed).toEqual({
+    const pdf = demoPdf();
+    const { invoice } = await readInvoice(file(pdf));
+    expect(invoice).toEqual({
       name: "factura.pdf",
       size: pdf.length,
       sha256: createHash("sha256").update(pdf).digest("hex"),
     });
   });
 
+  it("keeps the same bytes as a PDF for the preview", async () => {
+    const pdf = demoPdf();
+    const { pdf: preview } = await readInvoice(file(pdf));
+    expect(preview.type).toBe("application/pdf");
+    expect(new Uint8Array(await preview.arrayBuffer())).toEqual(pdf);
+  });
+
   it("refuses what is not an invoice PDF", async () => {
-    await expect(hashInvoice(file(new Uint8Array()))).rejects.toThrow(/vacío/);
-    await expect(hashInvoice(file(new TextEncoder().encode("hola")))).rejects.toThrow(/no es un PDF/);
+    await expect(readInvoice(file(new Uint8Array()))).rejects.toThrow(/vacío/);
+    await expect(readInvoice(file(new TextEncoder().encode("hola")))).rejects.toThrow(/no es un PDF/);
     await expect(
-      hashInvoice({ name: "x.pdf", size: MAX_INVOICE_BYTES + 1, arrayBuffer: async () => new ArrayBuffer(0) }),
+      readInvoice({ name: "x.pdf", size: MAX_INVOICE_BYTES + 1, arrayBuffer: async () => new ArrayBuffer(0) }),
     ).rejects.toThrow(/20 MB/);
   });
 
   it("recognises the PDF header", () => {
     expect(looksLikePdf(new TextEncoder().encode("%PDF-1.7\n"))).toBe(true);
     expect(looksLikePdf(new TextEncoder().encode("%PD"))).toBe(false);
+  });
+});
+
+describe("formatFileSize", () => {
+  it("speaks in B, KB and MB", () => {
+    expect(formatFileSize(830)).toBe("830 B");
+    expect(formatFileSize(48 * 1024 + 300)).toBe("48 KB");
+    expect(formatFileSize(1.25 * 1024 * 1024)).toBe("1,3 MB");
   });
 });
 

@@ -19,7 +19,8 @@ import type { Network, ProviderSettings } from "./config";
 import type { CofiDeployment, DemoTreasury } from "./deployment";
 import { treasuryLabel } from "./detailView";
 import { Field } from "./Field";
-import { hashInvoice, latestPick } from "./invoice";
+import { latestPick, readInvoice } from "./invoice";
+import { InvoicePreview } from "./InvoicePreview";
 import { partyLetter } from "./protocol/agreements";
 import { type CofiParams, currencyUnit, MAX_PARTIES, MIN_PARTIES } from "./protocol/cofi";
 import { formatAda, type WalletState } from "./wallet";
@@ -76,6 +77,8 @@ export function CreateAgreement({
   const [draft, setDraft] = useState<AgreementDraft>(() => initialDraft(deployment, currencies, Date.now()));
   const [showErrors, setShowErrors] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  // The chosen PDF's bytes, for the preview only: the draft keeps its fingerprint.
+  const [invoicePdf, setInvoicePdf] = useState<Blob | null>(null);
   // Only the latest file chosen may land in the draft.
   const [invoicePicks] = useState(latestPick);
   const [step, setStep] = useState<Step>({ kind: "editing" });
@@ -112,11 +115,14 @@ export function CreateAgreement({
     const file = event.target.files?.[0];
     const isLatest = invoicePicks.pick();
     setInvoiceError(null);
+    setInvoicePdf(null);
     update({ invoice: null });
     if (file === undefined) return;
     try {
-      const invoice = await hashInvoice(file);
-      if (isLatest()) update({ invoice });
+      const { invoice, pdf } = await readInvoice(file);
+      if (!isLatest()) return;
+      update({ invoice });
+      setInvoicePdf(pdf);
     } catch (error) {
       if (isLatest()) setInvoiceError((error as Error).message);
     }
@@ -288,11 +294,11 @@ export function CreateAgreement({
             })}
             error={invoiceError ?? errors.invoice}
             hint={t({
-              es: "Se calcula su huella SHA-256 en este navegador. El archivo no se sube a ningún lado.",
-              en: "Its SHA-256 fingerprint is computed in this browser. The file is not uploaded anywhere.",
-              pt: "A impressão digital SHA-256 é calculada neste navegador. O arquivo não é enviado a lugar nenhum.",
-              fr: "Son empreinte SHA-256 est calculée dans ce navigateur. Le fichier n'est envoyé nulle part.",
-              it: "La sua impronta SHA-256 viene calcolata in questo browser. Il file non viene caricato da nessuna parte.",
+              es: "Se muestra y se calcula su huella SHA-256 en este navegador. El archivo no se sube a ningún lado.",
+              en: "It is shown and its SHA-256 fingerprint is computed in this browser. The file is not uploaded anywhere.",
+              pt: "O arquivo é mostrado e sua impressão digital SHA-256 é calculada neste navegador. Ele não é enviado a lugar nenhum.",
+              fr: "Il est affiché et son empreinte SHA-256 est calculée dans ce navigateur. Le fichier n'est envoyé nulle part.",
+              it: "Viene mostrato e la sua impronta SHA-256 viene calcolata in questo browser. Il file non viene caricato da nessuna parte.",
             })}
           >
             {(id, describedBy) => (
@@ -318,6 +324,7 @@ export function CreateAgreement({
               <code>{draft.invoice.sha256}</code>
             </p>
           )}
+          {draft.invoice !== null && invoicePdf !== null && <InvoicePreview invoice={draft.invoice} pdf={invoicePdf} />}
 
           <fieldset className="parties">
             <legend>{t({
