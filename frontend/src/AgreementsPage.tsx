@@ -11,10 +11,10 @@ import { Hero } from "./Hero";
 import type { CofiDeployment } from "./deployment";
 import type { Organization } from "./organizations";
 import { ownOrganization, ownTreasuryEntry } from "./ownTreasuries";
-import { decodeRequest } from "./multisig";
-import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs, partyLetter } from "./protocol/agreements";
+import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs } from "./protocol/agreements";
 import { useAgreements, useNow, useProtocolParams } from "./useCofi";
 import { hashOf, type View, viewOf } from "./routes";
+import { SignRequest } from "./SignRequest";
 import { TreasuriesPage } from "./TreasuriesPage";
 import { useOwnTreasuries } from "./useOwnTreasuries";
 import { useTreasuries } from "./useWallet";
@@ -36,7 +36,7 @@ function smoothly(change: () => void): void {
 }
 
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
-function useView(): [View, (view: View) => void] {
+function useView(): [View, (view: View) => void, (view: View) => void] {
   const [view, setView] = useState<View>(() => viewOf(window.location.hash));
   const current = useRef(view);
   current.current = view;
@@ -70,7 +70,12 @@ function useView(): [View, (view: View) => void] {
       window.scrollTo({ top: 0, behavior: "instant" });
     });
   };
-  return [view, go];
+  // The same screen with a newer address: no transition, no step to go back to.
+  const replace = (next: View) => {
+    window.history.replaceState(null, "", hashOf(next));
+    setView(next);
+  };
+  return [view, go, replace];
 }
 
 /**
@@ -102,7 +107,7 @@ export function AgreementsPage({
   /** Shown above every screen, and below the opening on the list (the connected wallet's roles). */
   aside?: ReactNode;
 }) {
-  const [view, go] = useView();
+  const [view, go, replace] = useView();
   const [justOpened, setJustOpened] = useState<JustOpened | null>(null);
   const agreements = useAgreements(fetcher, script, providerName);
   const params = useProtocolParams(fetcher, demoDeployment.settings, providerName);
@@ -224,10 +229,22 @@ export function AgreementsPage({
 
   if (view.kind === "sign") {
     return withAside(
-      <SigningRequestPlaceholder
+      <SignRequest
         payload={view.payload}
+        list={agreements.state}
+        deployment={deployment}
+        script={script}
+        fetcher={fetcher}
+        provider={provider}
+        settings={settings}
+        providerName={providerName}
+        network={network}
+        wallet={wallet}
+        now={now}
+        onReplace={(payload) => replace({ kind: "sign", payload })}
         onOpen={(agreementId) => go({ kind: "detail", agreementId })}
         onBack={() => go({ kind: "list" })}
+        onChanged={agreements.refresh}
       />,
     );
   }
@@ -251,76 +268,5 @@ export function AgreementsPage({
         now={now}
       />
     </>
-  );
-}
-
-/**
- * `#/firmar/<payload>`: a deposit a treasury member signed for co-signers.
- * The co-signer's screen (review against the chain, sign, pass on) is still
- * to come; for now it names the agreement the request is about.
- */
-function SigningRequestPlaceholder({
-  payload,
-  onOpen,
-  onBack,
-}: {
-  payload: string;
-  onOpen: (agreementId: string) => void;
-  onBack: () => void;
-}) {
-  const request = useMemo(() => {
-    try {
-      return decodeRequest(payload);
-    } catch {
-      return null;
-    }
-  }, [payload]);
-  return (
-    <section className="panel" aria-labelledby="sign-title">
-      <h1 id="sign-title">{t({
-        es: "Pedido de firma",
-        en: "Signing request",
-        pt: "Pedido de assinatura",
-        fr: "Demande de signature",
-        it: "Richiesta di firma",
-      })}</h1>
-      {request === null ? (
-        <p className="notice notice-error">{t({
-          es: "Este link está incompleto o dañado. Pedile a quien te lo mandó que lo copie de nuevo.",
-          en: "This link is incomplete or damaged. Ask whoever sent it to copy it again.",
-          pt: "Este link está incompleto ou danificado. Peça a quem o enviou que o copie de novo.",
-          fr: "Ce lien est incomplet ou endommagé. Demandez à la personne qui l'a envoyé de le copier à nouveau.",
-          it: "Questo link è incompleto o danneggiato. Chiedi a chi l'ha mandato di copiarlo di nuovo.",
-        })}</p>
-      ) : (
-        <>
-          <p>{t({
-            es: `Es la reserva de la parte ${partyLetter(request.partyIx)} del acuerdo #${request.agreementId.slice(0, 8)}, que necesita ${request.threshold} firmas. La pantalla para revisarla y firmarla todavía no está disponible.`,
-            en: `It is the reserve of party ${partyLetter(request.partyIx)} of agreement #${request.agreementId.slice(0, 8)}, which needs ${request.threshold} signatures. The screen to review and sign it is not available yet.`,
-            pt: `É a reserva da parte ${partyLetter(request.partyIx)} do acordo #${request.agreementId.slice(0, 8)}, que precisa de ${request.threshold} assinaturas. A tela para revisá-la e assiná-la ainda não está disponível.`,
-            fr: `C'est la réserve de la partie ${partyLetter(request.partyIx)} de l'accord #${request.agreementId.slice(0, 8)}, qui exige ${request.threshold} signatures. L'écran pour la vérifier et la signer n'est pas encore disponible.`,
-            it: `È la riserva della parte ${partyLetter(request.partyIx)} dell'accordo #${request.agreementId.slice(0, 8)}, che richiede ${request.threshold} firme. La schermata per verificarla e firmarla non è ancora disponibile.`,
-          })}</p>
-          <button type="button" className="button" onClick={() => onOpen(request.agreementId)}>
-            {t({
-              es: "Ver el acuerdo",
-              en: "See the agreement",
-              pt: "Ver o acordo",
-              fr: "Voir l'accord",
-              it: "Vedi l'accordo",
-            })}
-          </button>
-        </>
-      )}
-      <button type="button" className="button" onClick={onBack}>
-        {t({
-          es: "Volver a la lista",
-          en: "Back to the list",
-          pt: "Voltar à lista",
-          fr: "Retour à la liste",
-          it: "Torna all'elenco",
-        })}
-      </button>
-    </section>
   );
 }

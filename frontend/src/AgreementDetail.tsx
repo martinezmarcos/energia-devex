@@ -45,7 +45,7 @@ import { dateFormat, t } from "./i18n";
 import { InvoiceCheck } from "./InvoiceCheck";
 import { downloadCsv, receiptCsv, receiptFileName } from "./reconcile";
 
-const formatDate = { format: (time: number) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(time) };
+export const formatDate = { format: (time: number) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(time) };
 
 const bech32 = (address: AgreementDatum["supplier"]): string => {
   try {
@@ -781,7 +781,7 @@ function PartyRowView({
 }
 
 /** A key hash as the screen shows it, there being no names: "1a2b3c4d…9f0e". */
-const shortKey = (keyHash: string) => `${keyHash.slice(0, 8)}…${keyHash.slice(-4)}`;
+export const shortKey = (keyHash: string) => `${keyHash.slice(0, 8)}…${keyHash.slice(-4)}`;
 
 /** localStorage, or a store that keeps nothing where the browser refuses it. */
 function browserStorage(): PendingStorage {
@@ -935,25 +935,7 @@ function MultisigReserve({
               it: `Hai firmato la riserva di ${formatAmount(party.deposit, info)}. Non è stato ancora inviato nulla: parte quando firma l'ultimo. Passa questo link a chi deve ancora firmare.`,
             })}
           </p>
-          <div className="multisig-link">
-            <label className="visually-hidden" htmlFor={`${titleId}-link`}>
-              {t({
-                es: "Link para firmar",
-                en: "Link to sign",
-                pt: "Link para assinar",
-                fr: "Lien pour signer",
-                it: "Link per firmare",
-              })}
-            </label>
-            <input
-              id={`${titleId}-link`}
-              className="input input-mono"
-              readOnly
-              value={signingUrl(window.location, pending!.payload)}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-            <CopyLinkButton text={signingUrl(window.location, pending!.payload)} />
-          </div>
+          <SigningLink id={`${titleId}-link`} url={signingUrl(window.location, pending!.payload)} />
           <p>
             <strong>
               {t({
@@ -1090,6 +1072,31 @@ function MultisigReserve({
         </p>
       )}
     </section>
+  );
+}
+
+/** A signing link to copy: the whole of it, with its button. */
+export function SigningLink({ id, url }: { id: string; url: string }) {
+  return (
+    <div className="multisig-link">
+      <label className="visually-hidden" htmlFor={id}>
+        {t({
+          es: "Link para firmar",
+          en: "Link to sign",
+          pt: "Link para assinar",
+          fr: "Lien pour signer",
+          it: "Link per firmare",
+        })}
+      </label>
+      <input
+        id={id}
+        className="input input-mono"
+        readOnly
+        value={url}
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <CopyLinkButton text={url} />
+    </div>
   );
 }
 

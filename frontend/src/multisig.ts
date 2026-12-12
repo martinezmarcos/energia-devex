@@ -164,6 +164,26 @@ export function spendsOutput(txCbor: string, ref: { txHash: string; outputIndex:
     .some((i) => refKey(i.transactionId().toString(), i.index()) === want);
 }
 
+export type OutRef = { txHash: string; outputIndex: number };
+
+/** Every output the transaction names: the ones it spends, its collateral and the ones it only reads. */
+export function outRefsOf(txCbor: string): { inputs: OutRef[]; collateral: OutRef[]; references: OutRef[] } {
+  const body = readTx(txCbor).tx.body();
+  const refs = (set: ReturnType<typeof body.inputs> | undefined): OutRef[] =>
+    (set?.values() ?? []).map((i) => ({
+      txHash: i.transactionId().toString().toLowerCase(),
+      outputIndex: Number(i.index()),
+    }));
+  return { inputs: refs(body.inputs()), collateral: refs(body.collateral()), references: refs(body.referenceInputs()) };
+}
+
+/** The Plutus V3 scripts in the witness set, as hex. They mean nothing until their hash is checked. */
+export function plutusV3ScriptsOf(txCbor: string): string[] {
+  return (readTx(txCbor).tx.witnessSet().plutusV3Scripts()?.values() ?? []).map((s) =>
+    s.rawBytes().toString().toLowerCase(),
+  );
+}
+
 function requiredSigners(tx: Transaction): string[] {
   return (tx.body().requiredSigners()?.values() ?? []).map((h) => h.value().toLowerCase());
 }

@@ -1,4 +1,4 @@
-import type { BuiltTx } from "@meshsdk/core";
+import type { BuiltTx, ISubmitter } from "@meshsdk/core";
 
 // Sending a built transaction with the connected wallet: the last part of every
 // action the screens take. Apart from ./cofiActions.ts so that the treasury
@@ -14,4 +14,13 @@ export async function signAndSend(built: BuiltTx, onPhase: (phase: Phase) => voi
   onPhase("sending");
   await built.submit();
   return built.txHash;
+}
+
+/**
+ * Send a transaction that already holds every signature it needs, byte for
+ * byte, through the provider that `BuiltTx.submit` uses. For one signed among
+ * several people (./multisigReview.ts), which is no longer a `BuiltTx`.
+ */
+export async function submitSigned(submitter: Pick<ISubmitter, "submitTx">, tx: string): Promise<void> {
+  await submitter.submitTx(tx);
 }
