@@ -21,10 +21,13 @@ export function httpStatus(error: unknown): number | undefined {
 }
 
 const unread = () =>
-  t(
-    "El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.",
-    "The provider did not return the address's UTxOs. The app tries again by itself.",
-  );
+  t({
+    es: "El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.",
+    en: "The provider did not return the address's UTxOs. The app tries again by itself.",
+    pt: "O provedor não devolveu os UTxOs do endereço. O app tenta de novo sozinho.",
+    fr: "Le fournisseur n'a pas renvoyé les UTxO de l'adresse. L'application réessaie toute seule.",
+    it: "Il provider non ha restituito gli UTxO dell'indirizzo. L'app riprova da sola.",
+  });
 
 type KoiosUtxo = { asset_list?: { policy_id?: unknown; asset_name?: unknown }[] | null };
 
@@ -81,10 +84,13 @@ export async function readProtocolParams(
   const utxo = await findSettingsUtxo(fetcher as IFetcher, settings);
   if (utxo === undefined) {
     throw new Error(
-      t(
-        "No se encontró el Settings del protocolo en la red. ¿Corrió el despliegue?",
-        "The protocol's Settings was not found on the network. Did the deployment run?",
-      ),
+      t({
+        es: "No se encontró el Settings del protocolo en la red. ¿Corrió el despliegue?",
+        en: "The protocol's Settings was not found on the network. Did the deployment run?",
+        pt: "O Settings do protocolo não foi encontrado na rede. A implantação foi feita?",
+        fr: "Le Settings du protocole est introuvable sur le réseau. Le déploiement a-t-il eu lieu ?",
+        it: "Il Settings del protocollo non è stato trovato sulla rete. Il deployment è stato eseguito?",
+      }),
     );
   }
   return decodeCofiSettings(utxo.output.plutusData!);
@@ -108,46 +114,91 @@ export function explorerTxUrl(network: Network, txHash: string): string {
 export type TxErrorContext = { failed: string; lowFunds: string };
 
 const opening = (): TxErrorContext => ({
-  failed: t("No se pudo crear el acuerdo", "The agreement could not be created"),
-  lowFunds: t(
-    "La wallet no tiene ADA suficiente para abrir el acuerdo: la transacción bloquea unos ADA que vuelven al liquidar o devolver, más la comisión de la red.",
-    "The wallet does not have enough ADA to open the agreement: the transaction locks some ADA, which come back on settling or refunding, plus the network fee.",
-  ),
+  failed: t({
+    es: "No se pudo crear el acuerdo",
+    en: "The agreement could not be created",
+    pt: "Não foi possível criar o acordo",
+    fr: "Impossible de créer l'accord",
+    it: "Impossibile creare l'accordo",
+  }),
+  lowFunds: t({
+    es: "La wallet no tiene ADA suficiente para abrir el acuerdo: la transacción bloquea unos ADA que vuelven al liquidar o devolver, más la comisión de la red.",
+    en: "The wallet does not have enough ADA to open the agreement: the transaction locks some ADA, which come back on settling or refunding, plus the network fee.",
+    pt: "A carteira não tem ADA suficiente para abrir o acordo: a transação bloqueia alguns ADA, que voltam ao liquidar ou devolver, mais a taxa da rede.",
+    fr: "Le portefeuille n'a pas assez d'ADA pour ouvrir l'accord : la transaction bloque quelques ADA, rendus au règlement ou au remboursement, plus les frais de réseau.",
+    it: "Il wallet non ha abbastanza ADA per aprire l'accordo: la transazione blocca alcuni ADA, che tornano alla liquidazione o al rimborso, più la commissione di rete.",
+  }),
 });
 
 export function describeTxError(error: unknown, walletName: string, context: TxErrorContext = opening()): string {
   const code = (error as { code?: unknown } | null)?.code;
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   if (code === "SIGN_DECLINED" || code === 2 || /declin|user.*(reject|cancel)/i.test(message)) {
-    return t(`${walletName} no firmó la transacción. No se envió nada.`, `${walletName} did not sign the transaction. Nothing was sent.`);
+    return t({
+      es: `${walletName} no firmó la transacción. No se envió nada.`,
+      en: `${walletName} did not sign the transaction. Nothing was sent.`,
+      pt: `${walletName} não assinou a transação. Nada foi enviado.`,
+      fr: `${walletName} n'a pas signé la transaction. Rien n'a été envoyé.`,
+      it: `${walletName} non ha firmato la transazione. Non è stato inviato nulla.`,
+    });
   }
   if (code === "INSUFFICIENT_FUNDS" || code === "INSUFFICIENT_COLLATERAL" || /insufficient|not enough/i.test(message)) {
     return context.lowFunds;
   }
   if (code === "NETWORK_MISMATCH") {
-    return t(`${walletName} está en otra red. Cambiala a la red de la app.`, `${walletName} is on another network. Switch it to the app's.`);
+    return t({
+      es: `${walletName} está en otra red. Cambiala a la red de la app.`,
+      en: `${walletName} is on another network. Switch it to the app's.`,
+      pt: `${walletName} está em outra rede. Mude para a rede do app.`,
+      fr: `${walletName} est sur un autre réseau. Passez-le sur celui de l'application.`,
+      it: `${walletName} è su un'altra rete. Passalo a quella dell'app.`,
+    });
   }
   if (code === "SCRIPT_FAILED" || code === "EVALUATION_FAILED" || code === "SCRIPT") {
-    return t(`El contrato rechazó la transacción antes de firmarla: ${message}`, `The contract rejected the transaction before signing: ${message}`);
+    return t({
+      es: `El contrato rechazó la transacción antes de firmarla: ${message}`,
+      en: `The contract rejected the transaction before signing: ${message}`,
+      pt: `O contrato rejeitou a transação antes da assinatura: ${message}`,
+      fr: `Le contrat a rejeté la transaction avant la signature : ${message}`,
+      it: `Il contratto ha rifiutato la transazione prima della firma: ${message}`,
+    });
   }
   if (code === "SUBMIT_FAILED" || code === "REJECTED") {
-    return t(`La red rechazó la transacción: ${message}`, `The network rejected the transaction: ${message}`);
+    return t({
+      es: `La red rechazó la transacción: ${message}`,
+      en: `The network rejected the transaction: ${message}`,
+      pt: `A rede rejeitou a transação: ${message}`,
+      fr: `Le réseau a rejeté la transaction : ${message}`,
+      it: `La rete ha rifiutato la transazione: ${message}`,
+    });
   }
   if (/No UTxOs found/i.test(message)) {
-    return t(
-      "La wallet no tiene fondos en esta red. Cargale ADA de prueba desde el faucet.",
-      "The wallet has no funds on this network. Top it up with test ADA from the faucet.",
-    );
+    return t({
+      es: "La wallet no tiene fondos en esta red. Cargale ADA de prueba desde el faucet.",
+      en: "The wallet has no funds on this network. Top it up with test ADA from the faucet.",
+      pt: "A carteira não tem fundos nesta rede. Coloque ADA de teste pelo faucet.",
+      fr: "Le portefeuille n'a pas de fonds sur ce réseau. Alimentez-le en ADA de test via le faucet.",
+      it: "Il wallet non ha fondi su questa rete. Ricaricalo con ADA di test dal faucet.",
+    });
   }
   const status = httpStatus(error);
   if (status === 429) {
-    return t(
-      "El proveedor limitó los pedidos por un rato (HTTP 429). Esperá un minuto y probá de nuevo.",
-      "The provider is limiting requests for a while (HTTP 429). Wait a minute and try again.",
-    );
+    return t({
+      es: "El proveedor limitó los pedidos por un rato (HTTP 429). Esperá un minuto y probá de nuevo.",
+      en: "The provider is limiting requests for a while (HTTP 429). Wait a minute and try again.",
+      pt: "O provedor limitou as requisições por um tempo (HTTP 429). Espere um minuto e tente de novo.",
+      fr: "Le fournisseur limite les requêtes pour un moment (HTTP 429). Attendez une minute et réessayez.",
+      it: "Il provider sta limitando le richieste per un po' (HTTP 429). Aspetta un minuto e riprova.",
+    });
   }
   if (status !== undefined) {
-    return t(`El proveedor respondió con un error (HTTP ${status}). Probá de nuevo.`, `The provider answered with an error (HTTP ${status}). Try again.`);
+    return t({
+      es: `El proveedor respondió con un error (HTTP ${status}). Probá de nuevo.`,
+      en: `The provider answered with an error (HTTP ${status}). Try again.`,
+      pt: `O provedor respondeu com um erro (HTTP ${status}). Tente de novo.`,
+      fr: `Le fournisseur a répondu par une erreur (HTTP ${status}). Réessayez.`,
+      it: `Il provider ha risposto con un errore (HTTP ${status}). Riprova.`,
+    });
   }
   return message === "" ? `${context.failed}.` : `${context.failed}: ${message}`;
 }

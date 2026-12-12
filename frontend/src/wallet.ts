@@ -99,15 +99,21 @@ export function walletErrorCode(error: unknown): number | undefined {
 
 export function describeWalletError(error: unknown, walletName: string): string {
   if (walletErrorCode(error) === REFUSED) {
-    return t(
-      `${walletName} no autorizó la conexión. Volvé a conectar y aprobala en la wallet.`,
-      `${walletName} did not authorise the connection. Connect again and approve it in the wallet.`,
-    );
+    return t({
+      es: `${walletName} no autorizó la conexión. Volvé a conectar y aprobala en la wallet.`,
+      en: `${walletName} did not authorise the connection. Connect again and approve it in the wallet.`,
+      pt: `${walletName} não autorizou a conexão. Conecte de novo e aprove na carteira.`,
+      fr: `${walletName} n'a pas autorisé la connexion. Reconnectez-vous et approuvez-la dans le portefeuille.`,
+      it: `${walletName} non ha autorizzato la connessione. Ricollegati e approvala nel wallet.`,
+    });
   }
-  return t(
-    `No se pudo conectar con ${walletName}. Abrila, desbloqueala, revisá que tenga una cuenta y probá de nuevo.`,
-    `Could not connect to ${walletName}. Open it, unlock it, check it has an account and try again.`,
-  );
+  return t({
+    es: `No se pudo conectar con ${walletName}. Abrila, desbloqueala, revisá que tenga una cuenta y probá de nuevo.`,
+    en: `Could not connect to ${walletName}. Open it, unlock it, check it has an account and try again.`,
+    pt: `Não foi possível conectar com ${walletName}. Abra, desbloqueie, confira se tem uma conta e tente de novo.`,
+    fr: `Impossible de se connecter à ${walletName}. Ouvrez-le, déverrouillez-le, vérifiez qu'il a un compte et réessayez.`,
+    it: `Impossibile collegarsi a ${walletName}. Aprilo, sbloccalo, controlla che abbia un account e riprova.`,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +206,13 @@ export class WalletStore {
           this.browser.remembered.set(null);
           this.set({
             kind: "disconnected",
-            error: t(`Cambiaste de cuenta en ${wallet.name}. Conectala de nuevo.`, `You switched accounts in ${wallet.name}. Connect it again.`),
+            error: t({
+              es: `Cambiaste de cuenta en ${wallet.name}. Conectala de nuevo.`,
+              en: `You switched accounts in ${wallet.name}. Connect it again.`,
+              pt: `Você trocou de conta em ${wallet.name}. Conecte de novo.`,
+              fr: `Vous avez changé de compte dans ${wallet.name}. Reconnectez-le.`,
+              it: `Hai cambiato account in ${wallet.name}. Ricollegalo.`,
+            }),
           });
         }
       } else if (this.state.kind === "connected") {

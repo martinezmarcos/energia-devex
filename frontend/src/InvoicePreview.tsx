@@ -35,11 +35,29 @@ export function InvoicePreview({ invoice, pdf }: { invoice: HashedInvoice; pdf: 
         </span>
         {inline && (
           <button type="button" className="link-button" aria-expanded={shown} onClick={() => setShown((s) => !s)}>
-            {shown ? t("Ocultar", "Hide") : t("Ver factura", "Show invoice")}
+            {shown ? t({
+              es: "Ocultar",
+              en: "Hide",
+              pt: "Ocultar",
+              fr: "Masquer",
+              it: "Nascondi",
+            }) : t({
+              es: "Ver factura",
+              en: "Show invoice",
+              pt: "Ver fatura",
+              fr: "Voir la facture",
+              it: "Vedi fattura",
+            })}
           </button>
         )}
         <a className="invoice-preview-open" href={url} target="_blank" rel="noopener noreferrer">
-          {t("Abrir en otra pestaña", "Open in a new tab")}
+          {t({
+            es: "Abrir en otra pestaña",
+            en: "Open in a new tab",
+            pt: "Abrir em outra aba",
+            fr: "Ouvrir dans un nouvel onglet",
+            it: "Apri in un'altra scheda",
+          })}
         </a>
       </figcaption>
       {inline ? (
@@ -47,12 +65,24 @@ export function InvoicePreview({ invoice, pdf }: { invoice: HashedInvoice; pdf: 
           <iframe
             className="invoice-preview-frame"
             src={`${url}#view=FitH&navpanes=0`}
-            title={t(`Vista previa de ${invoice.name}`, `Preview of ${invoice.name}`)}
+            title={t({
+              es: `Vista previa de ${invoice.name}`,
+              en: `Preview of ${invoice.name}`,
+              pt: `Pré-visualização de ${invoice.name}`,
+              fr: `Aperçu de ${invoice.name}`,
+              it: `Anteprima di ${invoice.name}`,
+            })}
           />
         )
       ) : (
         <p className="invoice-preview-note">
-          {t("Este navegador no muestra PDFs dentro de la página.", "This browser does not show PDFs inside the page.")}
+          {t({
+            es: "Este navegador no muestra PDFs dentro de la página.",
+            en: "This browser does not show PDFs inside the page.",
+            pt: "Este navegador não mostra PDFs dentro da página.",
+            fr: "Ce navigateur n'affiche pas les PDF dans la page.",
+            it: "Questo browser non mostra i PDF all'interno della pagina.",
+          })}
         </p>
       )}
     </figure>

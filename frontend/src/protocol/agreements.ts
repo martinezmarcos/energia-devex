@@ -233,16 +233,40 @@ export function agreementStatus(
 /** Each state's label, in the current language (read when shown). */
 export const STATE_LABELS: Record<AgreementState, string> = {
   get open() {
-    return t("Abierto", "Open");
+    return t({
+      es: "Abierto",
+      en: "Open",
+      pt: "Aberto",
+      fr: "Ouvert",
+      it: "Aperto",
+    });
   },
   get partial() {
-    return t("Parcial", "Partial");
+    return t({
+      es: "Parcial",
+      en: "Partial",
+      pt: "Parcial",
+      fr: "Partiel",
+      it: "Parziale",
+    });
   },
   get ready() {
-    return t("Listo", "Ready");
+    return t({
+      es: "Listo",
+      en: "Ready",
+      pt: "Pronto",
+      fr: "Prêt",
+      it: "Pronto",
+    });
   },
   get expired() {
-    return t("Vencido", "Expired");
+    return t({
+      es: "Vencido",
+      en: "Expired",
+      pt: "Vencido",
+      fr: "Échu",
+      it: "Scaduto",
+    });
   },
 };
 

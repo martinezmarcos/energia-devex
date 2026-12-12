@@ -31,12 +31,30 @@ export type HashedInvoice = { name: string; size: number; sha256: string };
 export async function readInvoice(
   file: Pick<File, "name" | "size" | "arrayBuffer">,
 ): Promise<{ invoice: HashedInvoice; pdf: Blob }> {
-  if (file.size === 0) throw new Error(t("El archivo está vacío.", "The file is empty."));
+  if (file.size === 0) throw new Error(t({
+    es: "El archivo está vacío.",
+    en: "The file is empty.",
+    pt: "O arquivo está vazio.",
+    fr: "Le fichier est vide.",
+    it: "Il file è vuoto.",
+  }));
   if (file.size > MAX_INVOICE_BYTES) {
-    throw new Error(t("El archivo pesa más de 20 MB: no parece una factura.", "The file is over 20 MB: it does not look like an invoice."));
+    throw new Error(t({
+      es: "El archivo pesa más de 20 MB: no parece una factura.",
+      en: "The file is over 20 MB: it does not look like an invoice.",
+      pt: "O arquivo tem mais de 20 MB: não parece uma fatura.",
+      fr: "Le fichier dépasse 20 Mo : ce n'est sans doute pas une facture.",
+      it: "Il file supera i 20 MB: non sembra una fattura.",
+    }));
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!looksLikePdf(bytes)) throw new Error(t("El archivo no es un PDF.", "The file is not a PDF."));
+  if (!looksLikePdf(bytes)) throw new Error(t({
+    es: "El archivo no es un PDF.",
+    en: "The file is not a PDF.",
+    pt: "O arquivo não é um PDF.",
+    fr: "Le fichier n'est pas un PDF.",
+    it: "Il file non è un PDF.",
+  }));
   return {
     invoice: { name: file.name, size: file.size, sha256: await sha256Hex(bytes) },
     pdf: new Blob([bytes], { type: "application/pdf" }),

@@ -38,10 +38,13 @@ async function waitFor(check: () => Promise<boolean>, waiting: Waiting): Promise
     if (await check().catch(() => false)) return;
     if (Date.now() >= deadline) {
       throw new Error(
-        t(
-          "La red todavía no confirmó el paso anterior. Tu tesorería quedó guardada: continuala en un rato desde esta lista.",
-          "The network has not confirmed the previous step yet. Your treasury is saved: continue it from this list in a while.",
-        ),
+        t({
+          es: "La red todavía no confirmó el paso anterior. Tu tesorería quedó guardada: continuala en un rato desde esta lista.",
+          en: "The network has not confirmed the previous step yet. Your treasury is saved: continue it from this list in a while.",
+          pt: "A rede ainda não confirmou a etapa anterior. Sua tesouraria ficou salva: continue daqui a pouco a partir desta lista.",
+          fr: "Le réseau n'a pas encore confirmé l'étape précédente. Votre trésorerie est enregistrée : reprenez-la dans un moment depuis cette liste.",
+          it: "La rete non ha ancora confermato il passaggio precedente. La tua tesoreria è salvata: riprendila tra poco da questo elenco.",
+        }),
       );
     }
     await sleep(waiting.everyMs);
@@ -140,8 +143,20 @@ export async function fundTreasury(
   waiting: Waiting = WAITING,
 ): Promise<string> {
   const deployment = record.wallet;
-  if (deployment === undefined) throw new Error(t("Esta tesorería todavía no tiene su wallet.", "This treasury does not have its wallet yet."));
-  if (lovelace <= 0n) throw new Error(t("El monto tiene que ser mayor que cero.", "The amount has to be more than zero."));
+  if (deployment === undefined) throw new Error(t({
+    es: "Esta tesorería todavía no tiene su wallet.",
+    en: "This treasury does not have its wallet yet.",
+    pt: "Esta tesouraria ainda não tem sua carteira.",
+    fr: "Cette trésorerie n'a pas encore son portefeuille.",
+    it: "Questa tesoreria non ha ancora il suo wallet.",
+  }));
+  if (lovelace <= 0n) throw new Error(t({
+    es: "El monto tiene que ser mayor que cero.",
+    en: "The amount has to be more than zero.",
+    pt: "O valor tem que ser maior que zero.",
+    fr: "Le montant doit être supérieur à zéro.",
+    it: "L'importo deve essere maggiore di zero.",
+  }));
   const org = new OrgWallet({ ...ctx, deployment });
   // A resumed record: its wallet may still be on its way.
   if ((await org.fetch().catch(() => undefined)) === undefined) {

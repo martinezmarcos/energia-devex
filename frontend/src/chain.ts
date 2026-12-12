@@ -38,10 +38,13 @@ const num = (value: unknown, what: string): number => {
   const n = typeof value === "string" ? Number(value) : value;
   if (typeof n !== "number" || !Number.isFinite(n)) {
     throw new UnexpectedAnswer(
-      t(
-        `Respuesta inesperada del proveedor: ${what} = ${JSON.stringify(value)}`,
-        `Unexpected answer from the provider: ${what} = ${JSON.stringify(value)}`,
-      ),
+      t({
+        es: `Respuesta inesperada del proveedor: ${what} = ${JSON.stringify(value)}`,
+        en: `Unexpected answer from the provider: ${what} = ${JSON.stringify(value)}`,
+        pt: `Resposta inesperada do provedor: ${what} = ${JSON.stringify(value)}`,
+        fr: `Réponse inattendue du fournisseur : ${what} = ${JSON.stringify(value)}`,
+        it: `Risposta inattesa dal provider: ${what} = ${JSON.stringify(value)}`,
+      }),
     );
   }
   return n;
@@ -129,23 +132,38 @@ export async function knowsAnyTx(
 export function describeChainError(error: unknown, providerName: string): string {
   const status = httpStatus(error);
   if (status === 401 || status === 403) {
-    return t(
-      `${providerName} rechazó la clave (HTTP ${status}). Revisá que sea de la red configurada y que esté completa.`,
-      `${providerName} refused the key (HTTP ${status}). Check that it is for the configured network and complete.`,
-    );
+    return t({
+      es: `${providerName} rechazó la clave (HTTP ${status}). Revisá que sea de la red configurada y que esté completa.`,
+      en: `${providerName} refused the key (HTTP ${status}). Check that it is for the configured network and complete.`,
+      pt: `${providerName} recusou a chave (HTTP ${status}). Confira se ela é da rede configurada e se está completa.`,
+      fr: `${providerName} a refusé la clé (HTTP ${status}). Vérifiez qu'elle correspond au réseau configuré et qu'elle est complète.`,
+      it: `${providerName} ha rifiutato la chiave (HTTP ${status}). Controlla che sia della rete configurata e che sia completa.`,
+    });
   }
   if (status === 429) {
-    return t(
-      `${providerName} limitó los pedidos por un rato (HTTP 429). La app vuelve a probar sola.`,
-      `${providerName} is limiting requests for a while (HTTP 429). The app tries again by itself.`,
-    );
+    return t({
+      es: `${providerName} limitó los pedidos por un rato (HTTP 429). La app vuelve a probar sola.`,
+      en: `${providerName} is limiting requests for a while (HTTP 429). The app tries again by itself.`,
+      pt: `${providerName} limitou as requisições por um tempo (HTTP 429). O app tenta de novo sozinho.`,
+      fr: `${providerName} limite les requêtes pour un moment (HTTP 429). L'application réessaie toute seule.`,
+      it: `${providerName} sta limitando le richieste per un po' (HTTP 429). L'app riprova da sola.`,
+    });
   }
   if (status !== undefined) {
-    return t(`${providerName} respondió con un error (HTTP ${status}).`, `${providerName} answered with an error (HTTP ${status}).`);
+    return t({
+      es: `${providerName} respondió con un error (HTTP ${status}).`,
+      en: `${providerName} answered with an error (HTTP ${status}).`,
+      pt: `${providerName} respondeu com um erro (HTTP ${status}).`,
+      fr: `${providerName} a répondu par une erreur (HTTP ${status}).`,
+      it: `${providerName} ha risposto con un errore (HTTP ${status}).`,
+    });
   }
   if (error instanceof UnexpectedAnswer) return error.message;
-  return t(
-    `No se pudo conectar con ${providerName}. Revisá la URL y la conexión a internet.`,
-    `Could not reach ${providerName}. Check the URL and the internet connection.`,
-  );
+  return t({
+    es: `No se pudo conectar con ${providerName}. Revisá la URL y la conexión a internet.`,
+    en: `Could not reach ${providerName}. Check the URL and the internet connection.`,
+    pt: `Não foi possível conectar com ${providerName}. Confira a URL e a conexão com a internet.`,
+    fr: `Impossible de joindre ${providerName}. Vérifiez l'URL et la connexion internet.`,
+    it: `Impossibile raggiungere ${providerName}. Controlla l'URL e la connessione a internet.`,
+  });
 }

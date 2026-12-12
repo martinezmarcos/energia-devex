@@ -1,6 +1,6 @@
 import type { TestToken } from "./deployment";
 import type { Currency } from "./protocol/plutus-data";
-import { lang, numberFormat } from "./i18n";
+import { decimalSeparator, numberFormat } from "./i18n";
 
 // Amounts as people type and read them, and as the chain holds them: a whole
 // number of the currency's smallest unit (lovelace for ADA).
@@ -50,6 +50,6 @@ export function formatAmount(quantity: bigint, info: Pick<CurrencyInfo, "label" 
   const scale = 10n ** BigInt(info.decimals);
   const whole = numberFormat({ useGrouping: true }).format(abs / scale);
   const fraction = info.decimals === 0 ? "" : (abs % scale).toString().padStart(info.decimals, "0").replace(/0+$/, "");
-  const point = lang() === "en" ? "." : ",";
+  const point = decimalSeparator();
   return `${negative ? "-" : ""}${whole}${fraction === "" ? "" : `${point}${fraction}`} ${info.label}`;
 }

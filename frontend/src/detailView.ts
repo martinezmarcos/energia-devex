@@ -17,8 +17,20 @@ import { t } from "./i18n";
 // the receipt once the agreement is closed. Pure.
 
 const treasuryNames = (): Record<string, string> => ({
-  sponsor: t("Patrocinador", "Sponsor"),
-  community: t("Comunidad", "Community"),
+  sponsor: t({
+    es: "Patrocinador",
+    en: "Sponsor",
+    pt: "Patrocinador",
+    fr: "Sponsor",
+    it: "Sponsor",
+  }),
+  community: t({
+    es: "Comunidad",
+    en: "Community",
+    pt: "Comunidade",
+    fr: "Communauté",
+    it: "Comunità",
+  }),
 });
 
 /** How the app names a treasury of the deployment. */
@@ -104,35 +116,62 @@ export function reserveAccess(
 ): ReserveAccess {
   const no = (reason: string): ReserveAccess => ({ ok: false, reason });
   if (keyHashes === null) {
-    return no(t("Conectá la wallet de un miembro de esta tesorería.", "Connect the wallet of a member of this treasury."));
+    return no(t({
+      es: "Conectá la wallet de un miembro de esta tesorería.",
+      en: "Connect the wallet of a member of this treasury.",
+      pt: "Conecte a carteira de um membro desta tesouraria.",
+      fr: "Connectez le portefeuille d'un membre de cette trésorerie.",
+      it: "Collega il wallet di un membro di questa tesoreria.",
+    }));
   }
   if (party.treasury?.wallet === undefined) {
     return no(
-      t(
-        "Esta tesorería no está en el despliegue: reservá desde su propia herramienta.",
-        "This treasury is not in the deployment: reserve from its own tool.",
-      ),
+      t({
+        es: "Esta tesorería no está en el despliegue: reservá desde su propia herramienta.",
+        en: "This treasury is not in the deployment: reserve from its own tool.",
+        pt: "Esta tesouraria não está na implantação: reserve pela ferramenta dela.",
+        fr: "Cette trésorerie ne figure pas dans le déploiement : réservez depuis son propre outil.",
+        it: "Questa tesoreria non è nel deployment: riserva dal suo strumento.",
+      }),
     );
   }
   if (rule === undefined || rule === "loading") {
-    return no(t("Verificando los miembros de la tesorería…", "Checking the treasury's members…"));
+    return no(t({
+      es: "Verificando los miembros de la tesorería…",
+      en: "Checking the treasury's members…",
+      pt: "Verificando os membros da tesouraria…",
+      fr: "Vérification des membres de la trésorerie…",
+      it: "Verifica dei membri della tesoreria…",
+    }));
   }
   if (rule === "unreadable") {
     return no(
-      t(
-        "No se pudo leer la tesorería en la red. La app vuelve a probar sola.",
-        "The treasury could not be read on the network. The app tries again by itself.",
-      ),
+      t({
+        es: "No se pudo leer la tesorería en la red. La app vuelve a probar sola.",
+        en: "The treasury could not be read on the network. The app tries again by itself.",
+        pt: "Não foi possível ler a tesouraria na rede. O app tenta de novo sozinho.",
+        fr: "Impossible de lire la trésorerie sur le réseau. L'application réessaie toute seule.",
+        it: "Impossibile leggere la tesoreria sulla rete. L'app riprova da sola.",
+      }),
     );
   }
   const signer = keyHashes.find((k) => rule.members.includes(k));
-  if (signer === undefined) return no(t("Tu wallet no es miembro de esta tesorería.", "Your wallet is not a member of this treasury."));
+  if (signer === undefined) return no(t({
+    es: "Tu wallet no es miembro de esta tesorería.",
+    en: "Your wallet is not a member of this treasury.",
+    pt: "Sua carteira não é membro desta tesouraria.",
+    fr: "Votre portefeuille n'est pas membre de cette trésorerie.",
+    it: "Il tuo wallet non è membro di questa tesoreria.",
+  }));
   if (rule.threshold > 1) {
     return no(
-      t(
-        `Esta tesorería pide ${rule.threshold} firmas; desde la app se firma con una sola.`,
-        `This treasury needs ${rule.threshold} signatures; the app signs with one only.`,
-      ),
+      t({
+        es: `Esta tesorería pide ${rule.threshold} firmas; desde la app se firma con una sola.`,
+        en: `This treasury needs ${rule.threshold} signatures; the app signs with one only.`,
+        pt: `Esta tesouraria pede ${rule.threshold} assinaturas; o app assina com uma só.`,
+        fr: `Cette trésorerie exige ${rule.threshold} signatures ; l'application ne signe qu'avec une seule.`,
+        it: `Questa tesoreria richiede ${rule.threshold} firme; l'app firma con una sola.`,
+      }),
     );
   }
   return { ok: true, signer };
@@ -198,14 +237,32 @@ export function receiptOf(history: AgreementHistory, networkId: number): Receipt
   const owed: Omit<ReceiptLine, "verified">[] =
     history.outcome === "paid"
       ? [
-          { label: t("Proveedor: total de la factura", "Supplier: invoice total"), address: terms.supplier, quantity: total },
-          ...(fee > 0n ? [{ label: t("Comisión del protocolo", "Protocol fee"), address: terms.feeAddress, quantity: fee }] : []),
+          { label: t({
+            es: "Proveedor: total de la factura",
+            en: "Supplier: invoice total",
+            pt: "Fornecedor: total da fatura",
+            fr: "Fournisseur : total de la facture",
+            it: "Fornitore: totale della fattura",
+          }), address: terms.supplier, quantity: total },
+          ...(fee > 0n ? [{ label: t({
+            es: "Comisión del protocolo",
+            en: "Protocol fee",
+            pt: "Taxa do protocolo",
+            fr: "Commission du protocole",
+            it: "Commissione del protocollo",
+          }), address: terms.feeAddress, quantity: fee }] : []),
         ]
       : terms.parties.flatMap((p, i) =>
           p.deposited
             ? [
                 {
-                  label: t(`Devolución a la parte ${partyLetter(i)}`, `Refund to party ${partyLetter(i)}`),
+                  label: t({
+                    es: `Devolución a la parte ${partyLetter(i)}`,
+                    en: `Refund to party ${partyLetter(i)}`,
+                    pt: `Devolução à parte ${partyLetter(i)}`,
+                    fr: `Remboursement à la partie ${partyLetter(i)}`,
+                    it: `Rimborso alla parte ${partyLetter(i)}`,
+                  }),
                   address: p.refundTo,
                   quantity: p.amount + p.fee,
                   fee: p.fee,
