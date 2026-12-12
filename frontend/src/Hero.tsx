@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { currencyInfo, formatAmount } from "./amounts";
 import type { DemoTreasury, TestToken } from "./deployment";
 import { agreementView, formatCountdown } from "./detailView";
@@ -32,7 +33,7 @@ export function Hero({
   const agreements = reading.kind === "ok" ? reading.value : [];
   const figures = reading.kind === "ok" ? heroFigures(agreements, now) : null;
   const featured = featuredAgreement(agreements, now);
-  const shown = (value: number | bigint | undefined) => (value === undefined ? "–" : whole.format(value));
+  const stepsRef = useInView<HTMLOListElement>();
 
   return (
     <>
@@ -68,19 +69,19 @@ export function Hero({
       <dl className="figures" aria-live="polite" aria-busy={figures === null}>
         <div>
           <dt>Acuerdos vivos</dt>
-          <dd>{shown(figures?.live)}</dd>
+          <dd><Counted value={figures?.live} /></dd>
         </div>
         <div>
           <dt>ADA en facturas abiertas</dt>
-          <dd>{shown(figures?.invoiced)}</dd>
+          <dd><Counted value={figures?.invoiced} /></dd>
         </div>
         <div>
           <dt>ADA ya reservados</dt>
-          <dd>{shown(figures?.reserved)}</dd>
+          <dd><Counted value={figures?.reserved} /></dd>
         </div>
         <div>
           <dt>Listos para pagar</dt>
-          <dd>{shown(figures?.ready)}</dd>
+          <dd><Counted value={figures?.ready} /></dd>
         </div>
       </dl>
 
@@ -88,7 +89,7 @@ export function Hero({
         <h2 id="how-title" className="visually-hidden">
           Cómo funciona
         </h2>
-        <ol className="how">
+        <ol className="how" ref={stepsRef}>
           <li>
             <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[0]!} />
             <h3>Abrir</h3>
@@ -127,6 +128,70 @@ const STEP_RINGS = [
     { weight: 2n, done: true },
   ],
 ];
+
+/** Marks the element with `is-in` the first time most of it is on screen. */
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    if (typeof IntersectionObserver !== "function") {
+      el.classList.add("is-in");
+      return;
+    }
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          el.classList.add("is-in");
+          seen.disconnect();
+        }
+      },
+      { threshold: 0.6 },
+    );
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  return ref;
+}
+
+/** Announce only the final figure, not the temporary frames. */
+function Counted({ value }: { value: number | bigint | undefined }) {
+  const counter = useRef<HTMLSpanElement>(null);
+  const played = useRef(false);
+  useEffect(() => {
+    const element = counter.current;
+    if (!element || value === undefined || played.current) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduced.matches) {
+      played.current = true;
+      return;
+    }
+    const target = BigInt(value);
+    const start = performance.now() + 1550;
+    let frame = 0;
+    function update(now: number) {
+      const t = reduced.matches ? 1 : Math.min(1, Math.max(0, (now - start) / 900));
+      const progress = BigInt(Math.round(1000 * (1 - (1 - t) ** 3)));
+      element!.textContent = whole.format(target * progress / 1000n);
+      if (t < 1) frame = requestAnimationFrame(update);
+      else played.current = true;
+    }
+    element.textContent = "0";
+    const timer = window.setTimeout(() => { frame = requestAnimationFrame(update); }, 1550);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [value]);
+
+  if (value === undefined) return "–";
+  return (
+    <>
+      <span className="visually-hidden">{whole.format(value)}</span>
+      <span aria-hidden="true" ref={counter}>{whole.format(value)}</span>
+    </>
+  );
+}
 
 /** Where each party's label sits around the ring, in party order. */
 const CHIP_SPOTS = ["chip-spot-1", "chip-spot-2", "chip-spot-3", "chip-spot-4"];
@@ -182,7 +247,7 @@ function FeaturedRing({
       </PartsRing>
       {view.parties.slice(0, CHIP_SPOTS.length).map((party) => (
         <span key={party.index} className={`chip ${CHIP_SPOTS[party.index]}`} aria-hidden="true">
-          <i className="swatch" style={{ background: `var(--part-${"abcde"[party.index]})` }} />
+          <i className={`swatch party-${party.index}`}>{party.letter}</i>
           <span>
             <b>{party.name}</b>
             {formatAmount(party.amount, info)}, {party.deposited ? "reservado" : "pendiente"}

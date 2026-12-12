@@ -23,6 +23,7 @@ import { type CofiDeployment, readCofiDeployment } from "./deployment";
 import { type Organization, readOrganizations } from "./organizations";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { cofiScript, type CofiScript } from "./protocol/agreements";
+import { GrainField } from "./GrainField";
 import { BrandMark } from "./PartsRing";
 import { RolePanel } from "./RolePanel";
 import { hashOf } from "./routes";
@@ -78,7 +79,9 @@ export function App() {
   const section = useSection();
   return (
     <>
-      <Backdrop />
+      <div className="backdrop" aria-hidden="true">
+        <GrainField />
+      </div>
       <header className="masthead">
         <div className="masthead-inner">
           <a className="brand" href="#" aria-label="cofi, inicio" title="Cofinanciamiento de facturas entre instituciones">
@@ -173,19 +176,6 @@ export function App() {
 }
 
 const REPO = "https://github.com/martinezmarcos/energia-devex";
-
-/**
- * The light behind the page: two soft glows, the sun of the mark and the sage
- * of the parties, drifting slowly. CSS alone; decorative.
- */
-function Backdrop() {
-  return (
-    <div className="backdrop" aria-hidden="true">
-      <span className="glow glow-sun" />
-      <span className="glow glow-sage" />
-    </div>
-  );
-}
 
 /** Which part of the app the URL is on, for the navigation's current link. */
 function useSection(): "agreements" | "treasuries" {

@@ -1,48 +1,25 @@
-/*
- * cofi — "partes de un todo".
- *
- * One idea runs through every screen: an invoice is a ring, and each party is
- * an arc of it, as long as its share. The ring is the mark, the opening, the
- * progress of each agreement and the steps. Each party keeps its colour
- * everywhere (A ink, B sun, C sage, D sky, E clay): in the rings, the letters
- * and the labels.
- *
- * Structure comes from hairlines and white surfaces on a pale page lit by two
- * slow glows. Glass only where something floats (the ring's labels, the bar
- * once the page scrolls under it, the wallet menu).
- *
- * Type: Wix Madefor, Display for headings and figures, Text for reading;
- * JetBrains Mono only for what is copied from the chain (ids, addresses,
- * hashes, clocks).
- *
- * Motion: the rings draw themselves in once; screens cross-fade. Buttons and
- * cards never move under the pointer, they only change colour.
- */
 :root {
-  --ink: #0f1d19;
-  --ink-soft: #44524d;
-  --ink-faint: #7d8984;
-  --page: #f3f4f1;
-  --surface: rgba(255, 255, 255, 0.74);
-  --rule: rgba(15, 29, 25, 0.12);
-  --hairline: rgba(15, 29, 25, 0.08);
-  --pine: #1d6b51;
-  --pine-wash: rgba(29, 107, 81, 0.1);
-  --sun: #e0a526;
-  --amber-ink: #7a5410;
-  --amber-wash: rgba(224, 165, 38, 0.16);
-  --brick: #a23b2a;
-  --brick-wash: rgba(162, 59, 42, 0.08);
+  color-scheme: dark;
+  --ink: #fafafd;
+  --ink-soft: #e0e1e6;
+  --ink-faint: #d0d1d9;
+  --page: #17181c;
+  --surface: rgb(18 19 23 / 83%);
+  --rule: #ffffff45;
+  --hairline: #ffffff24;
+  --silver: #eff0f6;
+  --silver-wash: #ffffff15;
+  --alert: #f3f4fa;
+  --alert-wash: #ffffff10;
 
-  /* The parties, in order. */
-  --part-a: #0f1d19;
-  --part-b: #e0a526;
-  --part-c: #6fa88b;
-  --part-d: #7c9bd0;
-  --part-e: #c98563;
+  --part-a: #fafbff;
+  --part-b: #dadbe2;
+  --part-c: #bbbcc6;
+  --part-d: #9d9fa9;
+  --part-e: #888a94;
 
-  --text: "Wix Madefor Text Variable", "Wix Madefor Text", system-ui, sans-serif;
-  --display: "Wix Madefor Display Variable", "Wix Madefor Display", var(--text);
+  --text: system-ui, sans-serif;
+  --display: var(--text);
   --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
   /* A modular scale of 1.25 from a 16.5px body. */
@@ -53,13 +30,12 @@
   --step-3: 2.01rem;
   --step-4: 2.52rem;
 
-  --radius: 18px;
-  --radius-inner: 14px;
-  --radius-control: 10px;
+  --radius: 12px;
+  --radius-inner: 9px;
+  --radius-control: 7px;
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  color-scheme: light;
   interpolate-size: allow-keywords;
 }
 
@@ -87,11 +63,12 @@ body {
 }
 
 ::selection {
-  background: rgba(224, 165, 38, 0.35);
+  color: #101115;
+  background: #e5e6ec;
 }
 
 a {
-  color: var(--pine);
+  color: var(--silver);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   transition: color 160ms ease;
@@ -102,15 +79,20 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--pine);
+  outline: 2px solid var(--silver);
   outline-offset: 3px;
   border-radius: 6px;
 }
 
 code {
+  overflow-wrap: anywhere;
+  font-family: inherit;
+}
+
+.detail code, .create code {
   font-family: var(--mono);
   font-size: 0.82em;
-  background: rgba(15, 29, 25, 0.06);
+  background: rgba(0, 0, 0, 0.06);
   padding: 0.1em 0.4em;
   border-radius: 6px;
   overflow-wrap: anywhere;
@@ -147,59 +129,53 @@ legend,
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: var(--page);
-  view-transition-name: backdrop;
+  background:
+    radial-gradient(ellipse 33% 24% at 68% 48%, #0b0c0e, transparent),
+    radial-gradient(ellipse 35% 30% at 44% 84%, #0b0c0e, transparent),
+    radial-gradient(ellipse 42% 26% at 81% 17%, #cfd0d5, transparent),
+    radial-gradient(ellipse at 34% 47%, #6c6d74, transparent 47%),
+    linear-gradient(#55575d, #2a2b2f);
 }
 
-.glow {
+.backdrop canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.backdrop::after {
+  content: "";
   position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, #090a0ee0, #090a0e99 43%, transparent 75%),
+              linear-gradient(transparent 36%, #090a0e99 82%);
+}
+
+.hero-ring .ring {
   border-radius: 50%;
-  filter: blur(100px);
-  will-change: transform;
+  background: radial-gradient(circle closest-side, #141519ec 38%, #16171bab 82%, transparent);
+  box-shadow: 0 22px 48px -16px #0007;
 }
 
-.glow-sun {
-  top: -18vmax;
-  right: -6vmax;
-  width: 60vmax;
-  height: 52vmax;
-  background: rgba(247, 214, 128, 0.55);
-  animation: drift-sun 48s ease-in-out infinite alternate;
+.panel, .chip, .wallet-menu, .figures {
+  border: 1px solid;
+  border-color: #ffffff47 #ffffff38 #ffffff15 #ffffff20;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
 }
 
-.glow-sage {
-  bottom: -26vmax;
-  right: 10vmax;
-  width: 58vmax;
-  height: 48vmax;
-  background: rgba(170, 210, 190, 0.5);
-  animation: drift-sage 56s ease-in-out infinite alternate;
+@media (max-width: 980px) {
+  .backdrop::after { background: #08090db3; }
 }
-
-@keyframes drift-sun {
-  to {
-    transform: translate3d(-10vw, 8vh, 0) scale(1.08);
-  }
-}
-
-@keyframes drift-sage {
-  to {
-    transform: translate3d(-14vw, -10vh, 0) scale(0.92);
-  }
-}
-
-/* ------------------------------------------------------------------------ */
-/* The bar                                                                   */
 
 .masthead {
   position: sticky;
   top: 0;
   z-index: 10;
   border-bottom: 1px solid var(--hairline);
-  background: rgba(243, 244, 241, 0.78);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  view-transition-name: masthead;
+  background: #101115c9;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
 }
 
 .masthead-inner {
@@ -224,7 +200,7 @@ legend,
 
 .brand-name {
   font-size: 1.42rem;
-  font-weight: 700;
+  font-weight: 450;
   letter-spacing: -0.04em;
   line-height: 1;
 }
@@ -248,7 +224,7 @@ legend,
 }
 
 .masthead-nav a[aria-current="page"] {
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .masthead-end {
@@ -272,7 +248,7 @@ legend,
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: var(--pine);
+  background: var(--silver);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -315,9 +291,9 @@ legend,
   padding: 0.4rem 1.05rem;
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.75);
+  background: #24252bdd;
   font-size: 0.95rem;
-  font-weight: 550;
+  font-weight: 450;
   line-height: 1.2;
   transition:
     background-color 180ms ease,
@@ -325,24 +301,24 @@ legend,
     color 180ms ease;
 }
 
-.button:hover,
-.wallet-button:hover {
-  border-color: rgba(15, 29, 25, 0.28);
-  background: #fff;
+.button:enabled:hover,
+.wallet-button:enabled:hover {
+  border-color: #ffffffad;
+  background: #383940;
 }
 
 .button-primary,
 .wallet-button-disconnected {
   border-color: var(--ink);
   background: var(--ink);
-  color: #fff;
-  font-weight: 600;
+  color: #090a0d;
+  font-weight: 450;
 }
 
-.button-primary:hover,
-.wallet-button-disconnected:hover {
-  border-color: #26433b;
-  background: #26433b;
+.button-primary:enabled:hover,
+.wallet-button-disconnected:enabled:hover {
+  border-color: #fff;
+  background: #fff;
 }
 
 .button-large {
@@ -354,12 +330,13 @@ legend,
 .button:disabled,
 .button-primary:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  color: #c6c8d0;
+  background: #28292e;
 }
 
 .wallet-button-mainnet {
-  border-color: var(--brick);
-  color: var(--brick);
+  border-color: var(--alert);
+  color: var(--alert);
 }
 
 .wallet-button img,
@@ -367,9 +344,6 @@ legend,
   width: 1.35rem;
   height: 1.35rem;
   border-radius: 6px;
-}
-
-.wallet-button strong {
 }
 
 .wallet-address {
@@ -383,7 +357,7 @@ legend,
   padding: 0;
   border: 0;
   background: none;
-  color: var(--brick);
+  color: var(--silver);
   font: inherit;
   font-size: var(--step--1);
   text-decoration: underline;
@@ -398,12 +372,8 @@ legend,
   right: 0;
   width: min(23rem, calc(100vw - 2rem));
   padding: 1.15rem 1.25rem 1.25rem;
-  border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  box-shadow: 0 24px 60px -24px rgba(15, 29, 25, 0.3);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.3);
   animation: fade-in 200ms ease both;
 }
 
@@ -438,7 +408,7 @@ legend,
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.6);
+  background: #24252bdd;
   text-align: left;
   transition:
     background-color 160ms ease,
@@ -447,7 +417,7 @@ legend,
 
 .wallet-list button:hover {
   border-color: var(--rule);
-  background: #fff;
+  background: #383940;
 }
 
 .wallet-actions {
@@ -495,32 +465,24 @@ legend,
 
 .ring-track {
   fill: none;
-  stroke: rgba(15, 29, 25, 0.06);
+  stroke: #ffffff14;
 }
 
-/* A share still to come: its own colour, faint. */
-.ring-arc {
-  fill: none;
-  opacity: 0.22;
-}
-
-.ring-arc-done {
-  opacity: 1;
-}
-
-/* Drawn in once: each reserved share sweeps into place, the next after it. */
+.ring-arc { fill: none; }
 .ring-animate .ring-arc-done {
   stroke-dasharray: 100;
-  animation: draw 1100ms var(--ease-out) both;
+  animation: draw 850ms var(--ease-out) both;
+  animation-delay: inherit;
 }
-
-.ring-animate .ring-arc:not(.ring-arc-done) {
-  animation: fade-in 900ms ease both;
+.ring-animate .ring-arc-done + .ring-inlay {
+  animation: fade-in 850ms ease both;
+  animation-delay: inherit;
 }
 
 @keyframes draw {
   from {
     stroke-dashoffset: 100;
+    filter: brightness(1.65);
   }
   to {
     stroke-dashoffset: 0;
@@ -540,8 +502,8 @@ legend,
 
 .ring-figure {
   font-size: clamp(2.6rem, 5vw, 4.4rem);
-  font-weight: 600;
-  letter-spacing: -0.05em;
+  font-weight: 300;
+  letter-spacing: -0.055em;
   line-height: 1;
 }
 
@@ -573,12 +535,12 @@ legend,
 }
 
 .hero-title {
-  max-width: 13ch;
+  max-width: 100%;
   margin: 0;
-  font-size: clamp(2.6rem, 6vw, 5.2rem);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 0.97;
+  font-size: clamp(2.6rem, 5vw, 4.55rem);
+  font-weight: 300;
+  letter-spacing: -0.055em;
+  line-height: 1.01;
   text-wrap: balance;
 }
 
@@ -620,7 +582,7 @@ legend,
   aspect-ratio: 1;
 }
 
-/* Labels that float beside the ring: the one place with glass. */
+/* Labels at the rim */
 .chip {
   position: absolute;
   display: flex;
@@ -629,23 +591,18 @@ legend,
   max-width: 14rem;
   padding: 0.6rem 0.85rem;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    0 12px 30px -18px rgba(15, 29, 25, 0.35);
+  box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.35);
   color: var(--ink-soft);
   font-size: 0.84rem;
   line-height: 1.35;
-  animation: fade-in 700ms ease 700ms both;
+  animation: fade-in 550ms ease 920ms both;
 }
 
 .chip b {
   display: block;
   color: var(--ink);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .chip-clock {
@@ -655,10 +612,14 @@ legend,
 
 .swatch {
   flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
-  margin-top: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
   border-radius: 50%;
+  background: var(--part-color);
+  color: #08090c;
+  font: 500 .72rem var(--text);
 }
 
 .chip-spot-1 {
@@ -691,8 +652,7 @@ legend,
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--hairline);
+  border-radius: var(--radius);
 }
 
 .figures div {
@@ -700,10 +660,6 @@ legend,
   flex-direction: column-reverse;
   gap: 0.25rem;
   padding: 1.4rem 1.5rem 1.5rem;
-}
-
-.figures div:first-child {
-  padding-left: 0;
 }
 
 .figures div + div {
@@ -718,14 +674,16 @@ legend,
 .figures dd {
   margin: 0;
   font-size: clamp(1.7rem, 2.6vw, 2.2rem);
-  font-weight: 600;
-  letter-spacing: -0.04em;
+  font-weight: 300;
+  letter-spacing: -0.055em;
   line-height: 1.1;
 }
 
 /* How an agreement goes, in three rings. */
 .how-band {
-  padding: 3rem 0 2.5rem;
+  padding: 2.5rem 1.5rem;
+  border-radius: var(--radius);
+  background: rgb(12 13 16 / 66%);
 }
 
 .how {
@@ -750,7 +708,7 @@ legend,
 .how h3 {
   margin: 0;
   font-size: 1.35rem;
-  font-weight: 600;
+  font-weight: 350;
   letter-spacing: -0.025em;
 }
 
@@ -762,17 +720,13 @@ legend,
 }
 
 /* ------------------------------------------------------------------------ */
-/* Panels: the white surfaces every screen is made of                        */
+/* Smoked glass panels */
 
 .panel {
   position: relative;
   padding: 2rem 2.25rem;
-  border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  background: var(--surface);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 1px 2px rgba(15, 29, 25, 0.03), 0 30px 60px -50px rgba(15, 29, 25, 0.35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 30px 60px -50px rgba(0, 0, 0, 0.35);
 }
 
 .panel h1,
@@ -785,13 +739,13 @@ legend,
 
 .panel h1 {
   font-size: var(--step-3);
-  font-weight: 680;
+  font-weight: 350;
 }
 
 .panel h2 {
   margin-bottom: 0.5rem;
   font-size: var(--step-1);
-  font-weight: 600;
+  font-weight: 350;
   letter-spacing: -0.02em;
 }
 
@@ -806,18 +760,18 @@ legend,
 }
 
 .notice-error {
-  background: var(--brick-wash);
-  color: var(--brick);
+  background: var(--alert-wash);
+  color: var(--alert);
 }
 
 .notice-warn {
-  background: var(--amber-wash);
-  color: var(--amber-ink);
+  background: var(--alert-wash);
+  color: var(--alert);
 }
 
 .notice-ok {
-  background: var(--pine-wash);
-  color: var(--pine);
+  background: var(--silver-wash);
+  color: var(--silver);
 }
 
 /* Roles: one choice of three, each with what this wallet can do in it. */
@@ -848,7 +802,7 @@ legend,
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.55);
+  background: #24252bdd;
   cursor: pointer;
   transition:
     border-color 180ms ease,
@@ -857,17 +811,17 @@ legend,
 
 .role:hover {
   border-color: var(--rule);
-  background: #fff;
+  background: #383940;
 }
 
 .role:has(input:checked) {
   border-color: var(--ink);
-  background: #fff;
+  background: #383940;
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 .role:has(input:focus-visible) {
-  outline: 2px solid var(--pine);
+  outline: 2px solid var(--silver);
   outline-offset: 3px;
 }
 
@@ -882,7 +836,7 @@ legend,
 
 .role-name {
   font-size: var(--step-1);
-  font-weight: 600;
+  font-weight: 450;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -901,17 +855,17 @@ legend,
 }
 
 .access-yes {
-  color: var(--pine);
-  font-weight: 600;
+  color: var(--silver);
+  font-weight: 450;
 }
 
 .access-no {
-  color: var(--brick);
+  color: var(--alert);
 }
 
 /* Setup: what to fill in before the app can read the chain. */
 .setup {
-  border-color: rgba(162, 59, 42, 0.35);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .setup-lead {
@@ -928,8 +882,8 @@ legend,
   margin: 0 0 1.5rem;
   padding: 0.85rem 1.1rem;
   border-radius: var(--radius-inner);
-  background: var(--brick-wash);
-  color: var(--brick);
+  background: var(--alert-wash);
+  color: var(--alert);
 }
 
 .problems li + li {
@@ -937,8 +891,8 @@ legend,
 }
 
 .problems code {
-  background: rgba(162, 59, 42, 0.1);
-  color: var(--brick);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--alert);
 }
 
 .steps {
@@ -952,7 +906,7 @@ legend,
 
 .steps li::marker {
   color: var(--ink-faint);
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .setup-alt {
@@ -1019,20 +973,20 @@ legend,
   padding: 1.2rem 1.3rem 1.25rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.6);
+  background: #24252bdd;
   transition:
     border-color 180ms ease,
     background-color 180ms ease;
 }
 
 .agreement-card:hover {
-  border-color: rgba(15, 29, 25, 0.24);
-  background: #fff;
+  border-color: #ffffffad;
+  background: #383940;
 }
 
 .agreement-card-fresh {
-  border-color: var(--sun);
-  box-shadow: inset 0 0 0 1px var(--sun);
+  border-color: var(--silver);
+  box-shadow: inset 0 0 0 1px var(--silver);
 }
 
 .agreement-card-top {
@@ -1058,7 +1012,7 @@ legend,
 }
 
 .agreement-card:has(.agreement-link:focus-visible) {
-  outline: 2px solid var(--pine);
+  outline: 2px solid var(--silver);
   outline-offset: 3px;
 }
 
@@ -1066,28 +1020,28 @@ legend,
   padding: 0.18rem 0.6rem;
   border-radius: 6px;
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 450;
   line-height: 1.3;
 }
 
 .state-open {
-  background: rgba(15, 29, 25, 0.07);
+  background: rgba(0, 0, 0, 0.07);
   color: var(--ink);
 }
 
 .state-partial {
-  background: var(--amber-wash);
-  color: var(--amber-ink);
+  background: var(--silver-wash);
+  color: var(--silver);
 }
 
 .state-ready {
-  background: var(--pine-wash);
-  color: var(--pine);
+  background: var(--silver);
+  color: var(--page);
 }
 
 .state-expired {
-  background: var(--brick-wash);
-  color: var(--brick);
+  background: var(--alert-wash);
+  color: var(--alert);
 }
 
 .agreement-id {
@@ -1103,7 +1057,7 @@ legend,
 .agreement-total {
   margin: 0;
   font-size: var(--step-2);
-  font-weight: 680;
+  font-weight: 450;
   letter-spacing: -0.035em;
   line-height: 1.1;
 }
@@ -1159,9 +1113,9 @@ legend,
   height: 1.75rem;
   border-radius: 50%;
   background: var(--part-color, var(--part-a));
-  color: #fff;
+  color: #090a0d;
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 450;
   line-height: 1;
 }
 
@@ -1171,7 +1125,6 @@ legend,
 
 .party-1 {
   --part-color: var(--part-b);
-  color: var(--ink);
 }
 
 .party-2 {
@@ -1234,7 +1187,7 @@ legend,
 
 .field label {
   font-size: var(--step--1);
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .input {
@@ -1243,7 +1196,7 @@ legend,
   padding: 0.5rem 0.85rem;
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.8);
+  background: #24252bdd;
   color: var(--ink);
   font: inherit;
   transition:
@@ -1251,15 +1204,19 @@ legend,
     box-shadow 160ms ease;
 }
 
+.input::placeholder { color: var(--ink-faint); }
+.input, .button:not(.button-primary), .wallet-button:not(.wallet-button-disconnected) {
+  border-color: #888a94;
+}
 .input:hover {
-  border-color: rgba(15, 29, 25, 0.28);
+  border-color: #ffffffad;
 }
 
 .input:focus-visible {
   outline: none;
   border-color: var(--ink);
   border-radius: var(--radius-control);
-  box-shadow: 0 0 0 3px rgba(15, 29, 25, 0.1);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1);
 }
 
 .input-mono {
@@ -1279,11 +1236,11 @@ legend,
   padding: 0.35rem 0.85rem;
   border: 1px solid var(--rule);
   border-radius: 8px;
-  background: #fff;
+  background: #383940;
   color: var(--ink);
   font: inherit;
   font-size: var(--step--1);
-  font-weight: 550;
+  font-weight: 450;
   cursor: pointer;
 }
 
@@ -1293,7 +1250,7 @@ legend,
 }
 
 .field-invalid .input {
-  border-color: var(--brick);
+  border-color: var(--alert);
 }
 
 .field-hint,
@@ -1307,8 +1264,8 @@ legend,
 }
 
 .field-error {
-  color: var(--brick);
-  font-weight: 600;
+  color: var(--alert);
+  font-weight: 450;
 }
 
 .invoice-hash {
@@ -1331,7 +1288,7 @@ legend,
   margin-bottom: 0.75rem;
   padding: 0;
   font-size: var(--step-1);
-  font-weight: 600;
+  font-weight: 450;
   letter-spacing: -0.02em;
 }
 
@@ -1345,7 +1302,7 @@ legend,
   padding: 1.2rem 1.3rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.55);
+  background: #24252bdd;
 }
 
 .party-head {
@@ -1357,14 +1314,14 @@ legend,
 .party-head h3 {
   margin: 0;
   font-size: var(--step-0);
-  font-weight: 600;
+  font-weight: 350;
 }
 
 .preview {
   padding: 1.3rem 1.45rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.5);
+  background: #24252bdd;
 }
 
 .preview h2 {
@@ -1410,13 +1367,13 @@ legend,
 .treasury-table thead th {
   color: var(--ink-faint);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .preview-table tfoot th,
 .preview-table tfoot td {
   border-bottom: 0;
-  font-weight: 650;
+  font-weight: 450;
 }
 
 .create-actions {
@@ -1455,7 +1412,7 @@ legend,
   padding: 1.25rem 1.5rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.5);
+  background: #24252bdd;
 }
 
 .detail-progress-figure {
@@ -1467,19 +1424,19 @@ legend,
 .detail-progress-figure strong {
   color: var(--ink);
   font-size: var(--step-4);
-  font-weight: 680;
+  font-weight: 450;
   letter-spacing: -0.045em;
 }
 
-/* The countdown: the one dark surface, so the time left reads first. */
+/* Deadline */
 .countdown {
   display: grid;
   align-content: center;
   gap: 0.2rem;
   padding: 1.25rem 1.4rem;
   border-radius: var(--radius-inner);
-  background: var(--ink);
-  color: #fff;
+  background: #101115;
+  color: var(--ink);
 }
 
 .countdown p {
@@ -1489,26 +1446,26 @@ legend,
 .countdown-label,
 .countdown-date {
   font-size: var(--step--1);
-  opacity: 0.7;
+  color: var(--ink-soft);
 }
 
 .countdown-clock {
-  color: var(--sun);
+  color: var(--silver);
   font-family: var(--mono);
   font-size: var(--step-3);
-  font-weight: 500;
+  font-weight: 450;
   letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
 .countdown-over {
-  border: 1px solid rgba(162, 59, 42, 0.25);
-  background: var(--brick-wash);
-  color: var(--brick);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: var(--alert-wash);
+  color: var(--alert);
 }
 
 .countdown-over .countdown-clock {
-  color: var(--brick);
+  color: var(--alert);
 }
 
 .detail-section {
@@ -1524,7 +1481,7 @@ legend,
 }
 
 .parties-table tbody th {
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .parties-table td:last-child {
@@ -1540,8 +1497,8 @@ legend,
 }
 
 .cell-note-error {
-  color: var(--brick);
-  font-weight: 600;
+  color: var(--alert);
+  font-weight: 450;
 }
 
 .party-address {
@@ -1566,7 +1523,7 @@ legend,
   padding: 1.25rem 1.4rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.5);
+  background: #24252bdd;
 }
 
 .detail-actions .button-primary {
@@ -1577,9 +1534,9 @@ legend,
 .receipt {
   margin-top: 1.5rem;
   padding: 1.3rem 1.45rem;
-  border: 1px solid rgba(29, 107, 81, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.4);
   border-radius: var(--radius-inner);
-  background: rgba(29, 107, 81, 0.05);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .receipt h2 {
@@ -1599,7 +1556,7 @@ legend,
 
 .detail-terms summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 450;
 }
 
 /* Opening the terms slides them open where the browser can animate to auto. */
@@ -1655,7 +1612,7 @@ legend,
   padding: 1.3rem 1.45rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-inner);
-  background: rgba(255, 255, 255, 0.5);
+  background: #24252bdd;
 }
 
 .treasury-create h2 {
@@ -1676,11 +1633,11 @@ legend,
 
 .treasury-steps .step-current {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 450;
 }
 
 .treasury-steps .step-done {
-  color: var(--pine);
+  color: var(--silver);
 }
 
 .treasury-table th,
@@ -1703,14 +1660,17 @@ legend,
 }
 
 .cell-link {
-  color: var(--pine);
-  font-weight: 600;
+  color: var(--silver);
+  font-weight: 450;
 }
 
 /* ------------------------------------------------------------------------ */
 /* Footer                                                                    */
 
 .footer {
+  background: rgb(12 13 16 / 74%);
+  border-radius: var(--radius);
+  padding: 1.5rem;
   display: grid;
   gap: 2.25rem;
   margin-top: 4.5rem;
@@ -1735,7 +1695,7 @@ legend,
 
 .panel.chain h1 {
   font-size: var(--step-0);
-  font-weight: 600;
+  font-weight: 450;
   letter-spacing: -0.01em;
 }
 
@@ -1759,11 +1719,11 @@ legend,
 }
 
 .signal-ok {
-  background: var(--pine);
+  background: var(--silver);
 }
 
 .signal-error {
-  background: var(--brick);
+  background: var(--alert);
 }
 
 .tip {
@@ -1826,7 +1786,7 @@ legend,
   margin: 0 0 0.2rem;
   color: var(--ink-faint);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 350;
 }
 
 .footer-links a {
@@ -1836,7 +1796,7 @@ legend,
 }
 
 .footer-links a:hover {
-  color: var(--pine);
+  color: var(--silver);
   text-decoration: underline;
 }
 
@@ -1849,26 +1809,58 @@ legend,
 /* ------------------------------------------------------------------------ */
 /* Moving between screens                                                    */
 
-::view-transition-old(root) {
-  animation: screen-out 200ms ease both;
+/* Leave the underlying document live. Only main participates. */
+:root { view-transition-name: none; }
+.content { view-transition-name: screen; }
+
+::view-transition-group(screen) {
+  animation: none;
+}
+::view-transition-old(screen),
+::view-transition-new(screen) {
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  mix-blend-mode: normal;
+}
+::view-transition-old(screen) {
+  animation: lights-out 410ms ease-in both;
+}
+::view-transition-new(screen) {
+  animation: lights-out 490ms 360ms ease-in reverse both;
+}
+@keyframes lights-out {
+  to { opacity: 0; filter: brightness(.4); }
 }
 
-::view-transition-new(root) {
-  animation: screen-in 380ms var(--ease-out) both;
-}
-
-@keyframes screen-out {
-  to {
-    opacity: 0;
+/* The title and the silver fold share a 21 degree tilt. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-title {
+    background: linear-gradient(69deg, #e5e6ea 33%, white 46%, #ced0d8 51%, #b1b3bc 60%);
+    background-size: 350% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: polish 1550ms 180ms ease-in-out both;
+  }
+  @keyframes polish {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
   }
 }
 
-@keyframes screen-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.how li { position: relative; }
+.how li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 21px;
+  left: 54px;
+  right: calc(10px - 2rem);
+  height: 1px;
+  background: linear-gradient(90deg, #94969d 40%, white 49%, transparent 50%) 100% 0 / 250% 100%;
+  transition: background-position 900ms linear;
 }
+.how li:nth-child(2)::after { transition-delay: 900ms; }
+.how.is-in li:not(:last-child)::after { background-position: 0 0; }
 
 /* ------------------------------------------------------------------------ */
 /* Narrow screens                                                            */
@@ -1888,7 +1880,6 @@ legend,
   }
 
   .figures div:nth-child(3) {
-    padding-left: 0;
     border-left: 0;
   }
 
@@ -1945,6 +1936,23 @@ legend,
     grid-template-columns: 1fr;
     gap: 1.75rem;
   }
+
+  .how li {
+    grid-template-columns: 44px 1fr;
+    column-gap: 1rem;
+  }
+  .how .ring { grid-row: 1 / 3; }
+  .how li:not(:last-child)::after {
+    top: 54px;
+    bottom: calc(10px - 1.75rem);
+    left: 21px;
+    width: 1px;
+    height: auto;
+    background-image: linear-gradient(#94969d 40%, white 49%, transparent 50%);
+    background-size: 100% 250%;
+    background-position: 0 100%;
+  }
+  .how.is-in li:not(:last-child)::after { background-position: 0 0; }
 
   .roles,
   .create-row,
@@ -2016,13 +2024,14 @@ legend,
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
+    animation-duration: 0s !important;
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
 
-  .glow {
-    animation: none !important;
+  .how li:not(:last-child)::after {
+    transition: none;
+    background-position: 0 0;
   }
 }

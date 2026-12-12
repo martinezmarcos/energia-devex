@@ -1,5 +1,5 @@
 import { type IFetcher, networkConfig } from "@meshsdk/core";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { AgreementDetail } from "./AgreementDetail";
@@ -36,19 +36,25 @@ function smoothly(change: () => void): void {
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
 function useView(): [View, (view: View) => void] {
   const [view, setView] = useState<View>(() => viewOf(window.location.hash));
+  const current = useRef(view);
+  current.current = view;
   useEffect(() => {
     const onHash = () => {
       const { hash } = window.location;
       // "#como-funciona" and the like are places on the list, not views.
       const anchor = hash.length > 1 && !hash.startsWith("#/") ? hash.slice(1) : null;
-      if (anchor !== null) {
-        setView({ kind: "list" });
-        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }));
+      const next = viewOf(hash);
+      const scroll = () => {
+        if (anchor) document.getElementById(anchor)?.scrollIntoView();
+        else window.scrollTo({ top: 0, behavior: "instant" });
+      };
+      if (hashOf(current.current) === hashOf(next)) {
+        if (anchor) scroll();
         return;
       }
       smoothly(() => {
-        setView(viewOf(hash));
-        window.scrollTo({ top: 0 });
+        setView(next);
+        requestAnimationFrame(scroll);
       });
     };
     window.addEventListener("hashchange", onHash);
@@ -59,7 +65,7 @@ function useView(): [View, (view: View) => void] {
     smoothly(() => {
       window.location.hash = hashOf(next);
       setView(next);
-      window.scrollTo({ top: 0 });
+      window.scrollTo({ top: 0, behavior: "instant" });
     });
   };
   return [view, go];

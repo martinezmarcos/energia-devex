@@ -18,14 +18,15 @@
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@fontsource-variable/wix-madefor-display": "^5.3.1",
-    "@fontsource-variable/wix-madefor-text": "^5.3.1",
     "@meshsdk/core": "2.0.1",
     "@meshsdk/core-cst": "2.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/encode-sans": "^5.3.1",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
+    "@fontsource-variable/public-sans": "^5.3.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
