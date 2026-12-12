@@ -241,6 +241,17 @@ wallet) and funded with a third. The app remembers them in that browser and
 offers them wherever a treasury is chosen or paid from. Get test ADA from the
 [Cardano faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
 
+### Host the web app on Vercel
+
+Import the repository in Vercel with **Root Directory `frontend`**; the rest
+comes from `frontend/vercel.json`. The build (`frontend/scripts/vercel-build.sh`)
+installs the Aiken version pinned in `on-chain/aiken.toml` and builds
+`blueprint/plutus.json`, which the repository does not track, then builds the
+app. With no `VITE_DEMETER_KEY` in the project's environment the app reads the
+chain through Koios, which needs no key; `frontend/api/koios.ts` is the
+`/koios` proxy the dev server provides locally. To use Demeter instead, set
+`VITE_DEMETER_KEY` (it ends up in the bundle, like every `VITE_` value).
+
 ### Deploy to preprod
 
 The protocol is already deployed (see above). To deploy your own instance:
