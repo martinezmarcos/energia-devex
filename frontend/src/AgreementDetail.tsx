@@ -30,6 +30,8 @@ import { type Reading, useAgreementHistory, useNow } from "./useCofi";
 import type { Treasury } from "./useWallet";
 import type { WalletState } from "./wallet";
 import { dateFormat, t } from "./i18n";
+import { InvoiceCheck } from "./InvoiceCheck";
+import { downloadCsv, receiptCsv, receiptFileName } from "./reconcile";
 
 const formatDate = { format: (time: number) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(time) };
 
@@ -208,7 +210,15 @@ export function AgreementDetail({
           }`}
         >
           {closed
-            ? !receipt.verified
+            ? receipt.lines.length === 0
+              ? t({
+                es: "Cerrado sin reservas",
+                en: "Closed with no reserves",
+                pt: "Fechado sem reservas",
+                fr: "Clôturé sans réserves",
+                it: "Chiuso senza riserve",
+              })
+              : !receipt.verified
               ? t({
                 es: "Cerrado, pagos sin verificar",
                 en: "Closed, payments unverified",
@@ -498,7 +508,31 @@ export function AgreementDetail({
         </div>
       )}
 
-      {receipt !== null && <ReceiptView receipt={receipt} info={info} network={actionContext.network} />}
+      {receipt !== null && (
+        <ReceiptView
+          receipt={receipt}
+          info={info}
+          network={actionContext.network}
+          onDownload={
+            history.kind === "ok"
+              ? () =>
+                  downloadCsv(
+                    receiptCsv({
+                      history: history.value,
+                      receipt,
+                      info,
+                      partyName: (index) => view.parties[index]?.name ?? "Smart Wallet",
+                      address: bech32,
+                      txUrl: (txHash) => explorerTxUrl(actionContext.network, txHash),
+                    }),
+                    receiptFileName(datum.agreementId),
+                  )
+              : undefined
+          }
+        />
+      )}
+
+      <InvoiceCheck expected={datum.invoiceHash} />
 
       <details className="detail-terms">
         <summary>{t({
@@ -747,11 +781,30 @@ function ActionButton({
   );
 }
 
-function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: CurrencyInfo; network: ActionContext["network"] }) {
+function ReceiptView({
+  receipt,
+  info,
+  network,
+  onDownload,
+}: {
+  receipt: Receipt;
+  info: CurrencyInfo;
+  network: ActionContext["network"];
+  /** Download the receipt as a CSV for the books; absent until the history is read. */
+  onDownload?: () => void;
+}) {
   return (
     <section className="receipt" aria-labelledby="receipt-title">
       <h2 id="receipt-title">
-        {receipt.verified
+        {receipt.lines.length === 0
+          ? t({
+            es: "Cerrado sin reservas",
+            en: "Closed with no reserves",
+            pt: "Fechado sem reservas",
+            fr: "Clôturé sans réserves",
+            it: "Chiuso senza riserve",
+          })
+          : receipt.verified
           ? receipt.kind === "paid"
             ? t({
               es: "Comprobante: factura pagada",
@@ -775,6 +828,17 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
             it: "Chiusura senza ricevuta verificata",
           })}
       </h2>
+      {receipt.lines.length === 0 && (
+        <p className="agreements-sub">
+          {t({
+            es: "Venció sin que ninguna parte reservara: no había nada que pagar ni que devolver.",
+            en: "It expired before any party reserved: there was nothing to pay or refund.",
+            pt: "Venceu sem que nenhuma parte reservasse: não havia nada a pagar nem a devolver.",
+            fr: "Il a expiré sans qu'aucune partie ne réserve : il n'y avait rien à payer ni à rembourser.",
+            it: "È scaduto senza che nessuna parte riservasse: non c'era nulla da pagare né da rimborsare.",
+          })}
+        </p>
+      )}
       {!receipt.verified && (
         <p className="notice notice-error" role="alert">
           {t({
@@ -798,7 +862,7 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
           <code>{receipt.txHash}</code>
         </a>
       </p>
-      <table className="preview-table">
+      {receipt.lines.length > 0 && <table className="preview-table">
         <tbody>
           {receipt.lines.map((line) => (
             <tr key={line.label}>
@@ -834,7 +898,29 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
+      {onDownload !== undefined && (
+        <div className="receipt-actions">
+          <button type="button" className="button" onClick={onDownload}>
+            {t({
+              es: "Descargar comprobante (CSV)",
+              en: "Download receipt (CSV)",
+              pt: "Baixar comprovante (CSV)",
+              fr: "Télécharger le reçu (CSV)",
+              it: "Scarica la ricevuta (CSV)",
+            })}
+          </button>
+          <span className="cell-note">
+            {t({
+              es: "Cada movimiento con su fecha, monto y transacción, para conciliar con la contabilidad.",
+              en: "Every movement with its date, amount and transaction, to reconcile with the books.",
+              pt: "Cada movimento com data, valor e transação, para conciliar com a contabilidade.",
+              fr: "Chaque mouvement avec sa date, son montant et sa transaction, pour le rapprochement comptable.",
+              it: "Ogni movimento con data, importo e transazione, per la riconciliazione contabile.",
+            })}
+          </span>
+        </div>
+      )}
     </section>
   );
 }

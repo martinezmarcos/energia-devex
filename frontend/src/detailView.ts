@@ -217,6 +217,7 @@ export type Receipt = {
    * Whether the closing transaction pays every line: its outputs tagged with
    * the agreement id hold, per address, at least what the lines add up to.
    * Only a verified receipt says the invoice was paid or the shares returned.
+   * A refund with no lines (nobody had reserved) is verified: nothing was owed.
    */
   verified: boolean;
 };
@@ -301,7 +302,8 @@ export function receiptOf(history: AgreementHistory, networkId: number): Receipt
     blockTime: close.blockTime,
     terms,
     lines,
-    verified: lines.length > 0 && lines.every((l) => l.verified),
+    // A refund after nobody reserved owes nothing: there is nothing to check.
+    verified: owed.length === 0 ? history.outcome === "refunded" : lines.every((l) => l.verified),
   };
 }
 
