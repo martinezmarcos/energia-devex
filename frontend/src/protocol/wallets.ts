@@ -1,28 +1,37 @@
 import {
+  type Asset,
+  type BuiltTx,
   type Data,
   deserializeDatum,
   networkConfig,
   type PlutusScript,
   resolveScriptHash,
   serializeData,
+  toMeshUtxo,
+  TxBuilder,
   type UTxO,
 } from "@meshsdk/core";
 import { CborReader, HexBlob, PlutusData, PlutusDataKind, type PlutusList, Serialization } from "@meshsdk/core-cst";
 import {
+  launchParts,
   SETTINGS_TOKEN_NAME,
   settingsScript,
   settingsScriptAddress,
   smartWalletScript,
   smartWalletScriptAddress,
   type WalletConfig,
+  walletConfigToData,
   type WalletDatum,
   walletDatumToData,
+  walletDepositParts,
+  walletMintParts,
   type WalletParams,
 } from "@contracts-library/meshjs";
 
 import {
   constrIndex,
   findSettingsUtxo,
+  paymentKeyHash,
   type SettingsDeployment,
   type SettingsInput,
   settingsParams,
@@ -394,4 +403,108 @@ export class OrgWallet {
     return { walletUtxo, datum, settingsUtxo, config };
   }
 
+}
+
+// ---------------------------------------------------------------------------
+// Creating a treasury: the app lets a person make their own (../ownTreasuries.ts),
+// and the devnet tests use the same builders.
+
+const networkIdOf = (input: SettingsInput): 0 | 1 => (networkConfig(input.network).networkId === 1 ? 1 : 0);
+const ASSET_NAME = /^([0-9a-f]{2}){1,32}$/;
+
+/**
+ * Build the transaction that launches a wallet's Settings instance (untyped
+ * variant) holding `config`. The paying wallet's key may propose and apply
+ * changes to it. Returns the built, UNSIGNED transaction and the deployment to
+ * persist once it is submitted.
+ */
+export async function launchWalletSettings(
+  input: SettingsInput & { config: WalletConfig; applyDelay?: number },
+): Promise<{ built: BuiltTx; settings: SettingsDeployment }> {
+  validateWalletConfig(input.config);
+  const builder = new TxBuilder({ network: input.network, provider: input.provider });
+  const { utxos, changeAddress } = await builder.readPayer(input.wallet);
+  const seed = utxos[0];
+  if (seed === undefined) throw new Error("No UTxOs found in wallet");
+
+  const authKeyHash = paymentKeyHash(changeAddress);
+  const settings: SettingsDeployment = {
+    seedUtxo: { txHash: seed.txHash, outputIndex: seed.outputIndex },
+    authKeyHash,
+    applyDelay: input.applyDelay ?? 0,
+  };
+
+  const parts = launchParts({
+    script: walletSettingsScript(settings),
+    seedUtxo: toMeshUtxo(seed),
+    datum: { current: walletConfigToData(input.config), next: null, nextApply: null },
+    applyAuth: { kind: "key", hash: authKeyHash },
+    networkId: networkIdOf(input),
+  });
+  const built = await builder.build(parts, { payer: input.wallet });
+  return { built, settings };
+}
+
+/**
+ * Build the transaction that mints an organization's Smart Wallet on an
+ * already confirmed Settings instance (see `launchWalletSettings`). The paying
+ * wallet's key becomes the wallet admin. Returns the built, UNSIGNED
+ * transaction, the deployment to persist and the wallet's initial datum.
+ */
+export async function mintSmartWallet(
+  input: SettingsInput & {
+    settings: SettingsDeployment;
+    walletTokenName?: string;
+    delegates?: WalletDelegates;
+  },
+): Promise<{ built: BuiltTx; deployment: SmartWalletDeployment; datum: WalletDatum }> {
+  const walletTokenName = input.walletTokenName ?? DEFAULT_WALLET_TOKEN_NAME;
+  if (!ASSET_NAME.test(walletTokenName)) {
+    throw new Error(
+      `Wallet token name must be 1 to 32 bytes of lowercase hex, got "${walletTokenName}"`,
+    );
+  }
+  const networkId = networkIdOf(input);
+
+  const settingsRef = walletSettingsRef(input.settings, networkId);
+  if ((await findSettingsUtxo(input.provider, settingsRef)) === undefined) {
+    throw new Error(
+      `Wallet Settings UTxO not found at ${settingsRef.address}. ` +
+        "Submit and confirm launchWalletSettings first.",
+    );
+  }
+
+  const builder = new TxBuilder({ network: input.network, provider: input.provider });
+  const { utxos, changeAddress } = await builder.readPayer(input.wallet);
+  const seed = utxos[0];
+  if (seed === undefined) throw new Error("No UTxOs found in wallet");
+  const adminKeyHash = paymentKeyHash(changeAddress);
+
+  const deployment: SmartWalletDeployment = {
+    settings: input.settings,
+    seedUtxo: { txHash: seed.txHash, outputIndex: seed.outputIndex },
+    adminKeyHash,
+    walletTokenName,
+  };
+  const identity = walletIdentity(deployment, networkId);
+  const { datum, registerScripts } = walletDatumFor(identity, input.delegates);
+
+  const parts = walletMintParts({
+    script: smartWalletScriptFor(deployment),
+    walletTokenName,
+    seedUtxo: toMeshUtxo(seed),
+    datum,
+    admin: { kind: "key", hash: adminKeyHash },
+    registerScripts,
+    networkId,
+  });
+  const built = await builder.build(parts, { payer: input.wallet });
+  return { built, deployment, datum };
+}
+
+/** Build the transaction that deposits `assets` into a Smart Wallet, paid by `input.wallet`. */
+export async function fundWallet(input: SettingsInput & { org: OrgWallet; assets: Asset[] }): Promise<BuiltTx> {
+  const { walletUtxo, datum } = await input.org.fetch();
+  const parts = walletDepositParts({ script: input.org.script, walletUtxo, datum, deposit: input.assets });
+  return new TxBuilder({ network: input.network, provider: input.provider }).build(parts, { payer: input.wallet });
 }

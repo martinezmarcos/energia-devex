@@ -81,11 +81,15 @@ its own `frontend/.env` (copy `.env.example`):
 People connect their own CIP-30 wallet (`src/wallet.ts`, a store outside React).
 The app builds its own cofi transactions (`src/protocol/`: open, deposit,
 settle, refund, listing): a port of the off-chain builders, without the deploy
-and setup ones, never an import of `off-chain/`. The cofi script comes from
-`blueprint/plutus.json` through `virtual:cofi-blueprint` (null while it is
-missing); Smart Wallet and Settings come from `@contracts-library/meshjs`,
-pinned to the off-chain version. Its devnet e2e
-(`src/protocol/cofi.integration.test.ts`) runs in the devnet's `just test`.
+ones, never an import of `off-chain/`. It also makes treasuries
+(`src/treasuryActions.ts`): a person's own Smart Wallets, 1 of 1, so anyone
+can run a whole agreement. They are remembered in the browser
+(`src/ownTreasuries.ts`) and join the demo's wherever a treasury is chosen.
+The cofi script comes from `blueprint/plutus.json` through
+`virtual:cofi-blueprint` (null while it is missing); Smart Wallet and Settings
+come from `@contracts-library/meshjs`, pinned to the off-chain version. Its
+devnet e2e (`src/protocol/cofi.integration.test.ts` and
+`src/treasuryActions.integration.test.ts`) runs in the devnet's `just test`.
 The agreement screens (`src/AgreementsPage.tsx`) list the live agreements
 every 20 s, backing off after errors (Demeter's 429 has no Retry-After), and
 open new ones: the form (`src/agreementForm.ts`) checks the draft against the
@@ -95,7 +99,7 @@ providers answer an empty UTxO list when a read fails, so the app confirms an
 empty answer before trusting it (`checkedFetcher` in `src/cofiChain.ts`).
 The detail screen (`#/acuerdo/<id>`, `src/AgreementDetail.tsx`) shows the
 balances and a countdown and sends Reservar, Liquidar and Devolver with the
-connected wallet as payer (`src/cofiActions.ts`); Reservar signs for a demo
+connected wallet as payer (`src/cofiActions.ts`); Reservar signs for a
 treasury that needs one signature. A transaction that loses the race for the
 agreement UTxO is reported as such and the state is read again. Once closed,
 the receipt comes from the agreement's history (`src/detailView.ts`).

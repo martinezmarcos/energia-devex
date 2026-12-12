@@ -1,0 +1,196 @@
+import type { DemoTreasury } from "./deployment";
+import type { Organization } from "./organizations";
+import type { SettingsDeployment } from "./protocol/settings";
+import { type SmartWalletDeployment, walletIdentity, walletSettingsRef } from "./protocol/wallets";
+import { formatAda } from "./wallet";
+
+// The treasuries a person makes in this browser, so that anyone with a test
+// wallet can run a whole agreement: the demo's two treasuries only take their
+// members' signatures. Each one is a ContractsLibrary Smart Wallet whose only
+// member is the wallet that made it (1 of 1).
+//
+// Making one takes two transactions (the wallet's Settings, then the wallet
+// itself; ./protocol/wallets.ts), so a record is kept after each one is sent:
+// a reload or a closed tab resumes where it stopped. Only public chain data is
+// kept, never a key. Who may sign is read from the chain, as for the demo's.
+
+/** One treasury made in this browser, as far as it got. */
+export type OwnTreasury = {
+  name: string;
+  /** Where its shares go back on Refund: the address of the wallet that made it. */
+  refundTo: string;
+  /** The wallet's Settings instance, sent first. */
+  settings: SettingsDeployment;
+  settingsTx: string;
+  /** The Smart Wallet, once its mint is sent. */
+  wallet?: SmartWalletDeployment;
+  walletTx?: string;
+  /** Milliseconds since the epoch. */
+  createdAt: number;
+};
+
+/** What a record is keyed by: the seed its Settings spent, unique on chain. */
+export const ownTreasuryKey = (t: Pick<OwnTreasury, "settings">): string =>
+  `${t.settings.seedUtxo.txHash}#${t.settings.seedUtxo.outputIndex}`;
+
+/** How the screens and the deposit name a treasury made here. */
+export const ownTreasuryRole = (t: Pick<OwnTreasury, "settings">): string => `own:${ownTreasuryKey(t)}`;
+
+const HEX_28 = /^[0-9a-f]{56}$/;
+const HEX_32 = /^[0-9a-f]{64}$/;
+const ASSET_NAME = /^([0-9a-f]{2}){1,32}$/;
+const ADDRESS = /^addr(_test)?1[0-9a-z]+$/;
+const MAX_NAME = 40;
+
+type Json = Record<string, unknown>;
+const obj = (v: unknown): Json | undefined =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : undefined;
+
+function outRef(v: unknown): { txHash: string; outputIndex: number } | undefined {
+  const o = obj(v);
+  const index = o?.outputIndex;
+  return o !== undefined && typeof o.txHash === "string" && HEX_32.test(o.txHash) &&
+    typeof index === "number" && Number.isSafeInteger(index) && index >= 0
+    ? { txHash: o.txHash, outputIndex: index }
+    : undefined;
+}
+
+function settingsOf(v: unknown): SettingsDeployment | undefined {
+  const o = obj(v);
+  const seedUtxo = outRef(o?.seedUtxo);
+  const delay = o?.applyDelay;
+  if (seedUtxo === undefined || typeof o?.authKeyHash !== "string" || !HEX_28.test(o.authKeyHash)) return undefined;
+  if (typeof delay !== "number" || !Number.isSafeInteger(delay) || delay < 0) return undefined;
+  return { seedUtxo, authKeyHash: o.authKeyHash, applyDelay: delay };
+}
+
+function walletOf(v: unknown): SmartWalletDeployment | undefined {
+  const o = obj(v);
+  const settings = settingsOf(o?.settings);
+  const seedUtxo = outRef(o?.seedUtxo);
+  if (settings === undefined || seedUtxo === undefined) return undefined;
+  if (typeof o?.adminKeyHash !== "string" || !HEX_28.test(o.adminKeyHash)) return undefined;
+  if (typeof o.walletTokenName !== "string" || !ASSET_NAME.test(o.walletTokenName)) return undefined;
+  return { settings, seedUtxo, adminKeyHash: o.adminKeyHash, walletTokenName: o.walletTokenName };
+}
+
+/** A stored record, or undefined if it is not one. Pure. */
+export function readOwnTreasury(v: unknown): OwnTreasury | undefined {
+  const o = obj(v);
+  const settings = settingsOf(o?.settings);
+  if (o === undefined || settings === undefined) return undefined;
+  const { name, refundTo, settingsTx, createdAt } = o;
+  if (typeof name !== "string" || name.trim() === "" || name.length > MAX_NAME) return undefined;
+  if (typeof refundTo !== "string" || !ADDRESS.test(refundTo)) return undefined;
+  if (typeof settingsTx !== "string" || !HEX_32.test(settingsTx)) return undefined;
+  if (typeof createdAt !== "number" || !Number.isFinite(createdAt)) return undefined;
+  const record: OwnTreasury = { name, refundTo, settings, settingsTx, createdAt };
+  if (o.wallet !== undefined) {
+    const wallet = walletOf(o.wallet);
+    if (wallet === undefined || typeof o.walletTx !== "string" || !HEX_32.test(o.walletTx)) return undefined;
+    // The wallet is built on this record's Settings, or it is not this treasury.
+    if (ownTreasuryKey({ settings: wallet.settings }) !== ownTreasuryKey(record)) return undefined;
+    record.wallet = wallet;
+    record.walletTx = o.walletTx;
+  }
+  return record;
+}
+
+/** Check a name for a new treasury: null if it is fine, else why not. */
+export function treasuryNameProblem(name: string, taken: OwnTreasury[]): string | null {
+  const trimmed = name.trim();
+  if (trimmed === "") return "Poné un nombre para reconocerla.";
+  if (trimmed.length > MAX_NAME) return `Hasta ${MAX_NAME} caracteres.`;
+  if (taken.some((t) => t.name.trim().toLowerCase() === trimmed.toLowerCase())) {
+    return "Ya tenés una tesorería con ese nombre.";
+  }
+  return null;
+}
+
+const ADA = 1_000_000n;
+/** Left in the person's wallet for the network fees and the collateral of the next steps. */
+const KEEP_FOR_FEES = 10n * ADA;
+
+/** Why a deposit amount cannot go, or null. */
+export function depositProblem(amount: bigint | null, walletLovelace: bigint | null, first: boolean): string | null {
+  if (amount === null) return "Escribí un monto en ADA, con hasta 6 decimales.";
+  if (amount < ADA) return first ? "Depositá al menos 1 ADA: sin fondos la tesorería no puede reservar." : "Depositá al menos 1 ADA.";
+  if (walletLovelace !== null && amount + KEEP_FOR_FEES > walletLovelace) {
+    return `Tu wallet tiene ${formatAda(walletLovelace)}: dejá unos 10 ADA para las comisiones de la red.`;
+  }
+  return null;
+}
+
+/** A treasury made here, as the agreement screens list the deployment's: only once its wallet exists. */
+export function ownTreasuryEntry(t: OwnTreasury, networkId: number): DemoTreasury | undefined {
+  if (t.wallet === undefined) return undefined;
+  const identity = walletIdentity(t.wallet, networkId);
+  return {
+    role: ownTreasuryRole(t),
+    name: t.name,
+    policyId: identity.policyId,
+    nftName: identity.nftName,
+    refundTo: t.refundTo,
+    wallet: t.wallet,
+  };
+}
+
+/** A treasury made here, as the membership reads take it. */
+export function ownOrganization(t: OwnTreasury, networkId: number): Organization | undefined {
+  const entry = ownTreasuryEntry(t, networkId);
+  if (entry === undefined) return undefined;
+  return {
+    role: entry.role,
+    policyId: entry.policyId,
+    nftName: entry.nftName,
+    settings: walletSettingsRef(t.settings, networkId),
+  };
+}
+
+/** Where the records live: localStorage in the app, a plain map in the tests. */
+export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
+
+/**
+ * The records of one network, in this browser. The screens subscribe to it,
+ * so a treasury made on one screen shows up on the others at once.
+ */
+export class OwnTreasuryStore {
+  private readonly listeners = new Set<() => void>();
+  private cache: OwnTreasury[] | null = null;
+
+  constructor(
+    private readonly storage: KeyValueStorage,
+    private readonly network: string,
+  ) {}
+
+  private get key(): string {
+    return `cofi.treasuries.${this.network}`;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** The records, oldest first. A malformed one is skipped, not fatal. */
+  getSnapshot = (): OwnTreasury[] => {
+    if (this.cache === null) {
+      let stored: unknown = [];
+      try {
+        stored = JSON.parse(this.storage.getItem(this.key) ?? "[]");
+      } catch {
+        stored = [];
+      }
+      this.cache = (Array.isArray(stored) ? stored : []).flatMap((v) => readOwnTreasury(v) ?? []);
+    }
+    return this.cache;
+  };
+
+  /** Add a record, or replace the one with the same key. */
+  save(record: OwnTreasury): void {
+    const others = this.getSnapshot().filter((t) => ownTreasuryKey(t) !== ownTreasuryKey(record));
+    this.cache = [...others, record].sort((a, b) => a.createdAt - b.createdAt);
+    this.storage.setItem(this.key, JSON.stringify(this.cache));
+    for (const listener of this.listeners) listener();
+  }
+}

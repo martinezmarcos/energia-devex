@@ -15,7 +15,6 @@ import { currencyInfo, type CurrencyInfo, formatAmount } from "./amounts";
 import { type ActionContext, type Phase, runAction, type ScreenAction } from "./cofiActions";
 import { describeTxError, explorerTxUrl } from "./cofiChain";
 import type { CofiDeployment } from "./deployment";
-import type { OrganizationRole } from "./organizations";
 import {
   addressToBech32,
   type Agreement,
@@ -70,7 +69,7 @@ export function AgreementDetail({
   deployment: CofiDeployment;
   policyId: string;
   historySource: HistorySource;
-  treasuries: Partial<Record<OrganizationRole, Treasury>>;
+  treasuries: Partial<Record<string, Treasury>>;
   wallet: WalletState;
   actionContext: Omit<ActionContext, "api">;
   onBack: () => void;
@@ -246,7 +245,7 @@ export function AgreementDetail({
               info={info}
               live={live !== undefined && confirming === null}
               canDeposit={actions.some((a) => a.kind === "deposit" && a.partyIx === party.index)}
-              rule={party.treasury === undefined ? undefined : treasuries[party.treasury.role as OrganizationRole]}
+              rule={party.treasury === undefined ? undefined : treasuries[party.treasury.role]}
               keyHashes={connected?.account.keyHashes ?? null}
               busy={busy}
               onReserve={(signer) =>

@@ -94,14 +94,23 @@ export function explorerTxUrl(network: Network, txHash: string): string {
 }
 
 /** What went wrong building, signing or sending a transaction, in words for the person. */
-export function describeTxError(error: unknown, walletName: string): string {
+/** What a failed transaction was for, in the words the screen uses. */
+export type TxErrorContext = { failed: string; lowFunds: string };
+
+const OPENING: TxErrorContext = {
+  failed: "No se pudo crear el acuerdo",
+  lowFunds:
+    "La wallet no tiene ADA suficiente para abrir el acuerdo: la transacción bloquea unos ADA que vuelven al liquidar o devolver, más la comisión de la red.",
+};
+
+export function describeTxError(error: unknown, walletName: string, context: TxErrorContext = OPENING): string {
   const code = (error as { code?: unknown } | null)?.code;
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   if (code === "SIGN_DECLINED" || code === 2 || /declin|user.*(reject|cancel)/i.test(message)) {
     return `${walletName} no firmó la transacción. No se envió nada.`;
   }
   if (code === "INSUFFICIENT_FUNDS" || code === "INSUFFICIENT_COLLATERAL" || /insufficient|not enough/i.test(message)) {
-    return "La wallet no tiene ADA suficiente para abrir el acuerdo: la transacción bloquea unos ADA que vuelven al liquidar o devolver, más la comisión de la red.";
+    return context.lowFunds;
   }
   if (code === "NETWORK_MISMATCH") return `${walletName} está en otra red. Cambiala a la red de la app.`;
   if (code === "SCRIPT_FAILED" || code === "EVALUATION_FAILED" || code === "SCRIPT") {
@@ -116,5 +125,5 @@ export function describeTxError(error: unknown, walletName: string): string {
   const status = httpStatus(error);
   if (status === 429) return "El proveedor limitó los pedidos por un rato (HTTP 429). Esperá un minuto y probá de nuevo.";
   if (status !== undefined) return `El proveedor respondió con un error (HTTP ${status}). Probá de nuevo.`;
-  return message === "" ? "No se pudo crear el acuerdo." : `No se pudo crear el acuerdo: ${message}`;
+  return message === "" ? `${context.failed}.` : `${context.failed}: ${message}`;
 }

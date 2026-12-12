@@ -1,4 +1,4 @@
-import type { IFetcher } from "@meshsdk/core";
+import { type IFetcher, networkConfig } from "@meshsdk/core";
 import { useEffect, useMemo, useState } from "react";
 
 import { AgreementDetail } from "./AgreementDetail";
@@ -8,10 +8,13 @@ import type { Network, ProviderSettings } from "./config";
 import { CreateAgreement } from "./CreateAgreement";
 import type { CofiDeployment } from "./deployment";
 import type { Organization } from "./organizations";
+import { ownOrganization, ownTreasuryEntry } from "./ownTreasuries";
 import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs } from "./protocol/agreements";
 import { useAgreements, useNow, useProtocolParams } from "./useCofi";
-import { useTreasuries } from "./useWallet";
 import { hashOf, type View, viewOf } from "./routes";
+import { TreasuriesPage } from "./TreasuriesPage";
+import { useOwnTreasuries } from "./useOwnTreasuries";
+import { useTreasuries } from "./useWallet";
 import type { WalletState } from "./wallet";
 
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
@@ -29,9 +32,13 @@ function useView(): [View, (view: View) => void] {
   return [view, go];
 }
 
-/** The agreements of the deployment: the live list, and the form that opens a new one. */
+/**
+ * The agreements of the deployment: the live list, the form that opens a new
+ * one, an agreement's detail, and the treasuries made in this browser. Those
+ * join the deployment's everywhere a treasury is chosen or paid from, first.
+ */
 export function AgreementsPage({
-  deployment,
+  deployment: demoDeployment,
   script,
   fetcher,
   provider,
@@ -39,7 +46,7 @@ export function AgreementsPage({
   providerName,
   network,
   wallet,
-  organizations,
+  organizations: demoOrganizations,
 }: {
   deployment: CofiDeployment;
   script: CofiScript;
@@ -54,8 +61,21 @@ export function AgreementsPage({
   const [view, go] = useView();
   const [justOpened, setJustOpened] = useState<JustOpened | null>(null);
   const agreements = useAgreements(fetcher, script, providerName);
-  const params = useProtocolParams(fetcher, deployment.settings, providerName);
+  const params = useProtocolParams(fetcher, demoDeployment.settings, providerName);
   const now = useNow();
+  const own = useOwnTreasuries(network);
+  const networkId = networkConfig(network).networkId;
+  const deployment = useMemo(
+    () => ({
+      ...demoDeployment,
+      treasuries: [...own.flatMap((t) => ownTreasuryEntry(t, networkId) ?? []), ...demoDeployment.treasuries],
+    }),
+    [demoDeployment, own, networkId],
+  );
+  const organizations = useMemo(
+    () => [...own.flatMap((t) => ownOrganization(t, networkId) ?? []), ...demoOrganizations],
+    [demoOrganizations, own, networkId],
+  );
   const treasuries = useTreasuries(provider, organizations);
   const historySource = useMemo(
     () => ({
@@ -109,6 +129,10 @@ export function AgreementsPage({
     );
   }
 
+  if (view.kind === "treasuries") {
+    return <TreasuriesPage provider={provider} network={network} wallet={wallet} onBack={() => go({ kind: "list" })} />;
+  }
+
   if (view.kind === "detail") {
     return (
       <AgreementDetail
@@ -135,6 +159,7 @@ export function AgreementsPage({
       justOpened={justOpened}
       now={now}
       onCreate={() => go({ kind: "create" })}
+      onTreasuries={() => go({ kind: "treasuries" })}
     />
   );
 }

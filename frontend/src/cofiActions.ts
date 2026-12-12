@@ -6,6 +6,7 @@ import type { CofiDeployment, DemoTreasury } from "./deployment";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { CofiContract } from "./protocol/cofi";
 import { OrgWallet } from "./protocol/wallets";
+import { type Phase, signAndSend } from "./sendTx";
 import type { WalletApi } from "./wallet";
 
 // The transactions the screens send, with the connected wallet as the payer:
@@ -42,17 +43,7 @@ export async function cofiContract(ctx: ActionContext): Promise<CofiContract> {
 export const chainNow = async (ctx: Pick<ActionContext, "provider" | "providerKind">): Promise<number> =>
   (await fetchChainTip(ctx.provider, ctx.providerKind)).time;
 
-/** Phases the screen shows while a transaction goes out. */
-export type Phase = "building" | "signing" | "sending";
-
-/** Sign with the connected wallet and send. Returns the transaction hash. */
-export async function signAndSend(built: BuiltTx, onPhase: (phase: Phase) => void): Promise<string> {
-  onPhase("signing");
-  await built.sign();
-  onPhase("sending");
-  await built.submit();
-  return built.txHash;
-}
+export { type Phase, signAndSend } from "./sendTx";
 
 export type ScreenAction =
   | { kind: "deposit"; partyIx: number; treasury: DemoTreasury; signer: string }

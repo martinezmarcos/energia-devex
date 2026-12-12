@@ -1301,3 +1301,85 @@ code {
   color: var(--brick);
   font-weight: 700;
 }
+
+/* Your treasuries: make one, finish one, put funds in one. */
+
+.agreements-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.treasuries > .button:first-child {
+  margin-bottom: 1rem;
+}
+
+.treasury-create {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: 1.2rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+
+.treasury-create h2 {
+  margin: 0;
+}
+
+.treasury-steps {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.4rem;
+  color: var(--ink-soft);
+}
+
+.treasury-steps .step-current {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.treasury-steps .step-done {
+  color: var(--pine);
+}
+
+.treasury-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.treasury-table th,
+.treasury-table td {
+  padding: 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.treasury-table thead th {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.treasury-deposit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.input-small {
+  width: 7rem;
+  min-height: 2.3rem;
+}
+
+.treasury-deposit .field-error {
+  flex-basis: 100%;
+}
+
+.cell-link {
+  color: var(--pine);
+  font-weight: 700;
+}
