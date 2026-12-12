@@ -1051,6 +1051,35 @@ It adds two keys to the deployment file. The web app finds the treasuries in
   re-derives a treasury.
 - `address` is for lookups only (§9.4): never pay to it directly.
 
+### 9.9 Off-chain: the keeper (`off-chain/src/keeper.ts`)
+
+The keeper (§2) is `just keeper` (`off-chain/src/keeper-cli.ts`): a process
+that, every minute, lists the live agreements and closes the ones that can be
+closed, with its own wallet (`MNEMONIC`) as payer.
+
+- **Settle** when every share is in and at least 2 minutes are left before
+  the deadline. Closer than that, the transaction would likely reach the chain
+  after the deadline and be refused (§5.8), so the keeper waits and refunds.
+- **Refund** once the chain's time has reached the deadline (§5.9).
+- Anything else waits: it is reported with its reserved shares and deadline.
+
+Each transaction is confirmed, and listed at the keeper's address, before the
+next one is built, so the keeper never spends an input twice. If a
+transaction fails and the agreement is gone, someone else closed it first:
+the payout is the same, and the keeper reports it and goes on. Any other
+failure is reported and retried in the next round.
+
+What it can and cannot do: both redeemers are permissionless and every
+destination is fixed in the datum, so the keeper's wallet only pays the
+network fee and the min-UTxO top-ups (§8.3). A keeper that is down delays a
+payout; it can never divert one, and anyone can close the agreement instead.
+It need not be the deployer's wallet.
+
+`--dry-run` reports what a round would send and sends nothing; `--once` runs
+one round and exits non-zero if a transaction failed. The demo's end-to-end
+test (§8.4 setup) ends with one keeper round that settles a fully reserved
+agreement and refunds an expired one, and a second round that sends nothing.
+
 ## 10. Out of scope and future work
 
 Out of scope:

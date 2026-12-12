@@ -16,10 +16,19 @@ import {
   TREASURY_TARGETS,
   treasuryDeploymentOf,
 } from "./demo.js";
-import { chainRunners, type DeploymentRecord, readDeployment, runDeploy, writeDeployment } from "./deploy.js";
-import { waitForTx } from "./node.js";
+import {
+  chainRunners,
+  type DeploymentRecord,
+  readDeployment,
+  runDeploy,
+  settingsDeploymentOf,
+  writeDeployment,
+} from "./deploy.js";
+import { CofiContract } from "./cofi.js";
+import { keeperRound } from "./keeper.js";
+import { waitForTx, waitUntil } from "./node.js";
 import { resubmitter } from "./pending.js";
-import { chainTime, paymentKeyHash } from "./settings.js";
+import { chainTime, paymentKeyHash, settingsRefFor } from "./settings.js";
 import { devnet, freshWallet, poll } from "./testing/devnet.js";
 import { OrgWallet } from "./wallets.js";
 
@@ -28,7 +37,8 @@ import { OrgWallet } from "./wallets.js";
 // agreements; a second one sends nothing and leaves the file byte for byte; a
 // run cut before a transaction is sent, or after it went in but before it was
 // recorded, resumes with the saved transaction and sends nothing twice; `refund` and
-// `fund` do only what they say.
+// `fund` do only what they say. Then the keeper (./keeper.ts) settles the
+// agreement whose shares are all in and refunds the one that expired.
 //
 // Same gate as ./deploy.integration.test.ts.
 
@@ -125,6 +135,11 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
         network,
         deployment: treasuryDeploymentOf(record.wallets![role]!),
       }).fetch();
+    const lovelaceAt = async (address: string) =>
+      (await provider.fetchAddressUTxOs(address))
+        .flatMap((u) => u.output.amount)
+        .filter((a) => a.unit === "lovelace")
+        .reduce((sum, a) => sum + BigInt(a.quantity), 0n);
     const held = async (record: DemoRecord, role: (typeof DEMO_ROLES)[number], unit: string) =>
       BigInt(
         (await treasury(record, role)).walletUtxo.output.amount.find((a) => a.unit === unit)
@@ -227,5 +242,70 @@ if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
     expect(summary).toContain("sponsor treasury: 2500 ADA, 100000 tUSD");
     expect(summary).toContain("main agreement: Abierto, 0 of 2 reserved");
     expect(summary).toMatch(/refund agreement: (Parcial|Vencido), 1 of 2 reserved/);
-  }, 900_000);
+
+    // 6. Both organizations reserve their share of `main`, each paying its own fee.
+    await provider.addressTopup(community.address, "50");
+    await poll(
+      () => provider.fetchAddressUTxOs(community.address),
+      (utxos) => utxos.length > 0,
+    );
+    const cofiFor = (payer: typeof wallet) =>
+      new CofiContract({
+        provider,
+        network,
+        wallet: payer,
+        settings: settingsRefFor(settingsDeploymentOf(funded.record.settings!), 0),
+      });
+    const main = funded.record.demo!.agreements!.main!;
+    for (const [ix, role, member] of [
+      [0, "sponsor", sponsor],
+      [1, "community", community],
+    ] as const) {
+      const contract = cofiFor(member.wallet);
+      const org = new OrgWallet({
+        provider,
+        wallet: member.wallet,
+        network,
+        deployment: treasuryDeploymentOf(funded.record.wallets![role]!),
+      });
+      const built = await contract.deposit(
+        main.agreementId,
+        ix,
+        { wallet: org, signers: [paymentKeyHash(member.address)] },
+        await chainTime(provider),
+      );
+      await built.sign();
+      await built.submit();
+      await wait(built.txHash, contract.script.address);
+    }
+
+    // 7. Once the short `refund` agreement has expired, one keeper round
+    //    settles `main` and refunds it; the first `refund` one has an hour left.
+    const keeper = cofiFor(wallet);
+    const expiring = again.record.demo!.agreements!.refund!;
+    await waitUntil(provider, Date.parse(expiring.deadline));
+    const supplierBefore = await lovelaceAt(supplier.address);
+    const round = () =>
+      keeperRound({
+        contract: keeper,
+        now: () => chainTime(provider),
+        send: async (built) => {
+          await built.sign();
+          await built.submit();
+          await wait(built.txHash, deployerAddress);
+          return built.txHash;
+        },
+      });
+    const outcomes = await round();
+    const byId = Object.fromEntries(outcomes.map((o) => [o.agreementId, o]));
+    expect(byId[main.agreementId]).toMatchObject({ result: "sent", kind: "settle" });
+    expect(byId[expiring.agreementId]).toMatchObject({ result: "sent", kind: "refund" });
+    expect(byId[done.demo!.agreements!.refund!.agreementId]).toMatchObject({ result: "waiting" });
+    expect(outcomes).toHaveLength(3);
+    // The supplier is paid the whole invoice: 1,000 ADA.
+    expect((await lovelaceAt(supplier.address)) - supplierBefore).toBe(1_000_000_000n);
+
+    // A second round has nothing left to send.
+    expect((await round()).map((o) => o.result)).toEqual(["waiting"]);
+  }, 1_200_000);
 });

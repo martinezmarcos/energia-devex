@@ -60,6 +60,12 @@ deploy-preprod: build-on-chain
 demo-preprod *args: deploy-preprod
     @just -f off-chain/Justfile demo preprod {{args}}
 
+# Optional: --once, --dry-run or --every <seconds>.
+
+# Run the keeper on preprod: settle ready agreements, refund expired ones (never deploys)
+keeper *args: build-on-chain
+    @just -f off-chain/Justfile keeper preprod {{args}}
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
