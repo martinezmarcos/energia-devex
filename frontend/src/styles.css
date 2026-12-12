@@ -11,8 +11,9 @@
  * slow glows. Glass only where something floats (the ring's labels, the bar
  * once the page scrolls under it, the wallet menu).
  *
- * Type: Schibsted Grotesk for everything; JetBrains Mono only for what is
- * copied from the chain (ids, addresses, hashes, clocks).
+ * Type: Wix Madefor, Display for headings and figures, Text for reading;
+ * JetBrains Mono only for what is copied from the chain (ids, addresses,
+ * hashes, clocks).
  *
  * Motion: the rings draw themselves in once; screens cross-fade. Buttons and
  * cards never move under the pointer, they only change colour.
@@ -40,7 +41,8 @@
   --part-d: #7c9bd0;
   --part-e: #c98563;
 
-  --text: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, sans-serif;
+  --text: "Wix Madefor Text Variable", "Wix Madefor Text", system-ui, sans-serif;
+  --display: "Wix Madefor Display Variable", "Wix Madefor Display", var(--text);
   --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
   /* A modular scale of 1.25 from a 16.5px body. */
@@ -121,6 +123,20 @@ code {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Headings and figures are set in the display cut. */
+h1,
+h2,
+h3,
+legend,
+.brand-name,
+.ring-figure,
+.figures dd,
+.agreement-total,
+.detail-progress-figure strong,
+.role-name {
+  font-family: var(--display);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -559,9 +575,9 @@ code {
 .hero-title {
   max-width: 13ch;
   margin: 0;
-  font-size: clamp(2.6rem, 6.1vw, 5.3rem);
-  font-weight: 620;
-  letter-spacing: -0.048em;
+  font-size: clamp(2.6rem, 6vw, 5.2rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 0.97;
   text-wrap: balance;
 }
@@ -769,7 +785,7 @@ code {
 
 .panel h1 {
   font-size: var(--step-3);
-  font-weight: 620;
+  font-weight: 680;
 }
 
 .panel h2 {
@@ -1087,7 +1103,7 @@ code {
 .agreement-total {
   margin: 0;
   font-size: var(--step-2);
-  font-weight: 620;
+  font-weight: 680;
   letter-spacing: -0.035em;
   line-height: 1.1;
 }
@@ -1451,7 +1467,7 @@ code {
 .detail-progress-figure strong {
   color: var(--ink);
   font-size: var(--step-4);
-  font-weight: 620;
+  font-weight: 680;
   letter-spacing: -0.045em;
 }
 

@@ -1,4 +1,5 @@
-import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/wix-madefor-display";
+import "@fontsource-variable/wix-madefor-text";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 
