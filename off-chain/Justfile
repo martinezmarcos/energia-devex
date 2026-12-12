@@ -39,3 +39,9 @@ deploy network="preprod": _install
 demo network="preprod" *args: _install
     @npm run --silent bundle-blueprint
     npx tsx src/demo-cli.ts {{network}} {{args}}
+
+# Settle and refund the live agreements on <network> (preprod | devnet), every minute.
+# Flags: --once (one round), --dry-run (report only), --every <seconds>.
+keeper network="preprod" *args: _install
+    @npm run --silent bundle-blueprint
+    npx tsx src/keeper-cli.ts {{network}} {{args}}
