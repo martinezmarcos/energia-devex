@@ -1,6 +1,6 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource/atkinson-hyperlegible-next/400.css";
-import "@fontsource/atkinson-hyperlegible-next/700.css";
+import "@fontsource-variable/funnel-display";
+import "@fontsource-variable/funnel-sans";
+import "@fontsource-variable/martian-mono/standard.css";
 import "./styles.css";
 
 import { StrictMode } from "react";

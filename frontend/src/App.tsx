@@ -24,6 +24,7 @@ import { type Organization, readOrganizations } from "./organizations";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { cofiScript, type CofiScript } from "./protocol/agreements";
 import { RolePanel } from "./RolePanel";
+import { hashOf } from "./routes";
 import { useWallet } from "./useWallet";
 import type { InstalledWallet } from "./wallet";
 import { WalletMenu } from "./WalletMenu";
@@ -62,33 +63,41 @@ const formatInt = new Intl.NumberFormat("es-AR");
 export function App() {
   const network = config.ok ? config.config.network : config.network;
   const wallet = useWallet();
+  const rolePanel =
+    config.ok && provider !== null && wallet.kind === "connected" ? (
+      <RolePanel
+        state={wallet}
+        network={network}
+        provider={provider}
+        settings={config.config.provider}
+        organizations={organizations.list}
+      />
+    ) : null;
+  const listsAgreements = "script" in cofi && fetcher !== null;
   return (
-    <div className="shell">
-      <header className="masthead">
-        <a className="brand" href="/" aria-label="cofi, inicio">
-          <BrandMark />
-          <span className="brand-name">cofi</span>
-        </a>
-        <p className="brand-line">Cofinanciamiento de facturas entre instituciones</p>
-        <NetworkBadge network={network} />
-        <WalletMenu state={wallet} network={network} />
-      </header>
+    <>
+      <Backdrop />
+      <div className="shell">
+        <header className="masthead">
+          <a className="brand" href="#" aria-label="cofi, inicio" title="Cofinanciamiento de facturas entre instituciones">
+            <BrandMark />
+            <span className="brand-name">cofi</span>
+          </a>
+          <nav className="masthead-nav" aria-label="Secciones">
+            <a href="#">Acuerdos</a>
+            <a href={hashOf({ kind: "treasuries" })}>Tesorerías</a>
+          </nav>
+          <NetworkBadge network={network} />
+          <WalletMenu state={wallet} network={network} />
+        </header>
 
-      <main className="content">
-        {wallet.kind === "mainnet" && <MainnetNotice wallet={wallet.wallet} network={network} />}
-        {config.ok && provider !== null ? (
-          <>
-            {wallet.kind === "connected" && (
-              <RolePanel
-                state={wallet}
-                network={network}
-                provider={provider}
-                settings={config.config.provider}
-                organizations={organizations.list}
-              />
-            )}
-            {"script" in cofi && fetcher !== null && (
-              <AgreementsPage
+        <main className="content">
+          {wallet.kind === "mainnet" && <MainnetNotice wallet={wallet.wallet} network={network} />}
+          {config.ok && provider !== null ? (
+            <>
+              {!listsAgreements && rolePanel}
+              {"script" in cofi && fetcher !== null && (
+                <AgreementsPage
                 deployment={cofi.deployment}
                 script={cofi.script}
                 fetcher={fetcher}
@@ -98,15 +107,73 @@ export function App() {
                 network={network}
                 wallet={wallet}
                 organizations={organizations.list}
+                aside={rolePanel}
               />
-            )}
+              )}
+            </>
+          ) : (
+            !config.ok && <MissingConfig provider={config.provider} problems={config.problems} />
+          )}
+          <DeploymentProblems />
+        </main>
+
+        <footer className="footer">
+          {config.ok && provider !== null && (
             <ChainStatus provider={provider} network={network} settings={config.config.provider} />
-          </>
-        ) : (
-          !config.ok && <MissingConfig provider={config.provider} problems={config.problems} />
-        )}
-        <DeploymentStatus />
-      </main>
+          )}
+          <div className="footer-main">
+            <div className="footer-brand">
+              <BrandMark />
+              <p>
+                Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los
+                montos son tADA y tUSD, sin valor.
+              </p>
+            </div>
+            <nav className="footer-links" aria-label="Más sobre cofi">
+              <div>
+                <h2>Protocolo</h2>
+                <a href={`${REPO}/blob/main/spec/cofi.md`}>Especificación</a>
+                <a href={REPO}>Código fuente</a>
+                {"script" in cofi && (
+                  <a href={`https://${network}.cardanoscan.io/address/${cofi.script.address}`}>Contrato en el explorador</a>
+                )}
+              </div>
+              <div>
+                <h2>Para probarlo</h2>
+                <a href="https://docs.cardano.org/cardano-testnets/tools/faucet">Faucet de tADA</a>
+                <a href={`${REPO}#run-the-web-app`}>Conectar una wallet</a>
+              </div>
+            </nav>
+          </div>
+          <p className="footer-fine">
+            {deployment === null ? (
+              <>Sin despliegue en esta red todavía.</>
+            ) : (
+              <>
+                Contratos leídos de <code>{deploymentPath}</code>.
+              </>
+            )}{" "}
+            Validador sin auditar, ContractsLibrary v0.2.0 (beta).
+          </p>
+        </footer>
+      </div>
+    </>
+  );
+}
+
+const REPO = "https://github.com/martinezmarcos/energia-devex";
+
+/**
+ * The colour behind the glass: four soft blobs that drift slowly, painted by
+ * CSS alone. Decorative, so hidden from assistive technology.
+ */
+function Backdrop() {
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <span className="blob blob-sun" />
+      <span className="blob blob-sage" />
+      <span className="blob blob-peach" />
+      <span className="blob blob-sky" />
     </div>
   );
 }
@@ -305,22 +372,27 @@ function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; 
   );
 }
 
-function DeploymentStatus() {
+/** What keeps the app from reading the cofi contracts, if anything. */
+function DeploymentProblems() {
+  const problems = [
+    ...(organizations.error !== undefined ? [organizations.error] : []),
+    ...("problem" in cofi && cofi.problem !== null ? [cofi.problem] : []),
+  ];
+  if (deployment !== null && problems.length === 0) return null;
   return (
     <section className="panel deployment" aria-labelledby="deployment-title">
       <h2 id="deployment-title">Contratos de cofi</h2>
-      {deployment === null ? (
+      {deployment === null && (
         <p>
           Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de{" "}
           <code>{deploymentPath}</code>; se genera con <code>just deploy-preprod</code>.
         </p>
-      ) : (
-        <p>
-          Despliegue cargado de <code>{deploymentPath}</code>.
-        </p>
       )}
-      {organizations.error !== undefined && <p className="notice notice-error">{organizations.error}</p>}
-      {"problem" in cofi && cofi.problem !== null && <p className="notice notice-error">{cofi.problem}</p>}
+      {problems.map((problem) => (
+        <p key={problem} className="notice notice-error">
+          {problem}
+        </p>
+      ))}
     </section>
   );
 }

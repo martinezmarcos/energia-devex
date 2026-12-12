@@ -31,16 +31,12 @@ export function AgreementList({
   testToken,
   justOpened,
   now,
-  onCreate,
-  onTreasuries,
 }: {
   reading: Reading<Agreement[]>;
   network: Network;
   testToken: TestToken | undefined;
   justOpened: JustOpened | null;
   now: number;
-  onCreate: (() => void) | null;
-  onTreasuries: () => void;
 }) {
   const agreements =
     reading.kind === "ok" ? [...reading.value].sort((a, b) => a.datum.deadline - b.datum.deadline) : [];
@@ -55,20 +51,10 @@ export function AgreementList({
           <p className="agreements-sub" aria-live="polite">
             {reading.kind === "loading" && "Leyendo los acuerdos de la red…"}
             {reading.kind === "ok" &&
-              `${agreements.length === 1 ? "1 acuerdo vivo" : `${agreements.length} acuerdos vivos`} · leídos ${
+              `${agreements.length === 1 ? "1 acuerdo vivo" : `${agreements.length} acuerdos vivos`}, leídos ${
                 age === undefined || age < 5 ? "recién" : `hace ${age} s`
               }`}
           </p>
-        </div>
-        <div className="agreements-actions">
-          <button type="button" className="button" onClick={onTreasuries}>
-            Tus tesorerías
-          </button>
-          {onCreate !== null && (
-            <button type="button" className="button button-primary" onClick={onCreate}>
-              Nuevo acuerdo
-            </button>
-          )}
         </div>
       </div>
 
