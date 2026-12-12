@@ -28,14 +28,15 @@ import {
 import { type Reading, useAgreementHistory, useNow } from "./useCofi";
 import type { Treasury } from "./useWallet";
 import type { WalletState } from "./wallet";
+import { dateFormat, t } from "./i18n";
 
-const formatDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short" });
+const formatDate = { format: (time: number) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(time) };
 
 const bech32 = (address: AgreementDatum["supplier"]): string => {
   try {
     return addressToBech32(address, 0);
   } catch {
-    return "dirección no estándar";
+    return t("dirección no estándar", "non-standard address");
   }
 };
 
@@ -116,7 +117,10 @@ export function AgreementDetail({
       setProblem({
         contention,
         message: contention
-          ? "Otra persona movió este acuerdo antes que vos (reservó, liquidó o devolvió). Ya se recargó el estado: revisalo y, si todavía corresponde, probá de nuevo."
+          ? t(
+              "Otra persona movió este acuerdo antes que vos (reservó, liquidó o devolvió). Ya se recargó el estado: revisalo y, si todavía corresponde, probá de nuevo.",
+              "Someone else moved this agreement before you (reserved, settled or refunded). The state has been read again: check it and, if it still applies, try again.",
+            )
           : describeTxError(error, connected.wallet.name),
       });
       if (contention) onChanged();
@@ -128,7 +132,7 @@ export function AgreementDetail({
   const header = (
     <div className="agreements-head">
       <button type="button" className="button" onClick={onBack}>
-        ← Acuerdos
+        ← {t("Acuerdos", "Agreements")}
       </button>
     </div>
   );
@@ -138,13 +142,15 @@ export function AgreementDetail({
     return (
       <section className="panel detail" aria-labelledby="detail-title">
         {header}
-        <h1 id="detail-title">Acuerdo #{agreementId.slice(0, 8)}</h1>
+        <h1 id="detail-title">
+          {t("Acuerdo", "Agreement")} #{agreementId.slice(0, 8)}
+        </h1>
         {failed ? (
           <p className="notice notice-error">
-            No se encontró este acuerdo en la red: {history.message}
+            {t("No se encontró este acuerdo en la red:", "This agreement was not found on the network:")} {history.message}
           </p>
         ) : (
-          <p className="agreements-sub">Leyendo el acuerdo de la red…</p>
+          <p className="agreements-sub">{t("Leyendo el acuerdo de la red…", "Reading the agreement from the network…")}</p>
         )}
       </section>
     );
@@ -169,13 +175,15 @@ export function AgreementDetail({
         >
           {closed
             ? !receipt.verified
-              ? "Cerrado, pagos sin verificar"
+              ? t("Cerrado, pagos sin verificar", "Closed, payments unverified")
               : receipt.kind === "paid"
-                ? "Liquidado"
-                : "Devuelto"
+                ? t("Liquidado", "Settled")
+                : t("Devuelto", "Refunded")
             : STATE_LABELS[view.status.state]}
         </span>
-        <h1 id="detail-title">Acuerdo #{agreementId.slice(0, 8)}</h1>
+        <h1 id="detail-title">
+          {t("Acuerdo", "Agreement")} #{agreementId.slice(0, 8)}
+        </h1>
       </div>
 
       <div className="detail-hero">
@@ -185,7 +193,7 @@ export function AgreementDetail({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            aria-label="Parte de la factura reservada"
+            aria-label={t("Parte de la factura reservada", "Share of the invoice reserved")}
           >
             <PartsRing
               size={148}
@@ -199,17 +207,19 @@ export function AgreementDetail({
           </div>
           <div>
             <p className="detail-progress-figure">
-              <strong>{formatAmount(view.reserved, { ...info, label: "" }).trim()}</strong> de{" "}
-              {formatAmount(view.total, info)} reservados
+              <strong>{formatAmount(view.reserved, { ...info, label: "" }).trim()}</strong> {t("de", "of")}{" "}
+              {formatAmount(view.total, info)} {t("reservados", "reserved")}
             </p>
             <p className="agreements-sub">
-              {view.status.deposited} de {view.parties.length} partes reservaron. Cada una deposita su monto más su parte
-              de la comisión ({formatAmount(view.fee, info)} en total).
+              {t(
+                `${view.status.deposited} de ${view.parties.length} partes reservaron. Cada una deposita su monto más su parte de la comisión (${formatAmount(view.fee, info)} en total).`,
+                `${view.status.deposited} of ${view.parties.length} parties have reserved. Each deposits its amount plus its share of the fee (${formatAmount(view.fee, info)} in all).`,
+              )}
             </p>
           </div>
         </div>
         <div className={`countdown${view.remainingMs <= 0 ? " countdown-over" : ""}`} aria-live="off">
-          <p className="countdown-label">{view.remainingMs > 0 ? "Vence en" : "Venció"}</p>
+          <p className="countdown-label">{view.remainingMs > 0 ? t("Vence en", "Due in") : t("Venció", "Expired")}</p>
           <p className="countdown-clock">
             {view.remainingMs > 0 ? formatCountdown(view.remainingMs) : relativeTime(datum.deadline, now)}
           </p>
@@ -219,9 +229,12 @@ export function AgreementDetail({
 
       {confirming !== null && (
         <p className="notice notice-ok" role="status">
-          Transacción enviada. Confirmando en la red (suele tardar menos de un minuto):{" "}
+          {t(
+            "Transacción enviada. Confirmando en la red (suele tardar menos de un minuto):",
+            "Transaction sent. Confirming on the network (usually under a minute):",
+          )}{" "}
           <a href={explorerTxUrl(actionContext.network, confirming.txHash)} target="_blank" rel="noreferrer">
-            ver en el explorador
+            {t("ver en el explorador", "see it in the explorer")}
           </a>
           .
         </p>
@@ -232,18 +245,20 @@ export function AgreementDetail({
         </p>
       )}
       {connected === null && !closed && (
-        <p className="notice notice-warn">Conectá tu wallet para reservar, liquidar o devolver.</p>
+        <p className="notice notice-warn">
+          {t("Conectá tu wallet para reservar, liquidar o devolver.", "Connect your wallet to reserve, settle or refund.")}
+        </p>
       )}
 
-      <h2 className="detail-section">Saldos</h2>
+      <h2 className="detail-section">{t("Saldos", "Balances")}</h2>
       <table className="parties-table">
         <thead>
           <tr>
-            <th scope="col">Parte</th>
-            <th scope="col">Deposita</th>
-            <th scope="col">Saldo en el acuerdo</th>
+            <th scope="col">{t("Parte", "Party")}</th>
+            <th scope="col">{t("Deposita", "Deposits")}</th>
+            <th scope="col">{t("Saldo en el acuerdo", "Balance in the agreement")}</th>
             <th scope="col">
-              <span className="visually-hidden">Acción</span>
+              <span className="visually-hidden">{t("Acción", "Action")}</span>
             </th>
           </tr>
         </thead>
@@ -266,7 +281,7 @@ export function AgreementDetail({
           ))}
           <tr className="supplier-row">
             <th scope="row">
-              Proveedor
+              {t("Proveedor", "Supplier")}
               <span className="party-address" title={bech32(datum.supplier)}>
                 {bech32(datum.supplier)}
               </span>
@@ -274,8 +289,10 @@ export function AgreementDetail({
             <td>—</td>
             <td>
               <strong>{formatAmount(receipt?.kind === "paid" && receipt.verified ? view.total : 0n, info)}</strong>
-              {receipt === null && <span className="cell-note">hasta liquidar</span>}
-              {receipt !== null && !receipt.verified && <span className="cell-note">pago sin verificar</span>}
+              {receipt === null && <span className="cell-note">{t("hasta liquidar", "until settled")}</span>}
+              {receipt !== null && !receipt.verified && (
+                <span className="cell-note">{t("pago sin verificar", "payment unverified")}</span>
+              )}
             </td>
             <td />
           </tr>
@@ -289,7 +306,10 @@ export function AgreementDetail({
               action={{ kind: "settle" }}
               busy={busy}
               disabled={connected === null}
-              label={`Liquidar: pagar ${formatAmount(view.total, info)} al proveedor`}
+              label={t(
+                `Liquidar: pagar ${formatAmount(view.total, info)} al proveedor`,
+                `Settle: pay ${formatAmount(view.total, info)} to the supplier`,
+              )}
               onRun={run}
             />
           )}
@@ -298,14 +318,15 @@ export function AgreementDetail({
               action={{ kind: "refund" }}
               busy={busy}
               disabled={connected === null}
-              label="Devolver las reservas"
+              label={t("Devolver las reservas", "Refund the reserves")}
               onRun={run}
             />
           )}
           <p className="cell-note">
-            Cualquiera puede {canSettle ? "liquidarlo" : "devolverlo"}: no hace falta ser parte. Los fondos solo van a los
-            destinos fijados en el acuerdo, y quien lo ejecuta paga la comisión de la red. El keeper del protocolo lo
-            hace automáticamente cuando está en servicio.
+            {t(
+              `Cualquiera puede ${canSettle ? "liquidarlo" : "devolverlo"}: no hace falta ser parte. Los fondos solo van a los destinos fijados en el acuerdo, y quien lo ejecuta paga la comisión de la red. El keeper del protocolo lo hace automáticamente cuando está en servicio.`,
+              `Anyone can ${canSettle ? "settle" : "refund"} it: you need not be a party. The funds only go where the agreement says, and whoever runs it pays the network fee. The protocol's keeper does it automatically when it is running.`,
+            )}
           </p>
         </div>
       )}
@@ -313,16 +334,16 @@ export function AgreementDetail({
       {receipt !== null && <ReceiptView receipt={receipt} info={info} network={actionContext.network} />}
 
       <details className="detail-terms">
-        <summary>Términos e historial</summary>
+        <summary>{t("Términos e historial", "Terms and history")}</summary>
         <dl className="agreement-facts">
           <div>
-            <dt>Huella SHA-256 de la factura</dt>
+            <dt>{t("Huella SHA-256 de la factura", "SHA-256 fingerprint of the invoice")}</dt>
             <dd>
               <code>{datum.invoiceHash}</code>
             </dd>
           </div>
           <div>
-            <dt>Identificador</dt>
+            <dt>{t("Identificador", "Identifier")}</dt>
             <dd>
               <code>{datum.agreementId}</code>
             </dd>
@@ -342,7 +363,9 @@ export function AgreementDetail({
           </ol>
         ) : (
           <p className="cell-note">
-            {history.kind === "loading" ? "Leyendo el historial…" : `No se pudo leer el historial: ${history.message}`}
+            {history.kind === "loading"
+              ? t("Leyendo el historial…", "Reading the history…")
+              : t(`No se pudo leer el historial: ${history.message}`, `The history could not be read: ${history.message}`)}
           </p>
         )}
       </details>
@@ -353,13 +376,13 @@ export function AgreementDetail({
 function eventLabel(event: AgreementEvent): string {
   switch (event.kind) {
     case "open":
-      return "Creado";
+      return t("Creado", "Created");
     case "deposit":
-      return `Reservó la parte ${partyLetter(event.partyIx)}`;
+      return t(`Reservó la parte ${partyLetter(event.partyIx)}`, `Party ${partyLetter(event.partyIx)} reserved`);
     case "settle":
-      return "Liquidado: se pagó al proveedor";
+      return t("Liquidado: se pagó al proveedor", "Settled: the supplier was paid");
     case "refund":
-      return "Devuelto a las partes";
+      return t("Devuelto a las partes", "Refunded to the parties");
   }
 }
 
@@ -396,12 +419,14 @@ function PartyRowView({
       <td>
         {formatAmount(party.deposit, info)}
         <span className="cell-note">
-          {formatAmount(party.amount, info)} + {formatAmount(party.fee, info)} de comisión
+          {formatAmount(party.amount, info)} + {formatAmount(party.fee, info)} {t("de comisión", "fee")}
         </span>
       </td>
       <td>
         <strong>{formatAmount(party.deposited ? party.deposit : 0n, info)}</strong>
-        <span className="cell-note">{party.deposited ? "reservado" : live ? "pendiente" : "no reservó"}</span>
+        <span className="cell-note">
+          {party.deposited ? t("reservado", "reserved") : live ? t("pendiente", "pending") : t("no reservó", "did not reserve")}
+        </span>
       </td>
       <td>
         {access !== null &&
@@ -410,7 +435,7 @@ function PartyRowView({
               action={{ kind: "deposit", partyIx: party.index, treasury: party.treasury!, signer: access.signer }}
               busy={busy}
               disabled={false}
-              label={`Reservar ${party.letter}`}
+              label={`${t("Reservar", "Reserve")} ${party.letter}`}
               onRun={() => onReserve(access.signer)}
             />
           ) : (
@@ -421,11 +446,11 @@ function PartyRowView({
   );
 }
 
-const PHASES: Record<Phase, string> = {
-  building: "Preparando…",
-  signing: "Firmá en tu wallet…",
-  sending: "Enviando…",
-};
+const phases = (): Record<Phase, string> => ({
+  building: t("Preparando…", "Preparing…"),
+  signing: t("Firmá en tu wallet…", "Sign in your wallet…"),
+  sending: t("Enviando…", "Sending…"),
+});
 
 function ActionButton({
   action,
@@ -448,7 +473,7 @@ function ActionButton({
       disabled={disabled || busy !== null}
       onClick={() => onRun(action)}
     >
-      {mine ? PHASES[busy.phase] : label}
+      {mine ? phases()[busy.phase] : label}
     </button>
   );
 }
@@ -458,17 +483,21 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
     <section className="receipt" aria-labelledby="receipt-title">
       <h2 id="receipt-title">
         {receipt.verified
-          ? `Comprobante: ${receipt.kind === "paid" ? "factura pagada" : "reservas devueltas"}`
-          : "Cierre sin comprobante verificado"}
+          ? receipt.kind === "paid"
+            ? t("Comprobante: factura pagada", "Receipt: invoice paid")
+            : t("Comprobante: reservas devueltas", "Receipt: reserves refunded")
+          : t("Cierre sin comprobante verificado", "Closed without a verified receipt")}
       </h2>
       {!receipt.verified && (
         <p className="notice notice-error" role="alert">
-          La transacción que cerró el acuerdo no muestra todos los pagos que fijaban sus términos. Las líneas marcadas no
-          se encontraron entre sus salidas: revisá la transacción en el explorador.
+          {t(
+            "La transacción que cerró el acuerdo no muestra todos los pagos que fijaban sus términos. Las líneas marcadas no se encontraron entre sus salidas: revisá la transacción en el explorador.",
+            "The transaction that closed the agreement does not show every payment its terms set. The marked lines were not found among its outputs: check the transaction in the explorer.",
+          )}
         </p>
       )}
       <p className="cell-note">
-        {formatDate.format(receipt.blockTime)} · transacción{" "}
+        {formatDate.format(receipt.blockTime)} · {t("transacción", "transaction")}{" "}
         <a href={explorerTxUrl(network, receipt.txHash)} target="_blank" rel="noreferrer">
           <code>{receipt.txHash}</code>
         </a>
@@ -483,9 +512,15 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
               </th>
               <td>
                 <strong>{formatAmount(line.quantity, info)}</strong>
-                {!line.verified && <span className="cell-note cell-note-error">no se encontró este pago en la transacción</span>}
+                {!line.verified && (
+                  <span className="cell-note cell-note-error">
+                    {t("no se encontró este pago en la transacción", "this payment was not found in the transaction")}
+                  </span>
+                )}
                 {line.fee !== undefined && (
-                  <span className="cell-note">incluye {formatAmount(line.fee, info)} de comisión</span>
+                  <span className="cell-note">
+                    {t(`incluye ${formatAmount(line.fee, info)} de comisión`, `includes ${formatAmount(line.fee, info)} fee`)}
+                  </span>
                 )}
               </td>
             </tr>

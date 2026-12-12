@@ -18,6 +18,7 @@ import { TreasuriesPage } from "./TreasuriesPage";
 import { useOwnTreasuries } from "./useOwnTreasuries";
 import { useTreasuries } from "./useWallet";
 import type { WalletState } from "./wallet";
+import { t } from "./i18n";
 
 /**
  * Change the screen inside a view transition, where the browser has them and
@@ -163,12 +164,12 @@ export function AgreementsPage({
     }
     return withAside(
       <section className="panel" aria-labelledby="create-title">
-        <h1 id="create-title">Nuevo acuerdo</h1>
+        <h1 id="create-title">{t("Nuevo acuerdo", "New agreement")}</h1>
         {params.state.kind === "loading" ? (
-          <p>Leyendo los términos del protocolo (comisión y monedas aceptadas)…</p>
+          <p>{t("Leyendo los términos del protocolo (comisión y monedas aceptadas)…", "Reading the protocol's terms (fee and accepted currencies)…")}</p>
         ) : (
           <p className="notice notice-error">
-            No se pudieron leer los términos del protocolo: {params.state.message}
+            {t("No se pudieron leer los términos del protocolo:", "The protocol's terms could not be read:")} {params.state.message}
           </p>
         )}
         <button type="button" className="button" onClick={() => go({ kind: "list" })}>

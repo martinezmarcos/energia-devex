@@ -4,6 +4,7 @@ import { type ChainProvider, REFRESH_MS } from "./chain";
 import type { Network, ProviderSettings } from "./config";
 import { type CofiParams, decodeCofiSettings } from "./protocol/cofi";
 import { findSettingsUtxo, type SettingsRef } from "./protocol/settings";
+import { t } from "./i18n";
 
 // How the agreement screens read cofi from the chain, through the app's
 // provider (Demeter or Koios), and how they report what went wrong.
@@ -19,7 +20,11 @@ export function httpStatus(error: unknown): number | undefined {
   }
 }
 
-const UNREAD = "El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.";
+const unread = () =>
+  t(
+    "El proveedor no devolvió los UTxOs de la dirección. La app vuelve a probar sola.",
+    "The provider did not return the address's UTxOs. The app tries again by itself.",
+  );
 
 type KoiosUtxo = { asset_list?: { policy_id?: unknown; asset_name?: unknown }[] | null };
 
@@ -52,13 +57,13 @@ export function checkedFetcher(
       if (kind === "koios") {
         const rows: unknown = await provider.post("address_info", { _addresses: [address] });
         if (!Array.isArray(rows)) throw new Error("Respuesta inesperada del proveedor: address_info");
-        if (koiosHolds(rows, asset)) throw new Error(UNREAD);
+        if (koiosHolds(rows, asset)) throw new Error(unread());
         return utxos;
       }
       try {
         const filter = asset === undefined ? "" : `/${asset}`;
         const page: unknown = await provider.get(`addresses/${address}/utxos${filter}?count=1&page=1`);
-        if (Array.isArray(page) && page.length > 0) throw new Error(UNREAD);
+        if (Array.isArray(page) && page.length > 0) throw new Error(unread());
       } catch (error) {
         // Blockfrost answers 404 for an address that never held anything.
         if (httpStatus(error) !== 404) throw error;
@@ -75,7 +80,12 @@ export async function readProtocolParams(
 ): Promise<CofiParams> {
   const utxo = await findSettingsUtxo(fetcher as IFetcher, settings);
   if (utxo === undefined) {
-    throw new Error("No se encontró el Settings del protocolo en la red. ¿Corrió el despliegue?");
+    throw new Error(
+      t(
+        "No se encontró el Settings del protocolo en la red. ¿Corrió el despliegue?",
+        "The protocol's Settings was not found on the network. Did the deployment run?",
+      ),
+    );
   }
   return decodeCofiSettings(utxo.output.plutusData!);
 }
@@ -97,33 +107,47 @@ export function explorerTxUrl(network: Network, txHash: string): string {
 /** What a failed transaction was for, in the words the screen uses. */
 export type TxErrorContext = { failed: string; lowFunds: string };
 
-const OPENING: TxErrorContext = {
-  failed: "No se pudo crear el acuerdo",
-  lowFunds:
+const opening = (): TxErrorContext => ({
+  failed: t("No se pudo crear el acuerdo", "The agreement could not be created"),
+  lowFunds: t(
     "La wallet no tiene ADA suficiente para abrir el acuerdo: la transacción bloquea unos ADA que vuelven al liquidar o devolver, más la comisión de la red.",
-};
+    "The wallet does not have enough ADA to open the agreement: the transaction locks some ADA, which come back on settling or refunding, plus the network fee.",
+  ),
+});
 
-export function describeTxError(error: unknown, walletName: string, context: TxErrorContext = OPENING): string {
+export function describeTxError(error: unknown, walletName: string, context: TxErrorContext = opening()): string {
   const code = (error as { code?: unknown } | null)?.code;
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   if (code === "SIGN_DECLINED" || code === 2 || /declin|user.*(reject|cancel)/i.test(message)) {
-    return `${walletName} no firmó la transacción. No se envió nada.`;
+    return t(`${walletName} no firmó la transacción. No se envió nada.`, `${walletName} did not sign the transaction. Nothing was sent.`);
   }
   if (code === "INSUFFICIENT_FUNDS" || code === "INSUFFICIENT_COLLATERAL" || /insufficient|not enough/i.test(message)) {
     return context.lowFunds;
   }
-  if (code === "NETWORK_MISMATCH") return `${walletName} está en otra red. Cambiala a la red de la app.`;
+  if (code === "NETWORK_MISMATCH") {
+    return t(`${walletName} está en otra red. Cambiala a la red de la app.`, `${walletName} is on another network. Switch it to the app's.`);
+  }
   if (code === "SCRIPT_FAILED" || code === "EVALUATION_FAILED" || code === "SCRIPT") {
-    return `El contrato rechazó la transacción antes de firmarla: ${message}`;
+    return t(`El contrato rechazó la transacción antes de firmarla: ${message}`, `The contract rejected the transaction before signing: ${message}`);
   }
   if (code === "SUBMIT_FAILED" || code === "REJECTED") {
-    return `La red rechazó la transacción: ${message}`;
+    return t(`La red rechazó la transacción: ${message}`, `The network rejected the transaction: ${message}`);
   }
   if (/No UTxOs found/i.test(message)) {
-    return "La wallet no tiene fondos en esta red. Cargale ADA de prueba desde el faucet.";
+    return t(
+      "La wallet no tiene fondos en esta red. Cargale ADA de prueba desde el faucet.",
+      "The wallet has no funds on this network. Top it up with test ADA from the faucet.",
+    );
   }
   const status = httpStatus(error);
-  if (status === 429) return "El proveedor limitó los pedidos por un rato (HTTP 429). Esperá un minuto y probá de nuevo.";
-  if (status !== undefined) return `El proveedor respondió con un error (HTTP ${status}). Probá de nuevo.`;
+  if (status === 429) {
+    return t(
+      "El proveedor limitó los pedidos por un rato (HTTP 429). Esperá un minuto y probá de nuevo.",
+      "The provider is limiting requests for a while (HTTP 429). Wait a minute and try again.",
+    );
+  }
+  if (status !== undefined) {
+    return t(`El proveedor respondió con un error (HTTP ${status}). Probá de nuevo.`, `The provider answered with an error (HTTP ${status}). Try again.`);
+  }
   return message === "" ? `${context.failed}.` : `${context.failed}: ${message}`;
 }

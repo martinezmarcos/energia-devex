@@ -10,15 +10,19 @@ import {
   type PlutusAddress,
 } from "./protocol/agreements";
 import { currencyUnit, protocolFee } from "./protocol/cofi";
+import { t } from "./i18n";
 
 // The detail screen, apart from React: what an agreement shows (progress, each
 // party, the countdown), who may reserve, what a failed transaction means, and
 // the receipt once the agreement is closed. Pure.
 
-const TREASURY_NAMES: Record<string, string> = { sponsor: "Patrocinador", community: "Comunidad" };
+const treasuryNames = (): Record<string, string> => ({
+  sponsor: t("Patrocinador", "Sponsor"),
+  community: t("Comunidad", "Community"),
+});
 
 /** How the app names a treasury of the deployment. */
-export const treasuryName = (role: string): string => TREASURY_NAMES[role] ?? role;
+export const treasuryName = (role: string): string => treasuryNames()[role] ?? role;
 
 /** How the app names a treasury: the name given to it, or the demo's. */
 export const treasuryLabel = (treasury: Pick<DemoTreasury, "role" | "name">): string =>
@@ -98,16 +102,38 @@ export function reserveAccess(
   rule: TreasuryRule | "loading" | "unreadable" | undefined,
   keyHashes: string[] | null,
 ): ReserveAccess {
-  if (keyHashes === null) return { ok: false, reason: "Conectá la wallet de un miembro de esta tesorería." };
-  if (party.treasury?.wallet === undefined) {
-    return { ok: false, reason: "Esta tesorería no está en el despliegue: reservá desde su propia herramienta." };
+  const no = (reason: string): ReserveAccess => ({ ok: false, reason });
+  if (keyHashes === null) {
+    return no(t("Conectá la wallet de un miembro de esta tesorería.", "Connect the wallet of a member of this treasury."));
   }
-  if (rule === undefined || rule === "loading") return { ok: false, reason: "Verificando los miembros de la tesorería…" };
-  if (rule === "unreadable") return { ok: false, reason: "No se pudo leer la tesorería en la red. La app vuelve a probar sola." };
+  if (party.treasury?.wallet === undefined) {
+    return no(
+      t(
+        "Esta tesorería no está en el despliegue: reservá desde su propia herramienta.",
+        "This treasury is not in the deployment: reserve from its own tool.",
+      ),
+    );
+  }
+  if (rule === undefined || rule === "loading") {
+    return no(t("Verificando los miembros de la tesorería…", "Checking the treasury's members…"));
+  }
+  if (rule === "unreadable") {
+    return no(
+      t(
+        "No se pudo leer la tesorería en la red. La app vuelve a probar sola.",
+        "The treasury could not be read on the network. The app tries again by itself.",
+      ),
+    );
+  }
   const signer = keyHashes.find((k) => rule.members.includes(k));
-  if (signer === undefined) return { ok: false, reason: "Tu wallet no es miembro de esta tesorería." };
+  if (signer === undefined) return no(t("Tu wallet no es miembro de esta tesorería.", "Your wallet is not a member of this treasury."));
   if (rule.threshold > 1) {
-    return { ok: false, reason: `Esta tesorería pide ${rule.threshold} firmas; desde la app se firma con una sola.` };
+    return no(
+      t(
+        `Esta tesorería pide ${rule.threshold} firmas; desde la app se firma con una sola.`,
+        `This treasury needs ${rule.threshold} signatures; the app signs with one only.`,
+      ),
+    );
   }
   return { ok: true, signer };
 }
@@ -172,12 +198,19 @@ export function receiptOf(history: AgreementHistory, networkId: number): Receipt
   const owed: Omit<ReceiptLine, "verified">[] =
     history.outcome === "paid"
       ? [
-          { label: "Proveedor: total de la factura", address: terms.supplier, quantity: total },
-          ...(fee > 0n ? [{ label: "Comisión del protocolo", address: terms.feeAddress, quantity: fee }] : []),
+          { label: t("Proveedor: total de la factura", "Supplier: invoice total"), address: terms.supplier, quantity: total },
+          ...(fee > 0n ? [{ label: t("Comisión del protocolo", "Protocol fee"), address: terms.feeAddress, quantity: fee }] : []),
         ]
       : terms.parties.flatMap((p, i) =>
           p.deposited
-            ? [{ label: `Devolución a la parte ${partyLetter(i)}`, address: p.refundTo, quantity: p.amount + p.fee, fee: p.fee }]
+            ? [
+                {
+                  label: t(`Devolución a la parte ${partyLetter(i)}`, `Refund to party ${partyLetter(i)}`),
+                  address: p.refundTo,
+                  quantity: p.amount + p.fee,
+                  fee: p.fee,
+                },
+              ]
             : [],
         );
 

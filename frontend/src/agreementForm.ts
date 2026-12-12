@@ -12,6 +12,7 @@ import {
   splitFee,
 } from "./protocol/cofi";
 import { plutusAddressFromBech32 } from "./protocol/plutus-data";
+import { t } from "./i18n";
 
 // The create form, apart from React: what the person typed (strings, as the
 // inputs hold them), checked against the protocol's terms read from the chain,
@@ -86,14 +87,16 @@ const ASSET_NAME = /^([0-9a-f]{2}){0,32}$/;
 /** Why a bech32 address cannot be used here, or null if it can. */
 export function addressProblem(text: string, networkId: number): string | null {
   const address = text.trim();
-  if (address === "") return "Falta la dirección.";
+  if (address === "") return t("Falta la dirección.", "The address is missing.");
   const prefix = networkId === 1 ? "addr1" : "addr_test1";
-  if (!address.startsWith(prefix)) return `Tiene que ser una dirección ${prefix}… de esta red.`;
+  if (!address.startsWith(prefix)) {
+    return t(`Tiene que ser una dirección ${prefix}… de esta red.`, `It has to be an ${prefix}… address of this network.`);
+  }
   try {
     plutusAddressFromBech32(address);
     return null;
   } catch {
-    return "No es una dirección válida.";
+    return t("No es una dirección válida.", "It is not a valid address.");
   }
 }
 
@@ -138,7 +141,11 @@ export function isSmartWalletAddress(address: string, walletPolicies: ReadonlySe
   return credential.type === "script" && walletPolicies.has(credential.hash);
 }
 
-const LOCKED = "Es la dirección de una Smart Wallet: lo que llegue ahí quedaría inmovilizado. Usá una dirección común.";
+const locked = () =>
+  t(
+    "Es la dirección de una Smart Wallet: lo que llegue ahí quedaría inmovilizado. Usá una dirección común.",
+    "It is a Smart Wallet's address: whatever reaches it would be stuck. Use an ordinary address.",
+  );
 
 /** Check the draft. Pure. */
 export function checkDraft(draft: AgreementDraft, ctx: FormContext): FormResult {
@@ -153,13 +160,16 @@ export function checkDraft(draft: AgreementDraft, ctx: FormContext): FormResult 
 
   const supplierProblem = addressProblem(draft.supplier, ctx.networkId);
   if (supplierProblem !== null) errors.supplier = supplierProblem;
-  else if (isSmartWalletAddress(draft.supplier, walletPolicies)) errors.supplier = LOCKED;
+  else if (isSmartWalletAddress(draft.supplier, walletPolicies)) errors.supplier = locked();
 
   const info = ctx.currencies.find((c) => currencyUnit(c.currency) === draft.currency);
-  if (info === undefined) errors.currency = "Elegí una moneda que el protocolo acepte.";
+  if (info === undefined) errors.currency = t("Elegí una moneda que el protocolo acepte.", "Choose a currency the protocol accepts.");
 
   if (draft.parties.length < MIN_PARTIES || draft.parties.length > MAX_PARTIES) {
-    errors.parties = `Un acuerdo tiene de ${MIN_PARTIES} a ${MAX_PARTIES} tesorerías.`;
+    errors.parties = t(
+      `Un acuerdo tiene de ${MIN_PARTIES} a ${MAX_PARTIES} tesorerías.`,
+      `An agreement has ${MIN_PARTIES} to ${MAX_PARTIES} treasuries.`,
+    );
   }
 
   const amounts: (bigint | null)[] = [];
@@ -170,42 +180,56 @@ export function checkDraft(draft: AgreementDraft, ctx: FormContext): FormResult 
     if (wallet === null) {
       errors[key("wallet")] =
         party.treasury === OTHER_WALLET
-          ? "La policy son 56 caracteres hex y el NFT hasta 64."
-          : "Esa tesorería no está en el despliegue.";
+          ? t("La policy son 56 caracteres hex y el NFT hasta 64.", "The policy is 56 hex characters and the NFT up to 64.")
+          : t("Esa tesorería no está en el despliegue.", "That treasury is not in the deployment.");
     } else {
       const id = wallet.policyId + wallet.nftName;
       const first = wallets.get(id);
       if (first !== undefined) {
-        errors[key("wallet")] = `Es la misma tesorería que la parte ${partyLetter(first)}.`;
+        errors[key("wallet")] = t(
+          `Es la misma tesorería que la parte ${partyLetter(first)}.`,
+          `It is the same treasury as party ${partyLetter(first)}.`,
+        );
       } else {
         wallets.set(id, i);
       }
     }
 
     const amount = info === undefined ? null : parseAmount(party.amount, info.decimals);
-    if (party.amount.trim() === "") errors[key("amount")] = "Falta el monto.";
+    if (party.amount.trim() === "") errors[key("amount")] = t("Falta el monto.", "The amount is missing.");
     else if (info !== undefined && amount === null) {
       errors[key("amount")] =
-        info.decimals === 0 ? "Escribí un número entero." : `Escribí un número, con hasta ${info.decimals} decimales.`;
-    } else if (amount !== null && amount <= 0n) errors[key("amount")] = "El monto tiene que ser mayor que cero.";
+        info.decimals === 0
+          ? t("Escribí un número entero.", "Write a whole number.")
+          : t(`Escribí un número, con hasta ${info.decimals} decimales.`, `Write a number, with up to ${info.decimals} decimals.`);
+    } else if (amount !== null && amount <= 0n) {
+      errors[key("amount")] = t("El monto tiene que ser mayor que cero.", "The amount has to be more than zero.");
+    }
     amounts.push(amount);
 
     const refundProblem = addressProblem(party.refundTo, ctx.networkId);
     if (refundProblem !== null) {
       errors[key("refundTo")] = refundProblem;
     } else if (isSmartWalletAddress(party.refundTo, walletPolicies)) {
-      errors[key("refundTo")] = LOCKED;
+      errors[key("refundTo")] = locked();
     }
   });
 
   const deadline = draft.deadline === "" ? NaN : new Date(draft.deadline).getTime();
-  if (Number.isNaN(deadline)) errors.deadline = "Elegí la fecha y la hora del vencimiento.";
-  else if (deadline < ctx.now + MIN_LEAD_MS) errors.deadline = "El vencimiento tiene que ser al menos 10 minutos después de ahora.";
-  else if (deadline > ctx.now + ctx.params.maxDuration) {
-    errors.deadline = `El protocolo permite hasta ${Math.floor(ctx.params.maxDuration / 86_400_000)} días de plazo.`;
+  if (Number.isNaN(deadline)) errors.deadline = t("Elegí la fecha y la hora del vencimiento.", "Choose the deadline's date and time.");
+  else if (deadline < ctx.now + MIN_LEAD_MS) {
+    errors.deadline = t(
+      "El vencimiento tiene que ser al menos 10 minutos después de ahora.",
+      "The deadline has to be at least 10 minutes from now.",
+    );
+  } else if (deadline > ctx.now + ctx.params.maxDuration) {
+    errors.deadline = t(
+      `El protocolo permite hasta ${Math.floor(ctx.params.maxDuration / 86_400_000)} días de plazo.`,
+      `The protocol allows a term of up to ${Math.floor(ctx.params.maxDuration / 86_400_000)} days.`,
+    );
   }
 
-  if (draft.invoice === null) errors.invoice = "Elegí el PDF de la factura.";
+  if (draft.invoice === null) errors.invoice = t("Elegí el PDF de la factura.", "Choose the invoice PDF.");
 
   const known = amounts.every((a): a is bigint => a !== null);
   const preview = info !== undefined && known ? previewFor(amounts, info, ctx.params) : null;

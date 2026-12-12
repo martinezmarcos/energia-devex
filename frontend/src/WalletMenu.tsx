@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Network } from "./config";
 import { walletStore } from "./useWallet";
 import { browserWallets, formatAda, type InstalledWallet, shortAddress, type WalletState } from "./wallet";
+import { t } from "./i18n";
 
 /** The header's wallet button, and the panel it opens to connect or disconnect. */
 export function WalletMenu({ state, network }: { state: WalletState; network: Network }) {
@@ -61,17 +62,17 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
           )}
           {state.kind === "connecting" && (
             <>
-              <p>Aprobá la conexión en la ventana de {state.wallet.name}.</p>
+              <p>{t(`Aprobá la conexión en la ventana de ${state.wallet.name}.`, `Approve the connection in ${state.wallet.name}'s window.`)}</p>
               <button type="button" className="button" onClick={walletStore.disconnect}>
-                Cancelar
+                {t("Cancelar", "Cancel")}
               </button>
             </>
           )}
           {state.kind === "mainnet" && (
             <>
-              <p>{state.wallet.name} está en mainnet.</p>
+              <p>{t(`${state.wallet.name} está en mainnet.`, `${state.wallet.name} is on mainnet.`)}</p>
               <button type="button" className="button" onClick={disconnect}>
-                Desconectar
+                {t("Desconectar", "Disconnect")}
               </button>
             </>
           )}
@@ -79,18 +80,18 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
             <>
               <dl className="account">
                 <div>
-                  <dt>Dirección en {state.wallet.name}</dt>
+                  <dt>{t(`Dirección en ${state.wallet.name}`, `Address in ${state.wallet.name}`)}</dt>
                   <dd className="account-address">{state.account.address}</dd>
                 </div>
                 <div>
-                  <dt>Saldo</dt>
+                  <dt>{t("Saldo", "Balance")}</dt>
                   <dd>{formatAda(state.account.lovelace)}</dd>
                 </div>
               </dl>
               <div className="wallet-actions">
                 <CopyButton text={state.account.address} />
                 <button type="button" className="button" onClick={disconnect}>
-                  Desconectar
+                  {t("Desconectar", "Disconnect")}
                 </button>
               </div>
             </>
@@ -104,11 +105,11 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
 function WalletButtonLabel({ state }: { state: WalletState }) {
   switch (state.kind) {
     case "disconnected":
-      return <>Conectar wallet</>;
+      return <>{t("Conectar wallet", "Connect wallet")}</>;
     case "connecting":
-      return <>Esperando a {state.wallet.name}…</>;
+      return <>{t(`Esperando a ${state.wallet.name}…`, `Waiting for ${state.wallet.name}…`)}</>;
     case "mainnet":
-      return <>Wallet en mainnet</>;
+      return <>{t("Wallet en mainnet", "Wallet on mainnet")}</>;
     case "connected":
       return (
         <>
@@ -146,15 +147,16 @@ function Chooser({
       )}
       {wallets.length === 0 ? (
         <>
-          <p>No hay una wallet de Cardano en este navegador.</p>
+          <p>{t("No hay una wallet de Cardano en este navegador.", "There is no Cardano wallet in this browser.")}</p>
           <p>
-            Instalá <a href="https://eternl.io">Eternl</a> o <a href="https://www.lace.io">Lace</a>, ponela
-            en {network} y recargá esta página.
+            {t("Instalá", "Install")} <a href="https://eternl.io">Eternl</a> {t("o", "or")}{" "}
+            <a href="https://www.lace.io">Lace</a>,{" "}
+            {t(`ponela en ${network} y recargá esta página.`, `set it to ${network} and reload this page.`)}
           </p>
         </>
       ) : (
         <>
-          <p>Elegí tu wallet. Tiene que estar en {network}.</p>
+          <p>{t(`Elegí tu wallet. Tiene que estar en ${network}.`, `Choose your wallet. It has to be on ${network}.`)}</p>
           <ul className="wallet-list">
             {wallets.map((wallet) => (
               <li key={wallet.id}>
@@ -190,7 +192,7 @@ function CopyButton({ text }: { text: string }) {
         )
       }
     >
-      {copied ? "Dirección copiada" : "Copiar dirección"}
+      {copied ? t("Dirección copiada", "Address copied") : t("Copiar dirección", "Copy address")}
     </button>
   );
 }

@@ -7,8 +7,9 @@ import { PartsRing } from "./PartsRing";
 import type { Agreement } from "./protocol/agreements";
 import { hashOf } from "./routes";
 import type { Reading } from "./useCofi";
+import { numberFormat, t } from "./i18n";
 
-const whole = new Intl.NumberFormat("es-AR");
+const whole = { format: (value: number | bigint) => numberFormat().format(value) };
 
 /**
  * The opening of the home page: what cofi does, the two ways in, and one live
@@ -40,20 +41,22 @@ export function Hero({
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <h1 id="hero-title" className="hero-title">
-            Una factura, pagada entre varias instituciones.
+            {t("Una factura, pagada entre varias instituciones.", "One invoice, paid by several institutions.")}
           </h1>
           <p className="hero-lead">
-            Cada organización reserva su parte desde su tesorería. Cuando el círculo se completa, el proveedor cobra
-            todo; si vence antes, cada una recupera lo suyo. Lo garantiza un contrato en Cardano, no un intermediario.
+            {t(
+              "Cada organización reserva su parte desde su tesorería. Cuando el círculo se completa, el proveedor cobra todo; si vence antes, cada una recupera lo suyo. Lo garantiza un contrato en Cardano, no un intermediario.",
+              "Each organization reserves its share from its treasury. When the circle closes, the supplier is paid in full; if the deadline comes first, each one gets its share back. A contract on Cardano guarantees it, not an intermediary.",
+            )}
           </p>
           <div className="hero-actions">
             {onCreate !== null && (
               <button type="button" className="button button-primary button-large" onClick={onCreate}>
-                Nuevo acuerdo
+                {t("Nuevo acuerdo", "New agreement")}
               </button>
             )}
             <button type="button" className="button button-large" onClick={onTreasuries}>
-              Tus tesorerías
+              {t("Tus tesorerías", "Your treasuries")}
             </button>
           </div>
         </div>
@@ -68,42 +71,57 @@ export function Hero({
 
       <dl className="figures" aria-live="polite" aria-busy={figures === null}>
         <div>
-          <dt>Acuerdos vivos</dt>
+          <dt>{t("Acuerdos vivos", "Live agreements")}</dt>
           <dd><Counted value={figures?.live} /></dd>
         </div>
         <div>
-          <dt>ADA en facturas abiertas</dt>
+          <dt>{t("ADA en facturas abiertas", "ADA in open invoices")}</dt>
           <dd><Counted value={figures?.invoiced} /></dd>
         </div>
         <div>
-          <dt>ADA ya reservados</dt>
+          <dt>{t("ADA ya reservados", "ADA already reserved")}</dt>
           <dd><Counted value={figures?.reserved} /></dd>
         </div>
         <div>
-          <dt>Listos para pagar</dt>
+          <dt>{t("Listos para pagar", "Ready to pay")}</dt>
           <dd><Counted value={figures?.ready} /></dd>
         </div>
       </dl>
 
       <section className="how-band" id="como-funciona" aria-labelledby="how-title">
         <h2 id="how-title" className="visually-hidden">
-          Cómo funciona
+          {t("Cómo funciona", "How it works")}
         </h2>
         <ol className="how" ref={stepsRef}>
           <li>
             <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[0]!} />
-            <h3>Abrir</h3>
-            <p>Se cargan la factura y la parte de cada tesorería. El PDF no se sube: solo viaja su huella.</p>
+            <h3>{t("Abrir", "Open")}</h3>
+            <p>
+              {t(
+                "Se cargan la factura y la parte de cada tesorería. El PDF no se sube: solo viaja su huella.",
+                "The invoice and each treasury's share are entered. The PDF is not uploaded: only its fingerprint travels.",
+              )}
+            </p>
           </li>
           <li>
             <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[1]!} />
-            <h3>Reservar</h3>
-            <p>Cada organización firma su parte. El dinero queda en el contrato, a la vista de todas.</p>
+            <h3>{t("Reservar", "Reserve")}</h3>
+            <p>
+              {t(
+                "Cada organización firma su parte. El dinero queda en el contrato, a la vista de todas.",
+                "Each organization signs for its share. The money stays in the contract, in plain view of all.",
+              )}
+            </p>
           </li>
           <li>
             <PartsRing size={44} thickness={16} gap={10} parts={STEP_RINGS[2]!} />
-            <h3>Pagar o devolver</h3>
-            <p>Completo, el proveedor cobra. Vencido, cada una recupera su reserva. Cualquiera puede ejecutarlo.</p>
+            <h3>{t("Pagar o devolver", "Pay or refund")}</h3>
+            <p>
+              {t(
+                "Completo, el proveedor cobra. Vencido, cada una recupera su reserva. Cualquiera puede ejecutarlo.",
+                "Complete, the supplier is paid. Past the deadline, each one gets its reserve back. Anyone can run it.",
+              )}
+            </p>
           </li>
         </ol>
       </section>
@@ -217,7 +235,11 @@ function FeaturedRing({
       <div className="hero-ring">
         <PartsRing size={420} thickness={11} gap={2.5} animate={!loading} parts={loading ? [] : STEP_RINGS[1]!}>
           <span className="ring-figure">{loading ? "…" : "0"}</span>
-          <span className="ring-caption">{loading ? "leyendo los acuerdos" : "acuerdos vivos: abrí el primero"}</span>
+          <span className="ring-caption">
+            {loading
+              ? t("leyendo los acuerdos", "reading the agreements")
+              : t("acuerdos vivos: abrí el primero", "live agreements: open the first one")}
+          </span>
         </PartsRing>
       </div>
     );
@@ -230,10 +252,10 @@ function FeaturedRing({
     <a
       className="hero-ring"
       href={hashOf({ kind: "detail", agreementId: datum.agreementId })}
-      aria-label={`Acuerdo #${datum.agreementId.slice(0, 8)}: ${formatAmount(view.reserved, info)} de ${formatAmount(
-        view.total,
-        info,
-      )} reservados. Ver el acuerdo.`}
+      aria-label={t(
+        `Acuerdo #${datum.agreementId.slice(0, 8)}: ${formatAmount(view.reserved, info)} de ${formatAmount(view.total, info)} reservados. Ver el acuerdo.`,
+        `Agreement #${datum.agreementId.slice(0, 8)}: ${formatAmount(view.reserved, info)} of ${formatAmount(view.total, info)} reserved. See the agreement.`,
+      )}
     >
       <PartsRing
         size={420}
@@ -243,21 +265,23 @@ function FeaturedRing({
         parts={view.parties.map((p) => ({ weight: p.amount, done: p.deposited }))}
       >
         <span className="ring-figure">{formatAmount(view.reserved, { ...info, label: "" }).trim()}</span>
-        <span className="ring-caption">de {formatAmount(view.total, info)} reservados</span>
+        <span className="ring-caption">
+          {t(`de ${formatAmount(view.total, info)} reservados`, `of ${formatAmount(view.total, info)} reserved`)}
+        </span>
       </PartsRing>
       {view.parties.slice(0, CHIP_SPOTS.length).map((party) => (
         <span key={party.index} className={`chip ${CHIP_SPOTS[party.index]}`} aria-hidden="true">
           <i className={`swatch party-${party.index}`}>{party.letter}</i>
           <span>
             <b>{party.name}</b>
-            {formatAmount(party.amount, info)}, {party.deposited ? "reservado" : "pendiente"}
+            {formatAmount(party.amount, info)}, {party.deposited ? t("reservado", "reserved") : t("pendiente", "pending")}
           </span>
         </span>
       ))}
       <span className="chip chip-time" aria-hidden="true">
         <span>
-          <b className="chip-clock">{live ? formatCountdown(view.remainingMs) : "vencido"}</b>
-          {live ? "para el vencimiento" : "se devuelve lo reservado"}
+          <b className="chip-clock">{live ? formatCountdown(view.remainingMs) : t("vencido", "expired")}</b>
+          {live ? t("para el vencimiento", "until the deadline") : t("se devuelve lo reservado", "the reserves are refunded")}
         </span>
       </span>
     </a>

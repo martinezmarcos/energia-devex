@@ -26,6 +26,7 @@ import {
   record,
   safeInt,
 } from "./plutus-data";
+import { t } from "../i18n";
 
 export type { Credential, Currency, PlutusAddress, StakeCredential } from "./plutus-data";
 export { plutusAddressFromBech32 } from "./plutus-data";
@@ -229,11 +230,20 @@ export function agreementStatus(
 }
 
 /** The labels the frontend shows for each state. */
+/** Each state's label, in the current language (read when shown). */
 export const STATE_LABELS: Record<AgreementState, string> = {
-  open: "Abierto",
-  partial: "Parcial",
-  ready: "Listo",
-  expired: "Vencido",
+  get open() {
+    return t("Abierto", "Open");
+  },
+  get partial() {
+    return t("Parcial", "Partial");
+  },
+  get ready() {
+    return t("Listo", "Ready");
+  },
+  get expired() {
+    return t("Vencido", "Expired");
+  },
 };
 
 /** Parties are shown as A, B, C… in datum order. */

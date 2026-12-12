@@ -1,4 +1,5 @@
 import { BrowserWallet, deserializeAddress } from "@meshsdk/core";
+import { numberFormat, t } from "./i18n";
 
 // The person's own wallet, through CIP-30 (Eternl, Lace…). The app asks it for
 // the network, an address, the balance and the payment keys it holds: those
@@ -98,9 +99,15 @@ export function walletErrorCode(error: unknown): number | undefined {
 
 export function describeWalletError(error: unknown, walletName: string): string {
   if (walletErrorCode(error) === REFUSED) {
-    return `${walletName} no autorizó la conexión. Volvé a conectar y aprobala en la wallet.`;
+    return t(
+      `${walletName} no autorizó la conexión. Volvé a conectar y aprobala en la wallet.`,
+      `${walletName} did not authorise the connection. Connect again and approve it in the wallet.`,
+    );
   }
-  return `No se pudo conectar con ${walletName}. Abrila, desbloqueala, revisá que tenga una cuenta y probá de nuevo.`;
+  return t(
+    `No se pudo conectar con ${walletName}. Abrila, desbloqueala, revisá que tenga una cuenta y probá de nuevo.`,
+    `Could not connect to ${walletName}. Open it, unlock it, check it has an account and try again.`,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -193,7 +200,7 @@ export class WalletStore {
           this.browser.remembered.set(null);
           this.set({
             kind: "disconnected",
-            error: `Cambiaste de cuenta en ${wallet.name}. Conectala de nuevo.`,
+            error: t(`Cambiaste de cuenta en ${wallet.name}. Conectala de nuevo.`, `You switched accounts in ${wallet.name}. Connect it again.`),
           });
         }
       } else if (this.state.kind === "connected") {
@@ -261,14 +268,9 @@ export const browserWallets: WalletBrowser = {
 // ---------------------------------------------------------------------------
 // Display
 
-const formatAmount = new Intl.NumberFormat("es-AR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 /** Lovelace as ADA with two decimals, rounded down: never more than there is. */
 export function formatAda(lovelace: bigint): string {
-  return `${formatAmount.format(Number(lovelace / 10_000n) / 100)} ADA`;
+  return `${numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(lovelace / 10_000n) / 100)} ADA`;
 }
 
 /** The start and the end of a bech32 address, enough to recognise it. */

@@ -4,6 +4,7 @@ import { type OwnTreasury, type OwnTreasuryStore } from "./ownTreasuries";
 import { findSettingsUtxo, paymentKeyHash, type SettingsInput } from "./protocol/settings";
 import { fundWallet, launchWalletSettings, mintSmartWallet, OrgWallet, walletSettingsRef } from "./protocol/wallets";
 import { signAndSend } from "./sendTx";
+import { t } from "./i18n";
 
 // Making a treasury from the app and putting funds in it, with the connected
 // wallet as the payer and the treasury's only member. The steps:
@@ -37,7 +38,10 @@ async function waitFor(check: () => Promise<boolean>, waiting: Waiting): Promise
     if (await check().catch(() => false)) return;
     if (Date.now() >= deadline) {
       throw new Error(
-        "La red todavía no confirmó el paso anterior. Tu tesorería quedó guardada: continuala en un rato desde esta lista.",
+        t(
+          "La red todavía no confirmó el paso anterior. Tu tesorería quedó guardada: continuala en un rato desde esta lista.",
+          "The network has not confirmed the previous step yet. Your treasury is saved: continue it from this list in a while.",
+        ),
       );
     }
     await sleep(waiting.everyMs);
@@ -136,8 +140,8 @@ export async function fundTreasury(
   waiting: Waiting = WAITING,
 ): Promise<string> {
   const deployment = record.wallet;
-  if (deployment === undefined) throw new Error("Esta tesorería todavía no tiene su wallet.");
-  if (lovelace <= 0n) throw new Error("El monto tiene que ser mayor que cero.");
+  if (deployment === undefined) throw new Error(t("Esta tesorería todavía no tiene su wallet.", "This treasury does not have its wallet yet."));
+  if (lovelace <= 0n) throw new Error(t("El monto tiene que ser mayor que cero.", "The amount has to be more than zero."));
   const org = new OrgWallet({ ...ctx, deployment });
   // A resumed record: its wallet may still be on its way.
   if ((await org.fetch().catch(() => undefined)) === undefined) {

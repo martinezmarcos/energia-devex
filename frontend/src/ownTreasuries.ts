@@ -3,6 +3,7 @@ import type { Organization } from "./organizations";
 import type { SettingsDeployment } from "./protocol/settings";
 import { type SmartWalletDeployment, walletIdentity, walletSettingsRef } from "./protocol/wallets";
 import { formatAda } from "./wallet";
+import { t } from "./i18n";
 
 // The treasuries a person makes in this browser, so that anyone with a test
 // wallet can run a whole agreement: the demo's two treasuries only take their
@@ -99,10 +100,10 @@ export function readOwnTreasury(v: unknown): OwnTreasury | undefined {
 /** Check a name for a new treasury: null if it is fine, else why not. */
 export function treasuryNameProblem(name: string, taken: OwnTreasury[]): string | null {
   const trimmed = name.trim();
-  if (trimmed === "") return "Poné un nombre para reconocerla.";
-  if (trimmed.length > MAX_NAME) return `Hasta ${MAX_NAME} caracteres.`;
-  if (taken.some((t) => t.name.trim().toLowerCase() === trimmed.toLowerCase())) {
-    return "Ya tenés una tesorería con ese nombre.";
+  if (trimmed === "") return t("Poné un nombre para reconocerla.", "Give it a name to recognise it by.");
+  if (trimmed.length > MAX_NAME) return t(`Hasta ${MAX_NAME} caracteres.`, `Up to ${MAX_NAME} characters.`);
+  if (taken.some((other) => other.name.trim().toLowerCase() === trimmed.toLowerCase())) {
+    return t("Ya tenés una tesorería con ese nombre.", "You already have a treasury with that name.");
   }
   return null;
 }
@@ -113,10 +114,17 @@ const KEEP_FOR_FEES = 10n * ADA;
 
 /** Why a deposit amount cannot go, or null. */
 export function depositProblem(amount: bigint | null, walletLovelace: bigint | null, first: boolean): string | null {
-  if (amount === null) return "Escribí un monto en ADA, con hasta 6 decimales.";
-  if (amount < ADA) return first ? "Depositá al menos 1 ADA: sin fondos la tesorería no puede reservar." : "Depositá al menos 1 ADA.";
+  if (amount === null) return t("Escribí un monto en ADA, con hasta 6 decimales.", "Write an amount in ADA, with up to 6 decimals.");
+  if (amount < ADA) {
+    return first
+      ? t("Depositá al menos 1 ADA: sin fondos la tesorería no puede reservar.", "Deposit at least 1 ADA: without funds the treasury cannot reserve.")
+      : t("Depositá al menos 1 ADA.", "Deposit at least 1 ADA.");
+  }
   if (walletLovelace !== null && amount + KEEP_FOR_FEES > walletLovelace) {
-    return `Tu wallet tiene ${formatAda(walletLovelace)}: dejá unos 10 ADA para las comisiones de la red.`;
+    return t(
+      `Tu wallet tiene ${formatAda(walletLovelace)}: dejá unos 10 ADA para las comisiones de la red.`,
+      `Your wallet has ${formatAda(walletLovelace)}: leave about 10 ADA for the network fees.`,
+    );
   }
   return null;
 }

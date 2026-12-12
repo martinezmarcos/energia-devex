@@ -1,5 +1,6 @@
 import type { TestToken } from "./deployment";
 import type { Currency } from "./protocol/plutus-data";
+import { lang, numberFormat } from "./i18n";
 
 // Amounts as people type and read them, and as the chain holds them: a whole
 // number of the currency's smallest unit (lovelace for ADA).
@@ -41,14 +42,14 @@ export function parseAmount(text: string, decimals: number): bigint | null {
   return BigInt(whole! + fraction.padEnd(decimals, "0"));
 }
 
-const grouped = new Intl.NumberFormat("es-AR", { useGrouping: true });
 
 /** A quantity in the smallest unit as the app shows it: "1.234,5 ADA". Exact, never rounded. */
 export function formatAmount(quantity: bigint, info: Pick<CurrencyInfo, "label" | "decimals">): string {
   const negative = quantity < 0n;
   const abs = negative ? -quantity : quantity;
   const scale = 10n ** BigInt(info.decimals);
-  const whole = grouped.format(abs / scale);
+  const whole = numberFormat({ useGrouping: true }).format(abs / scale);
   const fraction = info.decimals === 0 ? "" : (abs % scale).toString().padStart(info.decimals, "0").replace(/0+$/, "");
-  return `${negative ? "-" : ""}${whole}${fraction === "" ? "" : `,${fraction}`} ${info.label}`;
+  const point = lang() === "en" ? "." : ",";
+  return `${negative ? "-" : ""}${whole}${fraction === "" ? "" : `${point}${fraction}`} ${info.label}`;
 }

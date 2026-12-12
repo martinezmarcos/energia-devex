@@ -1,6 +1,7 @@
 import { BlockfrostProvider, KoiosProvider } from "@meshsdk/core";
 
 import { KOIOS_PROXY_PATH, type ProviderSettings } from "./config";
+import { t } from "./i18n";
 
 // How the app reads the chain. Both Mesh providers serve the later screens
 // (UTxOs, transactions, submission); here they also answer where the chain is.
@@ -30,10 +31,18 @@ export type ChainTip = {
   time: number;
 };
 
+/** A provider answer the app cannot read; its message is already for the person. */
+class UnexpectedAnswer extends Error {}
+
 const num = (value: unknown, what: string): number => {
   const n = typeof value === "string" ? Number(value) : value;
   if (typeof n !== "number" || !Number.isFinite(n)) {
-    throw new Error(`Respuesta inesperada del proveedor: ${what} = ${JSON.stringify(value)}`);
+    throw new UnexpectedAnswer(
+      t(
+        `Respuesta inesperada del proveedor: ${what} = ${JSON.stringify(value)}`,
+        `Unexpected answer from the provider: ${what} = ${JSON.stringify(value)}`,
+      ),
+    );
   }
   return n;
 };
@@ -120,12 +129,23 @@ export async function knowsAnyTx(
 export function describeChainError(error: unknown, providerName: string): string {
   const status = httpStatus(error);
   if (status === 401 || status === 403) {
-    return `${providerName} rechazó la clave (HTTP ${status}). Revisá que sea de la red configurada y que esté completa.`;
+    return t(
+      `${providerName} rechazó la clave (HTTP ${status}). Revisá que sea de la red configurada y que esté completa.`,
+      `${providerName} refused the key (HTTP ${status}). Check that it is for the configured network and complete.`,
+    );
   }
   if (status === 429) {
-    return `${providerName} limitó los pedidos por un rato (HTTP 429). La app vuelve a probar sola.`;
+    return t(
+      `${providerName} limitó los pedidos por un rato (HTTP 429). La app vuelve a probar sola.`,
+      `${providerName} is limiting requests for a while (HTTP 429). The app tries again by itself.`,
+    );
   }
-  if (status !== undefined) return `${providerName} respondió con un error (HTTP ${status}).`;
-  if (error instanceof Error && error.message.startsWith("Respuesta inesperada")) return error.message;
-  return `No se pudo conectar con ${providerName}. Revisá la URL y la conexión a internet.`;
+  if (status !== undefined) {
+    return t(`${providerName} respondió con un error (HTTP ${status}).`, `${providerName} answered with an error (HTTP ${status}).`);
+  }
+  if (error instanceof UnexpectedAnswer) return error.message;
+  return t(
+    `No se pudo conectar con ${providerName}. Revisá la URL y la conexión a internet.`,
+    `Could not reach ${providerName}. Check the URL and the internet connection.`,
+  );
 }

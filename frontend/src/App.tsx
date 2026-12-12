@@ -27,6 +27,7 @@ import { GrainField } from "./GrainField";
 import { BrandMark } from "./PartsRing";
 import { RolePanel } from "./RolePanel";
 import { hashOf } from "./routes";
+import { lang, setLang, t, numberFormat, useLang } from "./i18n";
 import { useWallet } from "./useWallet";
 import type { InstalledWallet } from "./wallet";
 import { WalletMenu } from "./WalletMenu";
@@ -34,6 +35,9 @@ import { WalletMenu } from "./WalletMenu";
 const config = readConfig(import.meta.env);
 const provider = config.ok ? createProvider(config.config.provider) : null;
 const fetcher = config.ok && provider !== null ? checkedFetcher(provider, config.config.provider.kind) : null;
+
+/** Stands for the missing-blueprint message, written in the language of the moment it is shown. */
+const NO_BLUEPRINT = "no-blueprint";
 
 /** The cofi contract of the deployment, once there is one and the blueprint is built. */
 const cofi: { deployment: CofiDeployment; script: CofiScript } | { problem: string | null } = (() => {
@@ -44,11 +48,7 @@ const cofi: { deployment: CofiDeployment; script: CofiScript } | { problem: stri
     return { deployment: found, script: cofiScript(found.settings, 0, appBlueprint) };
   } catch (error) {
     const message = (error as Error).message;
-    return {
-      problem: message.startsWith("There is no blueprint")
-        ? "Falta el blueprint de los contratos: corré just build en la raíz (escribe blueprint/plutus.json) y reiniciá la app."
-        : message,
-    };
+    return { problem: message.startsWith("There is no blueprint") ? NO_BLUEPRINT : message };
   }
 })();
 
@@ -60,7 +60,13 @@ const organizations: { list: Organization[]; error?: string } = (() => {
   }
 })();
 
-const formatInt = new Intl.NumberFormat("es-AR");
+const problemText = (problem: string) =>
+  problem === NO_BLUEPRINT
+    ? t(
+        "Falta el blueprint de los contratos: corré just build en la raíz (escribe blueprint/plutus.json) y reiniciá la app.",
+        "The contracts' blueprint is missing: run just build at the repository root (it writes blueprint/plutus.json) and restart the app.",
+      )
+    : problem;
 
 export function App() {
   const network = config.ok ? config.config.network : config.network;
@@ -91,20 +97,26 @@ export function App() {
       </div>
       <header ref={bar} className="masthead">
         <div className="masthead-inner">
-          <a className="brand" href="#" aria-label="confi, inicio" title="Cofinanciamiento de facturas entre instituciones">
+          <a
+            className="brand"
+            href="#"
+            aria-label={t("confi, inicio", "confi, home")}
+            title={t("Cofinanciamiento de facturas entre instituciones", "Invoice co-financing between institutions")}
+          >
             <BrandMark />
             <span className="brand-name">confi</span>
           </a>
-          <nav className="masthead-nav" aria-label="Secciones">
+          <nav className="masthead-nav" aria-label={t("Secciones", "Sections")}>
             <a href="#" aria-current={section === "agreements" ? "page" : undefined}>
-              Acuerdos
+              {t("Acuerdos", "Agreements")}
             </a>
             <a href={hashOf({ kind: "treasuries" })} aria-current={section === "treasuries" ? "page" : undefined}>
-              Tesorerías
+              {t("Tesorerías", "Treasuries")}
             </a>
-            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#como-funciona">{t("Cómo funciona", "How it works")}</a>
           </nav>
           <div className="masthead-end">
+            <LangSwitch />
             <NetworkBadge network={network} />
             <WalletMenu state={wallet} network={network} />
           </div>
@@ -144,40 +156,44 @@ export function App() {
           )}
           <div className="footer-main">
             <div className="footer-brand">
-              <a className="brand" href="#" aria-label="confi, inicio">
+              <a className="brand" href="#" aria-label={t("confi, inicio", "confi, home")}>
                 <BrandMark size={54} />
                 <span className="brand-name">confi</span>
               </a>
               <p>
-                Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los
-                montos son tADA y tUSD, sin valor.
+                {t(
+                  "Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los montos son tADA y tUSD, sin valor.",
+                  "Invoice co-financing between institutions, on Cardano. It runs on test networks only: the amounts are tADA and tUSD, worth nothing.",
+                )}
               </p>
             </div>
-            <nav className="footer-links" aria-label="Más sobre confi">
+            <nav className="footer-links" aria-label={t("Más sobre confi", "More about confi")}>
               <div>
-                <h2>Protocolo</h2>
-                <a href={`${REPO}/blob/main/spec/cofi.md`}>Especificación</a>
-                <a href={REPO}>Código fuente</a>
+                <h2>{t("Protocolo", "Protocol")}</h2>
+                <a href={`${REPO}/blob/main/spec/cofi.md`}>{t("Especificación", "Specification")}</a>
+                <a href={REPO}>{t("Código fuente", "Source code")}</a>
                 {"script" in cofi && (
-                  <a href={`https://${network}.cardanoscan.io/address/${cofi.script.address}`}>Contrato en el explorador</a>
+                  <a href={`https://${network}.cardanoscan.io/address/${cofi.script.address}`}>
+                    {t("Contrato en el explorador", "Contract in the explorer")}
+                  </a>
                 )}
               </div>
               <div>
-                <h2>Para probarlo</h2>
-                <a href="https://docs.cardano.org/cardano-testnets/tools/faucet">Faucet de tADA</a>
-                <a href={`${REPO}#run-the-web-app`}>Conectar una wallet</a>
+                <h2>{t("Para probarlo", "To try it")}</h2>
+                <a href="https://docs.cardano.org/cardano-testnets/tools/faucet">{t("Faucet de tADA", "tADA faucet")}</a>
+                <a href={`${REPO}#run-the-web-app`}>{t("Conectar una wallet", "Connect a wallet")}</a>
               </div>
             </nav>
           </div>
           <p className="footer-fine">
             {deployment === null ? (
-              <>Sin despliegue en esta red todavía.</>
+              <>{t("Sin despliegue en esta red todavía.", "No deployment on this network yet.")}</>
             ) : (
               <>
-                Contratos leídos de <code>{deploymentPath}</code>.
+                {t("Contratos leídos de", "Contracts read from")} <code>{deploymentPath}</code>.
               </>
             )}{" "}
-            Validador sin auditar, ContractsLibrary v0.2.0 (beta).
+            {t("Validador sin auditar, ContractsLibrary v0.2.0 (beta).", "Unaudited validator, ContractsLibrary v0.2.0 (beta).")}
           </p>
         </footer>
       </div>
@@ -199,12 +215,39 @@ function useSection(): "agreements" | "treasuries" {
   return section;
 }
 
+/** Spanish or English: the whole app redraws in the one chosen (main.tsx). */
+function LangSwitch() {
+  const current = useLang();
+  return (
+    <div className="lang-switch" role="group" aria-label={t("Idioma", "Language")}>
+      {(["es", "en"] as const).map((code) => (
+        <button
+          key={code}
+          type="button"
+          lang={code}
+          aria-pressed={current === code}
+          title={code === "es" ? "Español" : "English"}
+          onClick={() => setLang(code)}
+        >
+          {code.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function NetworkBadge({ network }: { network: Network }) {
   return (
-    <p className="network-badge" title={`Red de prueba de Cardano: ${network}. Los montos no tienen valor.`}>
+    <p
+      className="network-badge"
+      title={t(
+        `Red de prueba de Cardano: ${network}. Los montos no tienen valor.`,
+        `Cardano test network: ${network}. The amounts are worth nothing.`,
+      )}
+    >
       <span className="network-dot" aria-hidden="true" />
       {network}
-      <span className="visually-hidden"> (red de prueba)</span>
+      <span className="visually-hidden">{t(" (red de prueba)", " (test network)")}</span>
     </p>
   );
 }
@@ -212,10 +255,12 @@ function NetworkBadge({ network }: { network: Network }) {
 function MainnetNotice({ wallet, network }: { wallet: InstalledWallet; network: Network }) {
   return (
     <section className="panel setup" aria-labelledby="mainnet-title" role="alert">
-      <h1 id="mainnet-title">Tu wallet está en mainnet</h1>
+      <h1 id="mainnet-title">{t("Tu wallet está en mainnet", "Your wallet is on mainnet")}</h1>
       <p className="setup-lead">
-        confi solo corre en redes de prueba, así que no la usa. Cambiá {wallet.name} a {network}: la app lo
-        detecta sola.
+        {t(
+          `confi solo corre en redes de prueba, así que no la usa. Cambiá ${wallet.name} a ${network}: la app lo detecta sola.`,
+          `confi runs on test networks only, so it does not use it. Switch ${wallet.name} to ${network}: the app notices by itself.`,
+        )}
       </p>
     </section>
   );
@@ -284,18 +329,20 @@ function ChainStatus({
       <div className="chain-head">
         <span className={`signal signal-${wrongNetwork ? "error" : state.kind}`} aria-hidden="true" />
         <h1 id="chain-title" aria-live="polite">
-          {state.kind === "loading" && `Conectando con Cardano ${network}…`}
-          {state.kind === "ok" && !wrongNetwork && `Conectado a Cardano ${network}`}
-          {state.kind === "ok" && wrongNetwork && "El proveedor está en otra red"}
-          {state.kind === "error" && `Sin conexión con ${name}`}
+          {state.kind === "loading" && t(`Conectando con Cardano ${network}…`, `Connecting to Cardano ${network}…`)}
+          {state.kind === "ok" && !wrongNetwork && t(`Conectado a Cardano ${network}`, `Connected to Cardano ${network}`)}
+          {state.kind === "ok" && wrongNetwork && t("El proveedor está en otra red", "The provider is on another network")}
+          {state.kind === "error" && t(`Sin conexión con ${name}`, `No connection to ${name}`)}
         </h1>
-        <p className="chain-via">vía {name}</p>
+        <p className="chain-via">{t("vía", "via")} {name}</p>
       </div>
 
       {wrongNetwork && (
         <p className="notice notice-error">
-          {name} responde por la red con magic {tip.networkMagic}, y {network} es la {NETWORK_MAGIC[network]}.
-          Revisá que la URL y la clave sean de {network}.
+          {t(
+            `${name} responde por la red con magic ${tip.networkMagic}, y ${network} es la ${NETWORK_MAGIC[network]}. Revisá que la URL y la clave sean de ${network}.`,
+            `${name} answers for the network with magic ${tip.networkMagic}, and ${network} is ${NETWORK_MAGIC[network]}. Check that the URL and the key are for ${network}.`,
+          )}
         </p>
       )}
       {state.kind === "error" && <p className="notice notice-error">{state.message}</p>}
@@ -303,20 +350,26 @@ function ChainStatus({
       {tip !== undefined && (
         <dl className="tip">
           <div>
-            <dt>Bloque</dt>
-            <dd className="tip-height">{formatInt.format(tip.height)}</dd>
+            <dt>{t("Bloque", "Block")}</dt>
+            <dd className="tip-height">{numberFormat().format(tip.height)}</dd>
           </div>
           <div>
-            <dt>Época</dt>
-            <dd>{formatInt.format(tip.epoch)}</dd>
+            <dt>{t("Época", "Epoch")}</dt>
+            <dd>{numberFormat().format(tip.epoch)}</dd>
           </div>
           <div>
             <dt>Slot</dt>
-            <dd>{formatInt.format(tip.slot)}</dd>
+            <dd>{numberFormat().format(tip.slot)}</dd>
           </div>
           <div>
-            <dt>Último bloque</dt>
-            <dd>{age === undefined ? "…" : age < 60 ? `hace ${age} s` : `hace ${Math.round(age / 60)} min`}</dd>
+            <dt>{t("Último bloque", "Last block")}</dt>
+            <dd>
+              {age === undefined
+                ? "…"
+                : age < 60
+                  ? t(`hace ${age} s`, `${age} s ago`)
+                  : t(`hace ${Math.round(age / 60)} min`, `${Math.round(age / 60)} min ago`)}
+            </dd>
           </div>
         </dl>
       )}
@@ -324,45 +377,61 @@ function ChainStatus({
   );
 }
 
-const PROVIDER_HELP: Record<"demeter" | "koios", { title: string; steps: ReactNode[] }> = {
-  demeter: {
-    title: "Falta la clave de Demeter",
-    steps: [
-      <>
-        Copiá <code>frontend/.env.example</code> a <code>frontend/.env</code>.
-      </>,
-      <>
-        Creá una clave en <a href="https://console.demeter.run">console.demeter.run</a> (puerto
-        Blockfrost, red Preprod) y pegala en <code>VITE_DEMETER_KEY</code>.
-      </>,
-      <>
-        Reiniciá <code>just frontend</code>.
-      </>,
-    ],
-  },
-  koios: {
-    title: "Falta configurar Koios",
-    steps: [
-      <>
-        Copiá <code>frontend/.env.example</code> a <code>frontend/.env</code>.
-      </>,
-      <>
-        Corregí las variables de abajo en <code>frontend/.env</code>.
-      </>,
-      <>
-        Reiniciá <code>just frontend</code>.
-      </>,
-    ],
-  },
+const providerHelp = (): Record<"demeter" | "koios", { title: string; steps: ReactNode[] }> => {
+  const copy = (
+    <>
+      {t("Copiá", "Copy")} <code>frontend/.env.example</code> {t("a", "to")} <code>frontend/.env</code>.
+    </>
+  );
+  const restart = (
+    <>
+      {t("Reiniciá", "Restart")} <code>just frontend</code>.
+    </>
+  );
+  return {
+    demeter: {
+      title: t("Falta la clave de Demeter", "The Demeter key is missing"),
+      steps: [
+        copy,
+        lang() === "en" ? (
+          <>
+            Create a key at <a href="https://console.demeter.run">console.demeter.run</a> (Blockfrost port, Preprod
+            network) and paste it into <code>VITE_DEMETER_KEY</code>.
+          </>
+        ) : (
+          <>
+            Creá una clave en <a href="https://console.demeter.run">console.demeter.run</a> (puerto Blockfrost, red
+            Preprod) y pegala en <code>VITE_DEMETER_KEY</code>.
+          </>
+        ),
+        restart,
+      ],
+    },
+    koios: {
+      title: t("Falta configurar Koios", "Koios is not configured"),
+      steps: [
+        copy,
+        <>
+          {t("Corregí las variables de abajo en", "Fix the variables below in")} <code>frontend/.env</code>.
+        </>,
+        restart,
+      ],
+    },
+  };
 };
 
 function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; problems: ConfigProblem[] }) {
   const onlyKey = problems.length === 1 && problems[0]?.variable === "VITE_DEMETER_KEY";
-  const help = PROVIDER_HELP[provider];
+  const help = providerHelp()[provider];
   return (
     <section className="panel setup" aria-labelledby="setup-title">
-      <h1 id="setup-title">{onlyKey ? help.title : "La configuración tiene errores"}</h1>
-      <p className="setup-lead">La app necesita un proveedor para leer la red. Por ahora no puede conectarse.</p>
+      <h1 id="setup-title">{onlyKey ? help.title : t("La configuración tiene errores", "The configuration has errors")}</h1>
+      <p className="setup-lead">
+        {t(
+          "La app necesita un proveedor para leer la red. Por ahora no puede conectarse.",
+          "The app needs a provider to read the network. For now it cannot connect.",
+        )}
+      </p>
       <ul className="problems">
         {problems.map((p) => (
           <li key={p.variable}>
@@ -377,8 +446,9 @@ function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; 
       </ol>
       {provider === "demeter" && (
         <p className="setup-alt">
-          Sin clave de Demeter podés usar Koios: poné <code>VITE_PROVIDER=koios</code>. Su instancia
-          pública no pide token.
+          {t("Sin clave de Demeter podés usar Koios: poné", "Without a Demeter key you can use Koios: set")}{" "}
+          <code>VITE_PROVIDER=koios</code>.{" "}
+          {t("Su instancia pública no pide token.", "Its public instance needs no token.")}
         </p>
       )}
     </section>
@@ -389,16 +459,19 @@ function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; 
 function DeploymentProblems() {
   const problems = [
     ...(organizations.error !== undefined ? [organizations.error] : []),
-    ...("problem" in cofi && cofi.problem !== null ? [cofi.problem] : []),
+    ...("problem" in cofi && cofi.problem !== null ? [problemText(cofi.problem)] : []),
   ];
   if (deployment !== null && problems.length === 0) return null;
   return (
     <section className="panel deployment" aria-labelledby="deployment-title">
-      <h2 id="deployment-title">Contratos de confi</h2>
+      <h2 id="deployment-title">{t("Contratos de confi", "confi's contracts")}</h2>
       {deployment === null && (
         <p>
-          Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de{" "}
-          <code>{deploymentPath}</code>; se genera con <code>just deploy-preprod</code>.
+          {t(
+            "Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de",
+            "There is no deployment on this network yet. Once there is, the app reads it from",
+          )}{" "}
+          <code>{deploymentPath}</code>; {t("se genera con", "it is written by")} <code>just deploy-preprod</code>.
         </p>
       )}
       {problems.map((problem) => (
