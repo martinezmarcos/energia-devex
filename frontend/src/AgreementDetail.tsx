@@ -12,6 +12,7 @@ import {
   reserveAccess,
 } from "./detailView";
 import { relativeTime } from "./AgreementList";
+import { FiatValue } from "./AdaPrice";
 import { currencyInfo, type CurrencyInfo, formatAmount } from "./amounts";
 import { type ActionContext, type Phase, runAction, type ScreenAction } from "./cofiActions";
 import { describeTxError, explorerTxUrl } from "./cofiChain";
@@ -285,6 +286,7 @@ export function AgreementDetail({
                 it: "riservati",
               })}
             </p>
+            <FiatValue quantity={view.total} info={info} label={t({ es: "Factura", en: "Invoice", pt: "Fatura", fr: "Facture", it: "Fattura" })} block className="detail-fiat" />
             <p className="agreements-sub">
               {t({
                 es: `${view.status.deposited} de ${view.parties.length} partes reservaron. Cada una deposita su monto más su parte de la comisión (${formatAmount(view.fee, info)} en total).`,

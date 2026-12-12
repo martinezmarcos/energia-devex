@@ -17,6 +17,7 @@ import {
   type ProviderSettings,
   readConfig,
 } from "./config";
+import { AdaQuoteMenu } from "./AdaPrice";
 import { AgreementsPage } from "./AgreementsPage";
 import { checkedFetcher } from "./cofiChain";
 import { type CofiDeployment, readCofiDeployment } from "./deployment";
@@ -156,6 +157,7 @@ export function App() {
             })}</a>
           </nav>
           <div className="masthead-end">
+            <AdaQuoteMenu />
             <LangMenu />
             <NetworkBadge network={network} />
             <WalletMenu state={wallet} network={network} />

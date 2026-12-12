@@ -106,6 +106,12 @@ agreement UTxO is reported as such and the state is read again. Once closed,
 the receipt comes from the agreement's history (`src/detailView.ts`).
 The app refuses mainnet. It reads treasury membership from the chain
 (`src/organizations.ts`), never from the deployment file.
+The header shows what one ADA is worth in ARS, USD, EUR and BRL, and ADA
+amounts carry their equivalent in the chosen currency (`src/fiat.ts`,
+`src/AdaPrice.tsx`). It is mainnet ADA's price, for reference, read in the
+browser from CoinGecko, or from Binance when that fails (both send CORS
+headers, so there is no proxy), every minute while the tab is visible.
+Without a price the app works as before, without the equivalents.
 
 Values prefixed `VITE_` are compiled into the browser bundle. It uses
 `@meshsdk/core` pinned to the off-chain version. It does not use

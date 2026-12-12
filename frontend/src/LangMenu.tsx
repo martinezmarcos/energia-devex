@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { LANG_NAMES, LANGS, setLang, t, useLang } from "./i18n";
+import { useDismiss } from "./useDismiss";
 
 /** The header's language picker: the current language's code, and the five to choose from. */
 export function LangMenu() {
@@ -9,23 +10,7 @@ export function LangMenu() {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useDismiss(open, setOpen, root, button);
 
   const label = t({ es: "Idioma", en: "Language", pt: "Idioma", fr: "Langue", it: "Lingua" });
   return (
