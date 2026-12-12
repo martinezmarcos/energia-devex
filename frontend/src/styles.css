@@ -539,9 +539,9 @@ legend,
 }
 
 .ring-figure {
-  font-size: clamp(2.6rem, 5vw, 4.4rem);
-  font-weight: 600;
-  letter-spacing: -0.05em;
+  font-size: clamp(2.6rem, 5vw, 4.6rem);
+  font-weight: 460;
+  letter-spacing: -0.06em;
   line-height: 1;
 }
 
@@ -575,10 +575,10 @@ legend,
 .hero-title {
   max-width: 13ch;
   margin: 0;
-  font-size: clamp(2.6rem, 6vw, 5.2rem);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 0.97;
+  font-size: clamp(2.6rem, 6vw, 5.4rem);
+  font-weight: 460;
+  letter-spacing: -0.052em;
+  line-height: 0.95;
   text-wrap: balance;
 }
 
@@ -718,8 +718,8 @@ legend,
 .figures dd {
   margin: 0;
   font-size: clamp(1.7rem, 2.6vw, 2.2rem);
-  font-weight: 600;
-  letter-spacing: -0.04em;
+  font-weight: 500;
+  letter-spacing: -0.05em;
   line-height: 1.1;
 }
 
@@ -785,7 +785,7 @@ legend,
 
 .panel h1 {
   font-size: var(--step-3);
-  font-weight: 680;
+  font-weight: 520;
 }
 
 .panel h2 {
@@ -1103,8 +1103,8 @@ legend,
 .agreement-total {
   margin: 0;
   font-size: var(--step-2);
-  font-weight: 680;
-  letter-spacing: -0.035em;
+  font-weight: 520;
+  letter-spacing: -0.045em;
   line-height: 1.1;
 }
 
@@ -1467,7 +1467,7 @@ legend,
 .detail-progress-figure strong {
   color: var(--ink);
   font-size: var(--step-4);
-  font-weight: 680;
+  font-weight: 520;
   letter-spacing: -0.045em;
 }
 
