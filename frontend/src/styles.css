@@ -2480,3 +2480,47 @@ legend,
     background-position: 0 0;
   }
 }
+
+/* The receipt's download for the books, under its table. */
+.receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 1.1rem;
+}
+
+/* Checking a PDF against the agreement's fingerprint. */
+.invoice-check {
+  margin-top: 1.5rem;
+  padding: 1.2rem 1.45rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+}
+
+.invoice-check h2 {
+  margin: 0 0 0.3rem;
+}
+
+.invoice-check-pick {
+  display: inline-flex;
+  margin-top: 0.9rem;
+  cursor: pointer;
+}
+
+.invoice-check input:focus-visible + .invoice-check-pick {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.invoice-check-result p {
+  margin: 0;
+}
+
+.invoice-check-result p + p {
+  margin-top: 0.4rem;
+}
+
+.invoice-check-result code {
+  overflow-wrap: anywhere;
+}

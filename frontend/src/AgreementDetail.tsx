@@ -30,6 +30,8 @@ import { type Reading, useAgreementHistory, useNow } from "./useCofi";
 import type { Treasury } from "./useWallet";
 import type { WalletState } from "./wallet";
 import { dateFormat, t } from "./i18n";
+import { InvoiceCheck } from "./InvoiceCheck";
+import { downloadCsv, receiptCsv, receiptFileName } from "./reconcile";
 
 const formatDate = { format: (time: number) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(time) };
 
@@ -498,7 +500,31 @@ export function AgreementDetail({
         </div>
       )}
 
-      {receipt !== null && <ReceiptView receipt={receipt} info={info} network={actionContext.network} />}
+      {receipt !== null && (
+        <ReceiptView
+          receipt={receipt}
+          info={info}
+          network={actionContext.network}
+          onDownload={
+            history.kind === "ok"
+              ? () =>
+                  downloadCsv(
+                    receiptCsv({
+                      history: history.value,
+                      receipt,
+                      info,
+                      partyName: (index) => view.parties[index]?.name ?? "Smart Wallet",
+                      address: bech32,
+                      txUrl: (txHash) => explorerTxUrl(actionContext.network, txHash),
+                    }),
+                    receiptFileName(datum.agreementId),
+                  )
+              : undefined
+          }
+        />
+      )}
+
+      <InvoiceCheck expected={datum.invoiceHash} />
 
       <details className="detail-terms">
         <summary>{t({
@@ -747,7 +773,18 @@ function ActionButton({
   );
 }
 
-function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: CurrencyInfo; network: ActionContext["network"] }) {
+function ReceiptView({
+  receipt,
+  info,
+  network,
+  onDownload,
+}: {
+  receipt: Receipt;
+  info: CurrencyInfo;
+  network: ActionContext["network"];
+  /** Download the receipt as a CSV for the books; absent until the history is read. */
+  onDownload?: () => void;
+}) {
   return (
     <section className="receipt" aria-labelledby="receipt-title">
       <h2 id="receipt-title">
@@ -835,6 +872,28 @@ function ReceiptView({ receipt, info, network }: { receipt: Receipt; info: Curre
           ))}
         </tbody>
       </table>
+      {onDownload !== undefined && (
+        <div className="receipt-actions">
+          <button type="button" className="button" onClick={onDownload}>
+            {t({
+              es: "Descargar comprobante (CSV)",
+              en: "Download receipt (CSV)",
+              pt: "Baixar comprovante (CSV)",
+              fr: "Télécharger le reçu (CSV)",
+              it: "Scarica la ricevuta (CSV)",
+            })}
+          </button>
+          <span className="cell-note">
+            {t({
+              es: "Cada movimiento con su fecha, monto y transacción, para conciliar con la contabilidad.",
+              en: "Every movement with its date, amount and transaction, to reconcile with the books.",
+              pt: "Cada movimento com data, valor e transação, para conciliar com a contabilidade.",
+              fr: "Chaque mouvement avec sa date, son montant et sa transaction, pour le rapprochement comptable.",
+              it: "Ogni movimento con data, importo e transazione, per la riconciliazione contabile.",
+            })}
+          </span>
+        </div>
+      )}
     </section>
   );
 }
