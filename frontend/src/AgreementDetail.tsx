@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PartsRing } from "./PartsRing";
 
 import {
@@ -9,14 +9,26 @@ import {
   type PartyView,
   type Receipt,
   receiptOf,
+  type ReserveAccess,
   reserveAccess,
 } from "./detailView";
 import { relativeTime } from "./AgreementList";
 import { FiatValue } from "./AdaPrice";
 import { currencyInfo, type CurrencyInfo, formatAmount } from "./amounts";
-import { type ActionContext, type Phase, runAction, type ScreenAction } from "./cofiActions";
+import { type ActionContext, type Phase, prepareMultisigDeposit, runAction, type ScreenAction } from "./cofiActions";
 import { describeTxError, explorerTxUrl } from "./cofiChain";
-import type { CofiDeployment } from "./deployment";
+import type { CofiDeployment, DemoTreasury } from "./deployment";
+import { type SignatureStatus, signatureStatus } from "./multisig";
+import {
+  dropPending,
+  loadPending,
+  type PendingSignature,
+  pendingState,
+  type PendingStorage,
+  savePending,
+  type StaleReason,
+} from "./pendingSignatures";
+import { signingUrl } from "./routes";
 import {
   addressToBech32,
   type Agreement,
@@ -199,6 +211,22 @@ export function AgreementDetail({
   const canSettle = actions.some((a) => a.kind === "settle");
   const canRefund = actions.some((a) => a.kind === "refund");
   const percent = view.total === 0n ? 0 : Number((view.reserved * 1000n) / view.total) / 10;
+  const accessOf = (party: PartyView): ReserveAccess | null => {
+    if (!actions.some((a) => a.kind === "deposit" && a.partyIx === party.index)) return null;
+    const rule = party.treasury === undefined ? undefined : treasuries[party.treasury.role];
+    return reserveAccess(
+      party,
+      rule === undefined ? undefined : rule.kind === "ok" ? rule.rule : rule.kind,
+      connected?.account.keyHashes ?? null,
+    );
+  };
+  // Parties whose treasury needs several signatures, which the connected member can start.
+  const multisigParties = view.parties.flatMap((party) => {
+    const access = accessOf(party);
+    return access?.ok && access.multisig !== undefined && party.treasury !== undefined
+      ? [{ party, treasury: party.treasury, signer: access.signer, ...access.multisig }]
+      : [];
+  });
 
   return (
     <section className="panel detail" aria-labelledby="detail-title">
@@ -416,9 +444,7 @@ export function AgreementDetail({
               party={party}
               info={info}
               live={live !== undefined && confirming === null}
-              canDeposit={actions.some((a) => a.kind === "deposit" && a.partyIx === party.index)}
-              rule={party.treasury === undefined ? undefined : treasuries[party.treasury.role]}
-              keyHashes={connected?.account.keyHashes ?? null}
+              access={accessOf(party)}
               busy={busy}
               onReserve={(signer) =>
                 party.treasury !== undefined &&
@@ -463,6 +489,25 @@ export function AgreementDetail({
           </tr>
         </tbody>
       </table>
+
+      {connected !== null &&
+        live !== undefined &&
+        multisigParties.map((m) => (
+          <MultisigReserve
+            key={`${m.party.index}:${connected.account.address}`}
+            agreement={live}
+            party={m.party}
+            info={info}
+            treasury={m.treasury}
+            signer={m.signer}
+            threshold={m.threshold}
+            others={m.others}
+            context={{ ...actionContext, api: connected.api }}
+            walletName={connected.wallet.name}
+            disabled={busy !== null}
+            now={now}
+          />
+        ))}
 
       {(canSettle || canRefund) && (
         <div className="detail-actions">
@@ -645,24 +690,18 @@ function PartyRowView({
   party,
   info,
   live,
-  canDeposit,
-  rule,
-  keyHashes,
+  access,
   busy,
   onReserve,
 }: {
   party: PartyView;
   info: CurrencyInfo;
   live: boolean;
-  canDeposit: boolean;
-  rule: Treasury | undefined;
-  keyHashes: string[] | null;
+  /** Null when the party cannot reserve now. */
+  access: ReserveAccess | null;
   busy: Busy | null;
   onReserve: (signer: string) => void;
 }) {
-  const access = canDeposit
-    ? reserveAccess(party, rule === undefined ? undefined : rule.kind === "ok" ? rule.rule : rule.kind, keyHashes)
-    : null;
   return (
     <tr>
       <th scope="row">
@@ -709,7 +748,17 @@ function PartyRowView({
       </td>
       <td>
         {access !== null &&
-          (access.ok ? (
+          (access.ok && access.multisig !== undefined ? (
+            <span className="cell-note">
+              {t({
+                es: `Pide ${access.multisig.threshold} firmas: preparalas abajo.`,
+                en: `Needs ${access.multisig.threshold} signatures: prepare them below.`,
+                pt: `Pede ${access.multisig.threshold} assinaturas: prepare-as abaixo.`,
+                fr: `Exige ${access.multisig.threshold} signatures : préparez-les ci-dessous.`,
+                it: `Richiede ${access.multisig.threshold} firme: preparale qui sotto.`,
+              })}
+            </span>
+          ) : access.ok ? (
             <ActionButton
               action={{ kind: "deposit", partyIx: party.index, treasury: party.treasury!, signer: access.signer }}
               busy={busy}
@@ -728,6 +777,357 @@ function PartyRowView({
           ))}
       </td>
     </tr>
+  );
+}
+
+/** A key hash as the screen shows it, there being no names: "1a2b3c4d…9f0e". */
+const shortKey = (keyHash: string) => `${keyHash.slice(0, 8)}…${keyHash.slice(-4)}`;
+
+/** localStorage, or a store that keeps nothing where the browser refuses it. */
+function browserStorage(): PendingStorage {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}
+
+/**
+ * Reserving from a treasury that needs N > 1 signatures (SCRUM-57): the
+ * connected member chooses the N − 1 others who will sign, signs first
+ * without sending, and gets a link to pass on. The request is kept in this
+ * browser so that the link can be copied again while it is still valid.
+ */
+function MultisigReserve({
+  agreement,
+  party,
+  info,
+  treasury,
+  signer,
+  threshold,
+  others,
+  context,
+  walletName,
+  disabled,
+  now,
+}: {
+  agreement: Agreement;
+  party: PartyView;
+  info: CurrencyInfo;
+  treasury: DemoTreasury;
+  signer: string;
+  threshold: number;
+  others: string[];
+  context: ActionContext;
+  walletName: string;
+  disabled: boolean;
+  now: number;
+}) {
+  const storage = useMemo(browserStorage, []);
+  const agreementId = agreement.datum.agreementId;
+  const [pending, setPending] = useState<PendingSignature | undefined>(() =>
+    loadPending(storage, agreementId, party.index),
+  );
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [phase, setPhase] = useState<Phase | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<SignatureStatus | null>(null);
+  const [dropped, setDropped] = useState<StaleReason | null>(null);
+
+  // Decoding the request again only when it or the agreement changes; the
+  // clock is compared on every render.
+  const state = useMemo(
+    () =>
+      pending === undefined
+        ? null
+        : pendingState(pending, { network: context.network, agreement, partyIx: party.index, now: Date.now() }),
+    [pending, agreement, context.network, party.index],
+  );
+  const valid = state?.kind === "valid" && state.validUntil > now ? state : null;
+  const staleReason: StaleReason | null =
+    state === null ? null : state.kind === "stale" ? state.reason : valid === null ? "expired" : null;
+
+  useEffect(() => {
+    if (staleReason === null) return;
+    dropPending(storage, agreementId, party.index);
+    setPending(undefined);
+    setStatus(null);
+    setDropped(staleReason);
+  }, [staleReason, storage, agreementId, party.index]);
+
+  const tx = valid?.request.tx;
+  const memberKey = [signer, ...others].join(",");
+  useEffect(() => {
+    if (tx === undefined) return;
+    let active = true;
+    signatureStatus(tx, { members: memberKey.split(","), threshold })
+      .then((s) => active && setStatus(s))
+      .catch(() => active && setStatus(null));
+    return () => {
+      active = false;
+    };
+  }, [tx, memberKey, threshold]);
+
+  const start = async () => {
+    if (chosen.length !== threshold - 1 || phase !== null) return;
+    setError(null);
+    setDropped(null);
+    try {
+      const result = await prepareMultisigDeposit(
+        context,
+        agreementId,
+        { partyIx: party.index, treasury, signer, coSigners: chosen },
+        setPhase,
+      );
+      const record = { payload: result.payload, createdAt: Date.now() };
+      savePending(storage, agreementId, party.index, record);
+      setStatus(result.status);
+      setPending(record);
+      setChosen([]);
+    } catch (e) {
+      setError(
+        isContention(e)
+          ? t({
+            es: "El acuerdo cambió mientras se preparaba (otra parte reservó). Ya se recarga el estado: probá de nuevo.",
+            en: "The agreement changed while it was being prepared (another party reserved). The state is being read again: try again.",
+            pt: "O acordo mudou enquanto era preparado (outra parte reservou). O estado está sendo lido de novo: tente outra vez.",
+            fr: "L'accord a changé pendant la préparation (une autre partie a réservé). L'état est en cours de relecture : réessayez.",
+            it: "L'accordo è cambiato durante la preparazione (un'altra parte ha riservato). Lo stato viene riletto: riprova.",
+          })
+          : describeTxError(e, walletName),
+      );
+    } finally {
+      setPhase(null);
+    }
+  };
+
+  const discard = () => {
+    dropPending(storage, agreementId, party.index);
+    setPending(undefined);
+    setStatus(null);
+  };
+
+  const toggle = (key: string) =>
+    setChosen((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
+
+  const titleId = `multisig-${party.index}`;
+  const signed = status?.signed.length ?? 1;
+  return (
+    <section className="detail-actions multisig" aria-labelledby={titleId}>
+      <h2 id={titleId} className="multisig-title">
+        {t({
+          es: `Reservar ${party.letter}: esta tesorería pide ${threshold} firmas`,
+          en: `Reserve ${party.letter}: this treasury needs ${threshold} signatures`,
+          pt: `Reservar ${party.letter}: esta tesouraria pede ${threshold} assinaturas`,
+          fr: `Réserver ${party.letter} : cette trésorerie exige ${threshold} signatures`,
+          it: `Riserva ${party.letter}: questa tesoreria richiede ${threshold} firme`,
+        })}
+      </h2>
+
+      {valid !== null ? (
+        <>
+          <p className="cell-note">
+            {t({
+              es: `Firmaste la reserva de ${formatAmount(party.deposit, info)}. Todavía no se envió nada: se envía cuando firme el último. Pasales este link a quienes faltan.`,
+              en: `You signed the reserve of ${formatAmount(party.deposit, info)}. Nothing has been sent yet: it is sent when the last one signs. Pass this link on to those still to sign.`,
+              pt: `Você assinou a reserva de ${formatAmount(party.deposit, info)}. Ainda não foi enviado nada: ela é enviada quando o último assinar. Passe este link para quem falta.`,
+              fr: `Vous avez signé la réserve de ${formatAmount(party.deposit, info)}. Rien n'a encore été envoyé : elle part quand le dernier signe. Transmettez ce lien à ceux qui doivent encore signer.`,
+              it: `Hai firmato la riserva di ${formatAmount(party.deposit, info)}. Non è stato ancora inviato nulla: parte quando firma l'ultimo. Passa questo link a chi deve ancora firmare.`,
+            })}
+          </p>
+          <div className="multisig-link">
+            <label className="visually-hidden" htmlFor={`${titleId}-link`}>
+              {t({
+                es: "Link para firmar",
+                en: "Link to sign",
+                pt: "Link para assinar",
+                fr: "Lien pour signer",
+                it: "Link per firmare",
+              })}
+            </label>
+            <input
+              id={`${titleId}-link`}
+              className="input input-mono"
+              readOnly
+              value={signingUrl(window.location, pending!.payload)}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <CopyLinkButton text={signingUrl(window.location, pending!.payload)} />
+          </div>
+          <p>
+            <strong>
+              {t({
+                es: `${signed} de ${threshold} firmas`,
+                en: `${signed} of ${threshold} signatures`,
+                pt: `${signed} de ${threshold} assinaturas`,
+                fr: `${signed} signatures sur ${threshold}`,
+                it: `${signed} firme su ${threshold}`,
+              })}
+            </strong>
+            {status !== null && status.pending.length > 0 && (
+              <span className="cell-note">
+                {t({
+                  es: "Falta que firme:",
+                  en: "Still to sign:",
+                  pt: "Falta assinar:",
+                  fr: "Doit encore signer :",
+                  it: "Deve ancora firmare:",
+                })}{" "}
+                {status.pending.map((k) => (
+                  <code key={k} className="multisig-key" title={k}>
+                    {shortKey(k)}
+                  </code>
+                ))}
+              </span>
+            )}
+          </p>
+          <p className="cell-note">
+            {t({
+              es: `Vale hasta ${formatDate.format(valid.validUntil)}, o hasta que el acuerdo cambie: si otra parte reserva antes, hay que generar uno nuevo.`,
+              en: `Valid until ${formatDate.format(valid.validUntil)}, or until the agreement changes: if another party reserves first, a new one must be made.`,
+              pt: `Vale até ${formatDate.format(valid.validUntil)}, ou até o acordo mudar: se outra parte reservar antes, é preciso gerar um novo.`,
+              fr: `Valable jusqu'au ${formatDate.format(valid.validUntil)}, ou jusqu'à ce que l'accord change : si une autre partie réserve avant, il faut en créer un nouveau.`,
+              it: `Valido fino al ${formatDate.format(valid.validUntil)}, o finché l'accordo non cambia: se un'altra parte riserva prima, bisogna generarne uno nuovo.`,
+            })}
+          </p>
+          <button type="button" className="button" onClick={discard}>
+            {t({
+              es: "Descartar y empezar de nuevo",
+              en: "Discard and start again",
+              pt: "Descartar e começar de novo",
+              fr: "Abandonner et recommencer",
+              it: "Scarta e ricomincia",
+            })}
+          </button>
+        </>
+      ) : (
+        <>
+          {dropped === "expired" || dropped === "agreement-changed" ? (
+            <p className="notice notice-warn" role="status">
+              {dropped === "expired"
+                ? t({
+                  es: "El link anterior venció. Generá uno nuevo.",
+                  en: "The previous link expired. Make a new one.",
+                  pt: "O link anterior venceu. Gere um novo.",
+                  fr: "Le lien précédent a expiré. Créez-en un nouveau.",
+                  it: "Il link precedente è scaduto. Generane uno nuovo.",
+                })
+                : t({
+                  es: "El acuerdo cambió desde el link anterior, que ya no sirve. Generá uno nuevo.",
+                  en: "The agreement changed since the previous link, which no longer works. Make a new one.",
+                  pt: "O acordo mudou desde o link anterior, que já não serve. Gere um novo.",
+                  fr: "L'accord a changé depuis le lien précédent, qui ne fonctionne plus. Créez-en un nouveau.",
+                  it: "L'accordo è cambiato dal link precedente, che non funziona più. Generane uno nuovo.",
+                })}
+            </p>
+          ) : null}
+          <p className="cell-note">
+            {t({
+              es: `Vos firmás primero. Elegí ${threshold - 1 === 1 ? "al miembro que firma" : `a los ${threshold - 1} miembros que firman`} después con el link: la reserva de ${formatAmount(party.deposit, info)} se envía cuando ${threshold - 1 === 1 ? "firme" : "firmen todos"}.`,
+              en: `You sign first. Choose the ${threshold - 1 === 1 ? "member who signs" : `${threshold - 1} members who sign`} next with the link: the reserve of ${formatAmount(party.deposit, info)} is sent when ${threshold - 1 === 1 ? "they sign" : "all of them sign"}.`,
+              pt: `Você assina primeiro. Escolha ${threshold - 1 === 1 ? "o membro que assina" : `os ${threshold - 1} membros que assinam`} depois com o link: a reserva de ${formatAmount(party.deposit, info)} é enviada quando ${threshold - 1 === 1 ? "ele assinar" : "todos assinarem"}.`,
+              fr: `Vous signez en premier. Choisissez ${threshold - 1 === 1 ? "le membre qui signe" : `les ${threshold - 1} membres qui signent`} ensuite avec le lien : la réserve de ${formatAmount(party.deposit, info)} part quand ${threshold - 1 === 1 ? "il signe" : "tous ont signé"}.`,
+              it: `Firmi per primo. Scegli ${threshold - 1 === 1 ? "il membro che firma" : `i ${threshold - 1} membri che firmano`} dopo con il link: la riserva di ${formatAmount(party.deposit, info)} parte quando ${threshold - 1 === 1 ? "firma" : "firmano tutti"}.`,
+            })}
+          </p>
+          <fieldset className="multisig-members">
+            <legend className="visually-hidden">
+              {t({
+                es: "Miembros que firman después",
+                en: "Members who sign next",
+                pt: "Membros que assinam depois",
+                fr: "Membres qui signent ensuite",
+                it: "Membri che firmano dopo",
+              })}
+            </legend>
+            {others.map((key) => {
+              const checked = chosen.includes(key);
+              return (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={phase !== null || (!checked && chosen.length >= threshold - 1)}
+                    onChange={() => toggle(key)}
+                  />
+                  <code className="multisig-key" title={key}>
+                    {shortKey(key)}
+                  </code>
+                </label>
+              );
+            })}
+          </fieldset>
+          <p className="cell-note" aria-live="polite">
+            {t({
+              es: `Elegiste ${chosen.length} de ${threshold - 1}.`,
+              en: `${chosen.length} of ${threshold - 1} chosen.`,
+              pt: `Você escolheu ${chosen.length} de ${threshold - 1}.`,
+              fr: `${chosen.length} sur ${threshold - 1} choisis.`,
+              it: `Scelti ${chosen.length} su ${threshold - 1}.`,
+            })}
+          </p>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={disabled || phase !== null || chosen.length !== threshold - 1}
+            onClick={() => void start()}
+          >
+            {phase !== null
+              ? phases()[phase]
+              : t({
+                es: "Firmar y generar link",
+                en: "Sign and make the link",
+                pt: "Assinar e gerar link",
+                fr: "Signer et créer le lien",
+                it: "Firma e genera il link",
+              })}
+          </button>
+        </>
+      )}
+      {error !== null && (
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function CopyLinkButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2_000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className="button"
+      aria-live="polite"
+      onClick={() =>
+        navigator.clipboard.writeText(text).then(
+          () => setCopied(true),
+          () => {},
+        )
+      }
+    >
+      {copied
+        ? t({
+          es: "Link copiado",
+          en: "Link copied",
+          pt: "Link copiado",
+          fr: "Lien copié",
+          it: "Link copiato",
+        })
+        : t({
+          es: "Copiar link",
+          en: "Copy link",
+          pt: "Copiar link",
+          fr: "Copier le lien",
+          it: "Copia link",
+        })}
+    </button>
   );
 }
 

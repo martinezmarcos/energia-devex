@@ -11,7 +11,8 @@ import { Hero } from "./Hero";
 import type { CofiDeployment } from "./deployment";
 import type { Organization } from "./organizations";
 import { ownOrganization, ownTreasuryEntry } from "./ownTreasuries";
-import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs } from "./protocol/agreements";
+import { decodeRequest } from "./multisig";
+import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs, partyLetter } from "./protocol/agreements";
 import { useAgreements, useNow, useProtocolParams } from "./useCofi";
 import { hashOf, type View, viewOf } from "./routes";
 import { TreasuriesPage } from "./TreasuriesPage";
@@ -221,6 +222,16 @@ export function AgreementsPage({
     );
   }
 
+  if (view.kind === "sign") {
+    return withAside(
+      <SigningRequestPlaceholder
+        payload={view.payload}
+        onOpen={(agreementId) => go({ kind: "detail", agreementId })}
+        onBack={() => go({ kind: "list" })}
+      />,
+    );
+  }
+
   return (
     <>
       <Hero
@@ -240,5 +251,76 @@ export function AgreementsPage({
         now={now}
       />
     </>
+  );
+}
+
+/**
+ * `#/firmar/<payload>`: a deposit a treasury member signed for co-signers.
+ * The co-signer's screen (review against the chain, sign, pass on) is still
+ * to come; for now it names the agreement the request is about.
+ */
+function SigningRequestPlaceholder({
+  payload,
+  onOpen,
+  onBack,
+}: {
+  payload: string;
+  onOpen: (agreementId: string) => void;
+  onBack: () => void;
+}) {
+  const request = useMemo(() => {
+    try {
+      return decodeRequest(payload);
+    } catch {
+      return null;
+    }
+  }, [payload]);
+  return (
+    <section className="panel" aria-labelledby="sign-title">
+      <h1 id="sign-title">{t({
+        es: "Pedido de firma",
+        en: "Signing request",
+        pt: "Pedido de assinatura",
+        fr: "Demande de signature",
+        it: "Richiesta di firma",
+      })}</h1>
+      {request === null ? (
+        <p className="notice notice-error">{t({
+          es: "Este link está incompleto o dañado. Pedile a quien te lo mandó que lo copie de nuevo.",
+          en: "This link is incomplete or damaged. Ask whoever sent it to copy it again.",
+          pt: "Este link está incompleto ou danificado. Peça a quem o enviou que o copie de novo.",
+          fr: "Ce lien est incomplet ou endommagé. Demandez à la personne qui l'a envoyé de le copier à nouveau.",
+          it: "Questo link è incompleto o danneggiato. Chiedi a chi l'ha mandato di copiarlo di nuovo.",
+        })}</p>
+      ) : (
+        <>
+          <p>{t({
+            es: `Es la reserva de la parte ${partyLetter(request.partyIx)} del acuerdo #${request.agreementId.slice(0, 8)}, que necesita ${request.threshold} firmas. La pantalla para revisarla y firmarla todavía no está disponible.`,
+            en: `It is the reserve of party ${partyLetter(request.partyIx)} of agreement #${request.agreementId.slice(0, 8)}, which needs ${request.threshold} signatures. The screen to review and sign it is not available yet.`,
+            pt: `É a reserva da parte ${partyLetter(request.partyIx)} do acordo #${request.agreementId.slice(0, 8)}, que precisa de ${request.threshold} assinaturas. A tela para revisá-la e assiná-la ainda não está disponível.`,
+            fr: `C'est la réserve de la partie ${partyLetter(request.partyIx)} de l'accord #${request.agreementId.slice(0, 8)}, qui exige ${request.threshold} signatures. L'écran pour la vérifier et la signer n'est pas encore disponible.`,
+            it: `È la riserva della parte ${partyLetter(request.partyIx)} dell'accordo #${request.agreementId.slice(0, 8)}, che richiede ${request.threshold} firme. La schermata per verificarla e firmarla non è ancora disponibile.`,
+          })}</p>
+          <button type="button" className="button" onClick={() => onOpen(request.agreementId)}>
+            {t({
+              es: "Ver el acuerdo",
+              en: "See the agreement",
+              pt: "Ver o acordo",
+              fr: "Voir l'accord",
+              it: "Vedi l'accordo",
+            })}
+          </button>
+        </>
+      )}
+      <button type="button" className="button" onClick={onBack}>
+        {t({
+          es: "Volver a la lista",
+          en: "Back to the list",
+          pt: "Voltar à lista",
+          fr: "Retour à la liste",
+          it: "Torna all'elenco",
+        })}
+      </button>
+    </section>
   );
 }

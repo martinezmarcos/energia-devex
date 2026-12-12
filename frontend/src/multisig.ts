@@ -145,6 +145,25 @@ export function requiredSignersOf(txCbor: string): string[] {
   return requiredSigners(readTx(txCbor).tx);
 }
 
+/**
+ * POSIX ms before which the transaction is valid (its upper bound, as
+ * `inspectDeposit` reads it), or undefined if it has none.
+ */
+export function validUntilOf(txCbor: string, network: Network): number | undefined {
+  const ttl = readTx(txCbor).tx.body().ttl();
+  return ttl === undefined ? undefined : timeAt(network, BigInt(ttl));
+}
+
+/** Whether the transaction spends this output: once it is spent by another, the request is dead. */
+export function spendsOutput(txCbor: string, ref: { txHash: string; outputIndex: number }): boolean {
+  const want = refKey(ref.txHash, ref.outputIndex);
+  return readTx(txCbor)
+    .tx.body()
+    .inputs()
+    .values()
+    .some((i) => refKey(i.transactionId().toString(), i.index()) === want);
+}
+
 function requiredSigners(tx: Transaction): string[] {
   return (tx.body().requiredSigners()?.values() ?? []).map((h) => h.value().toLowerCase());
 }

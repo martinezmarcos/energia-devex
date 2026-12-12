@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hashOf, viewOf } from "./routes";
+import { hashOf, signingUrl, viewOf } from "./routes";
 import {
   agreementView,
   formatCountdown,
@@ -81,11 +81,29 @@ describe("reserveAccess", () => {
     expect(reserveAccess(party, rule, ["0".repeat(56), "d".repeat(56)])).toEqual({ ok: true, signer: "d".repeat(56) });
   });
 
+  it("lets a member of a treasury of several signatures start, naming the others", () => {
+    const three = { members: ["c".repeat(56), "d".repeat(56), "e".repeat(56)], threshold: 2 };
+    expect(reserveAccess(party, three, ["d".repeat(56)])).toEqual({
+      ok: true,
+      signer: "d".repeat(56),
+      multisig: { threshold: 2, others: ["c".repeat(56), "e".repeat(56)] },
+    });
+    // 2 of 2: the one other member is the only choice.
+    expect(reserveAccess(party, { ...rule, threshold: 2 }, ["c".repeat(56)])).toEqual({
+      ok: true,
+      signer: "c".repeat(56),
+      multisig: { threshold: 2, others: ["d".repeat(56)] },
+    });
+    // A member listed twice is still one signer.
+    const repeated = { members: ["c".repeat(56), "c".repeat(56)], threshold: 2 };
+    expect(reserveAccess(party, repeated, ["c".repeat(56)]).ok).toBe(false);
+  });
+
   it("says why not otherwise", () => {
     const reason = (r: ReturnType<typeof reserveAccess>) => (r.ok ? "" : r.reason);
     expect(reason(reserveAccess(party, rule, null))).toMatch(/Conectá/);
     expect(reason(reserveAccess(party, rule, ["0".repeat(56)]))).toMatch(/no es miembro/);
-    expect(reason(reserveAccess(party, { ...rule, threshold: 2 }, ["c".repeat(56)]))).toMatch(/2 firmas/);
+    expect(reason(reserveAccess(party, { ...rule, threshold: 3 }, ["c".repeat(56)]))).toMatch(/3 firmas pero tiene 2 miembros/);
     expect(reason(reserveAccess(party, "loading", ["c".repeat(56)]))).toMatch(/Verificando/);
     expect(reason(reserveAccess(party, "unreadable", ["c".repeat(56)]))).toMatch(/No se pudo leer/);
     expect(reason(reserveAccess({ treasury: undefined }, rule, ["c".repeat(56)]))).toMatch(/no está en el despliegue/);
@@ -207,5 +225,23 @@ describe("the page's routes", () => {
     expect(viewOf(`#/acuerdo/${ID}`)).toEqual({ kind: "detail", agreementId: ID });
     expect(viewOf("#/acuerdo/zz")).toEqual({ kind: "list" });
     expect(hashOf({ kind: "detail", agreementId: ID })).toBe(`#/acuerdo/${ID}`);
+  });
+
+  it("keep a signing request's payload as written (base64url is case-sensitive)", () => {
+    const payload = "hgFncHJlcHJvZFgc_-Ab9";
+    expect(viewOf(`#/firmar/${payload}`)).toEqual({ kind: "sign", payload });
+    expect(hashOf({ kind: "sign", payload })).toBe(`#/firmar/${payload}`);
+    expect(viewOf("#/firmar/")).toEqual({ kind: "list" });
+    expect(viewOf("#/firmar/abc def")).toEqual({ kind: "list" });
+    expect(viewOf("#/firmar/abc=")).toEqual({ kind: "list" });
+  });
+
+  it("build the co-signers' link from the page's own address", () => {
+    expect(signingUrl({ origin: "https://confi.site", pathname: "/" }, "AbC_-9")).toBe(
+      "https://confi.site/#/firmar/AbC_-9",
+    );
+    expect(signingUrl({ origin: "http://localhost:5173", pathname: "/app/" }, "x")).toBe(
+      "http://localhost:5173/app/#/firmar/x",
+    );
   });
 });

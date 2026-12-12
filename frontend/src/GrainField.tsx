@@ -47,7 +47,7 @@ void main() {
 }`;
 
 const lights: Record<View["kind"], [number, number]> = {
-  list: [.81, .17], detail: [.65, .23], create: [.94, .32], treasuries: [.55, .12],
+  list: [.81, .17], detail: [.65, .23], create: [.94, .32], treasuries: [.55, .12], sign: [.65, .23],
 };
 
 function mount(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext) {
