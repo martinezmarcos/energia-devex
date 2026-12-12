@@ -341,13 +341,13 @@ legend,
   cursor: pointer;
 }
 
+/* Hover is the only background; the chosen language is marked by its tick. */
 .lang-menu button:hover {
   background: var(--silver-wash);
   color: var(--ink);
 }
 
 .lang-menu button[aria-current="true"] {
-  background: var(--silver-wash);
   color: var(--ink);
   font-weight: 500;
 }
@@ -356,6 +356,19 @@ legend,
   color: var(--ink-faint);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
+}
+
+.lang-tick {
+  width: 0.9rem;
+  color: var(--ink);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.lang-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 :is(.lang-button, .lang-menu button):focus-visible {

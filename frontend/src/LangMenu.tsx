@@ -59,7 +59,12 @@ export function LangMenu() {
                   button.current?.focus();
                 }}
               >
-                <span>{LANG_NAMES[code]}</span>
+                <span className="lang-name">
+                  <span className="lang-tick" aria-hidden="true">
+                    {code === current ? "✓" : ""}
+                  </span>
+                  {LANG_NAMES[code]}
+                </span>
                 <span className="lang-code" aria-hidden="true">
                   {code.toUpperCase()}
                 </span>
