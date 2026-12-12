@@ -1,33 +1,66 @@
 /*
- * cofi — visual tokens.
- * Pine ink on a pale sage page; the sun yellow of the mark is the only bright
- * colour; amber says "test network", brick says "something to fix".
+ * cofi — "partes de un todo".
+ *
+ * One idea runs through every screen: an invoice is a ring, and each party is
+ * an arc of it, as long as its share. The ring is the mark, the opening, the
+ * progress of each agreement and the steps. Each party keeps its colour
+ * everywhere (A ink, B sun, C sage, D sky, E clay): in the rings, the letters
+ * and the labels.
+ *
+ * Structure comes from hairlines and white surfaces on a pale page lit by two
+ * slow glows. Glass only where something floats (the ring's labels, the bar
+ * once the page scrolls under it, the wallet menu).
+ *
+ * Type: Wix Madefor, Display for headings and figures, Text for reading;
+ * JetBrains Mono only for what is copied from the chain (ids, addresses,
+ * hashes, clocks).
+ *
+ * Motion: the rings draw themselves in once; screens cross-fade. Buttons and
+ * cards never move under the pointer, they only change colour.
  */
 :root {
-  --ink: #17312b;
-  --ink-soft: #4a5f59;
-  --page: #f6f7f3;
-  --surface: #ffffff;
-  --rule: #d5dcd6;
-  --pine: #1f6f54;
-  --sun: #f2c14e;
+  --ink: #0f1d19;
+  --ink-soft: #44524d;
+  --ink-faint: #7d8984;
+  --page: #f3f4f1;
+  --surface: rgba(255, 255, 255, 0.74);
+  --rule: rgba(15, 29, 25, 0.12);
+  --hairline: rgba(15, 29, 25, 0.08);
+  --pine: #1d6b51;
+  --pine-wash: rgba(29, 107, 81, 0.1);
+  --sun: #e0a526;
   --amber-ink: #7a5410;
-  --amber-wash: #fcefcb;
+  --amber-wash: rgba(224, 165, 38, 0.16);
   --brick: #a23b2a;
-  --brick-wash: #fbe7e2;
+  --brick-wash: rgba(162, 59, 42, 0.08);
 
-  --display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
-  --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  /* The parties, in order. */
+  --part-a: #0f1d19;
+  --part-b: #e0a526;
+  --part-c: #6fa88b;
+  --part-d: #7c9bd0;
+  --part-e: #c98563;
 
-  /* A modular scale of 1.25 from a 17px body. */
-  --step--1: 0.85rem;
-  --step-0: 1.0625rem;
-  --step-1: 1.33rem;
-  --step-2: 1.66rem;
-  --step-3: 2.07rem;
-  --step-4: 2.59rem;
+  --text: "Wix Madefor Text Variable", "Wix Madefor Text", system-ui, sans-serif;
+  --display: "Wix Madefor Display Variable", "Wix Madefor Display", var(--text);
+  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* A modular scale of 1.25 from a 16.5px body. */
+  --step--1: 0.86rem;
+  --step-0: 1.03rem;
+  --step-1: 1.29rem;
+  --step-2: 1.61rem;
+  --step-3: 2.01rem;
+  --step-4: 2.52rem;
+
+  --radius: 18px;
+  --radius-inner: 14px;
+  --radius-control: 10px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   color-scheme: light;
+  interpolate-size: allow-keywords;
 }
 
 *,
@@ -38,10 +71,13 @@
 
 html {
   font-size: 100%;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--page);
   color: var(--ink);
   font-family: var(--text);
@@ -50,95 +86,213 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: rgba(224, 165, 38, 0.35);
+}
+
 a {
   color: var(--pine);
-  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color 160ms ease;
+}
+
+a:hover {
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 3px solid var(--pine);
+  outline: 2px solid var(--pine);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 code {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.88em;
-  background: rgba(23, 49, 43, 0.07);
-  padding: 0.08em 0.35em;
-  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.82em;
+  background: rgba(15, 29, 25, 0.06);
+  padding: 0.1em 0.4em;
+  border-radius: 6px;
   overflow-wrap: anywhere;
 }
 
-.shell {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 0 1.5rem 4rem;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-/* Masthead: the brand on the left, the network it reads on the right. */
+/* Headings and figures are set in the display cut. */
+h1,
+h2,
+h3,
+legend,
+.brand-name,
+.ring-figure,
+.figures dd,
+.agreement-total,
+.detail-progress-figure strong,
+.role-name {
+  font-family: var(--display);
+}
+
+/* ------------------------------------------------------------------------ */
+/* The light behind the page                                                 */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--page);
+  view-transition-name: backdrop;
+}
+
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  will-change: transform;
+}
+
+.glow-sun {
+  top: -18vmax;
+  right: -6vmax;
+  width: 60vmax;
+  height: 52vmax;
+  background: rgba(247, 214, 128, 0.55);
+  animation: drift-sun 48s ease-in-out infinite alternate;
+}
+
+.glow-sage {
+  bottom: -26vmax;
+  right: 10vmax;
+  width: 58vmax;
+  height: 48vmax;
+  background: rgba(170, 210, 190, 0.5);
+  animation: drift-sage 56s ease-in-out infinite alternate;
+}
+
+@keyframes drift-sun {
+  to {
+    transform: translate3d(-10vw, 8vh, 0) scale(1.08);
+  }
+}
+
+@keyframes drift-sage {
+  to {
+    transform: translate3d(-14vw, -10vh, 0) scale(0.92);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* The bar                                                                   */
+
 .masthead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(243, 244, 241, 0.78);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  view-transition-name: masthead;
+}
+
+.masthead-inner {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 0.25rem 1.25rem;
-  padding: 1.5rem 0 1.25rem;
-  border-bottom: 1px solid var(--rule);
+  gap: 1.5rem;
+  max-width: 76rem;
+  height: 4.25rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
+  justify-self: start;
   color: var(--ink);
   text-decoration: none;
 }
 
-.brand-mark {
-  width: 2.25rem;
-  height: 2.25rem;
-}
-
-.brand-mark rect {
-  fill: var(--ink);
-}
-
-.brand-mark path {
-  fill: none;
-  stroke: var(--sun);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
 .brand-name {
-  font-family: var(--display);
-  font-size: var(--step-3);
-  font-weight: 760;
-  font-variation-settings: "wdth" 82, "opsz" 96;
-  letter-spacing: -0.035em;
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1;
 }
 
-.brand-line {
-  margin: 0;
+.masthead-nav {
+  display: flex;
+  align-items: center;
+  gap: 2.1rem;
+}
+
+.masthead-nav a {
   color: var(--ink-soft);
-  font-size: var(--step--1);
+  font-size: 0.95rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.masthead-nav a:hover,
+.masthead-nav a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.masthead-nav a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.masthead-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.4rem;
 }
 
 .network-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  background: var(--amber-wash);
-  color: var(--amber-ink);
-  font-size: var(--step--1);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1;
 }
 
-.network-badge strong {
-  font-weight: 700;
+.network-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--pine);
 }
 
-/* The wallet: the only filled button on the page until someone connects. */
+/* ------------------------------------------------------------------------ */
+/* Page frame                                                                */
+
+.shell {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 1.5rem 2rem;
+}
+
+.content {
+  display: grid;
+  gap: 1.5rem;
+  padding-top: 2rem;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Buttons: they change colour under the pointer, nothing else               */
+
 .wallet {
   position: relative;
 }
@@ -151,32 +305,56 @@ code {
   cursor: pointer;
 }
 
+.button,
 .wallet-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
-  padding: 0.4rem 1rem;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 2.6rem;
+  padding: 0.4rem 1.05rem;
   border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--surface);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 0.95rem;
+  font-weight: 550;
+  line-height: 1.2;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
 }
 
-.wallet-button:hover,
 .button:hover,
-.wallet-list button:hover {
-  border-color: var(--pine);
+.wallet-button:hover {
+  border-color: rgba(15, 29, 25, 0.28);
+  background: #fff;
 }
 
+.button-primary,
 .wallet-button-disconnected {
-  border-color: var(--pine);
-  background: var(--pine);
-  color: var(--surface);
-  font-weight: 700;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
 }
 
+.button-primary:hover,
 .wallet-button-disconnected:hover {
-  background: var(--ink);
+  border-color: #26433b;
+  background: #26433b;
+}
+
+.button-large {
+  min-height: 3rem;
+  padding: 0.55rem 1.35rem;
+  font-size: var(--step-0);
+}
+
+.button:disabled,
+.button-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .wallet-button-mainnet {
@@ -186,31 +364,53 @@ code {
 
 .wallet-button img,
 .wallet-list img {
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 4px;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 6px;
 }
 
 .wallet-button strong {
-  font-variant-numeric: tabular-nums;
 }
 
 .wallet-address {
   color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.link-button {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brick);
+  font: inherit;
   font-size: var(--step--1);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 .wallet-menu {
   position: absolute;
-  z-index: 1;
-  top: calc(100% + 0.5rem);
+  z-index: 20;
+  top: calc(100% + 0.6rem);
   right: 0;
   width: min(23rem, calc(100vw - 2rem));
-  padding: 1.1rem 1.25rem 1.25rem;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgba(23, 49, 43, 0.16);
+  padding: 1.15rem 1.25rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 24px 60px -24px rgba(15, 29, 25, 0.3);
+  animation: fade-in 200ms ease both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .wallet-menu p {
@@ -223,7 +423,7 @@ code {
 
 .wallet-list {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.45rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -236,24 +436,24 @@ code {
   width: 100%;
   min-height: 3rem;
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.6);
   text-align: left;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
 }
 
-.button {
-  min-height: 2.5rem;
-  padding: 0.35rem 0.9rem;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--surface);
+.wallet-list button:hover {
+  border-color: var(--rule);
+  background: #fff;
 }
 
 .wallet-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
 .account {
@@ -273,136 +473,336 @@ code {
 
 .account-address {
   overflow-wrap: anywhere;
-  line-height: 1.4;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
 }
 
-.content {
-  display: grid;
-  gap: 1.5rem;
-  padding-top: 2.5rem;
+/* ------------------------------------------------------------------------ */
+/* The ring                                                                  */
+
+.ring {
+  position: relative;
+  flex: none;
 }
+
+.ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ring-track {
+  fill: none;
+  stroke: rgba(15, 29, 25, 0.06);
+}
+
+/* A share still to come: its own colour, faint. */
+.ring-arc {
+  fill: none;
+  opacity: 0.22;
+}
+
+.ring-arc-done {
+  opacity: 1;
+}
+
+/* Drawn in once: each reserved share sweeps into place, the next after it. */
+.ring-animate .ring-arc-done {
+  stroke-dasharray: 100;
+  animation: draw 1100ms var(--ease-out) both;
+}
+
+.ring-animate .ring-arc:not(.ring-arc-done) {
+  animation: fade-in 900ms ease both;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 18%;
+  text-align: center;
+}
+
+.ring-figure {
+  font-size: clamp(2.6rem, 5vw, 4.4rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.ring-figure-small {
+  font-size: 1.55rem;
+  letter-spacing: -0.03em;
+}
+
+.ring-caption {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+/* The mark is a small ring. */
+.brand-mark .ring-track {
+  stroke: none;
+}
+
+/* ------------------------------------------------------------------------ */
+/* The opening                                                               */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 3rem;
+  padding: clamp(2.5rem, 7vh, 5rem) 0 clamp(2rem, 5vh, 3.5rem);
+}
+
+.hero-title {
+  max-width: 13ch;
+  margin: 0;
+  font-size: clamp(2.6rem, 6vw, 5.2rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.97;
+  text-wrap: balance;
+}
+
+.hero-lead {
+  max-width: 47ch;
+  margin: 1.6rem 0 2.1rem;
+  color: var(--ink-soft);
+  font-size: 1.16rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.hero-ring {
+  position: relative;
+  justify-self: center;
+  width: min(420px, 82vw);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.hero-ring:hover {
+  color: var(--ink);
+}
+
+.hero-ring:focus-visible {
+  outline-offset: 12px;
+  border-radius: 50%;
+}
+
+.hero-ring > .ring {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+
+/* Labels that float beside the ring: the one place with glass. */
+.chip {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  max-width: 14rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 12px 30px -18px rgba(15, 29, 25, 0.35);
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  animation: fade-in 700ms ease 700ms both;
+}
+
+.chip b {
+  display: block;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.chip-clock {
+  font-family: var(--mono);
+  font-size: 0.86rem !important;
+}
+
+.swatch {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+}
+
+.chip-spot-1 {
+  top: 9%;
+  right: -7%;
+}
+
+.chip-spot-2 {
+  bottom: 19%;
+  left: -12%;
+}
+
+.chip-spot-3 {
+  top: 12%;
+  left: -10%;
+}
+
+.chip-spot-4 {
+  top: 47%;
+  right: -12%;
+}
+
+.chip-time {
+  right: -2%;
+  bottom: 2%;
+}
+
+/* The live figures: one row, ruled. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.figures div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.25rem;
+  padding: 1.4rem 1.5rem 1.5rem;
+}
+
+.figures div:first-child {
+  padding-left: 0;
+}
+
+.figures div + div {
+  border-left: 1px solid var(--hairline);
+}
+
+.figures dt {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.figures dd {
+  margin: 0;
+  font-size: clamp(1.7rem, 2.6vw, 2.2rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+/* How an agreement goes, in three rings. */
+.how-band {
+  padding: 3rem 0 2.5rem;
+}
+
+.how {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how li {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+
+.how .ring {
+  margin-bottom: 0.7rem;
+}
+
+.how h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.how p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Panels: the white surfaces every screen is made of                        */
 
 .panel {
+  position: relative;
+  padding: 2rem 2.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
   background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  padding: 1.75rem 2rem;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 1px 2px rgba(15, 29, 25, 0.03), 0 30px 60px -50px rgba(15, 29, 25, 0.35);
 }
 
 .panel h1,
 .panel h2 {
-  font-family: var(--display);
-  font-variation-settings: "wdth" 90, "opsz" 48;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
   margin: 0;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  text-wrap: balance;
 }
 
 .panel h1 {
   font-size: var(--step-3);
-  font-weight: 700;
+  font-weight: 680;
 }
 
 .panel h2 {
-  font-size: var(--step-1);
-  font-weight: 650;
   margin-bottom: 0.5rem;
+  font-size: var(--step-1);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .panel p {
-  max-width: 62ch;
-}
-
-/* The chain's tip: the one live thing on the page. */
-.chain {
-  padding-top: 2rem;
-}
-
-.chain-head {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 0.9rem;
-  align-items: center;
-}
-
-.chain-via {
-  grid-column: 2;
-  margin: 0.2rem 0 0;
-  color: var(--ink-soft);
-}
-
-.signal {
-  width: 0.85rem;
-  height: 0.85rem;
-  border-radius: 50%;
-  background: var(--rule);
-}
-
-.signal-ok {
-  background: var(--pine);
-  box-shadow: 0 0 0 0 rgba(31, 111, 84, 0.45);
-  animation: beat 2.4s ease-out infinite;
-}
-
-.signal-error {
-  background: var(--brick);
-}
-
-@keyframes beat {
-  0% {
-    box-shadow: 0 0 0 0 rgba(31, 111, 84, 0.45);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 0.6rem rgba(31, 111, 84, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .signal-ok {
-    animation: none;
-  }
-}
-
-.tip {
-  display: grid;
-  grid-template-columns: 2fr repeat(3, 1fr);
-  gap: 1.25rem 2rem;
-  margin: 2rem 0 0;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--rule);
-}
-
-.tip div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.tip dt {
-  color: var(--ink-soft);
-  font-size: var(--step--1);
-}
-
-.tip dd {
-  margin: 0;
-  font-size: var(--step-1);
-  font-variant-numeric: tabular-nums;
-}
-
-.tip dd.tip-height {
-  font-family: var(--display);
-  font-size: var(--step-4);
-  font-weight: 700;
-  font-variation-settings: "wdth" 78, "opsz" 96;
-  letter-spacing: -0.03em;
-  line-height: 1;
+  max-width: 64ch;
 }
 
 .notice {
   margin: 1.25rem 0 0;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius-inner);
 }
 
 .notice-error {
@@ -415,11 +815,16 @@ code {
   color: var(--amber-ink);
 }
 
+.notice-ok {
+  background: var(--pine-wash);
+  color: var(--pine);
+}
+
 /* Roles: one choice of three, each with what this wallet can do in it. */
 .roles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  gap: 0.9rem;
   margin: 0.6rem 0 0;
   padding: 0;
   border: 0;
@@ -430,7 +835,7 @@ code {
 }
 
 .roles legend {
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.1rem;
   padding: 0;
   color: var(--ink-soft);
 }
@@ -441,39 +846,43 @@ code {
   grid-template-rows: auto auto 1fr;
   gap: 0.3rem 0.65rem;
   padding: 1.1rem 1.2rem;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.55);
   cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
 }
 
 .role:hover {
-  border-color: var(--pine);
+  border-color: var(--rule);
+  background: #fff;
 }
 
 .role:has(input:checked) {
-  border-color: var(--pine);
-  box-shadow: inset 0 0 0 1px var(--pine);
+  border-color: var(--ink);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 .role:has(input:focus-visible) {
-  outline: 3px solid var(--pine);
+  outline: 2px solid var(--pine);
   outline-offset: 3px;
 }
 
 .role input {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.05rem;
+  height: 1.05rem;
   margin: 0;
   align-self: center;
-  accent-color: var(--pine);
+  accent-color: var(--ink);
   outline: none;
 }
 
 .role-name {
-  font-family: var(--display);
   font-size: var(--step-1);
-  font-weight: 650;
-  font-variation-settings: "wdth" 90, "opsz" 48;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -493,7 +902,7 @@ code {
 
 .access-yes {
   color: var(--pine);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .access-no {
@@ -502,7 +911,7 @@ code {
 
 /* Setup: what to fill in before the app can read the chain. */
 .setup {
-  border-color: var(--brick);
+  border-color: rgba(162, 59, 42, 0.35);
 }
 
 .setup-lead {
@@ -517,8 +926,8 @@ code {
 .problems {
   list-style: none;
   margin: 0 0 1.5rem;
-  padding: 0.85rem 1rem;
-  border-radius: 10px;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius-inner);
   background: var(--brick-wash);
   color: var(--brick);
 }
@@ -542,104 +951,83 @@ code {
 }
 
 .steps li::marker {
-  font-family: var(--display);
-  font-weight: 700;
-  color: var(--pine);
+  color: var(--ink-faint);
+  font-weight: 600;
 }
 
 .setup-alt {
   margin: 1.5rem 0 0;
   padding-top: 1.25rem;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--hairline);
   color: var(--ink-soft);
-}
-
-.deployment {
-  background: transparent;
-  border-style: dashed;
 }
 
 .deployment p {
-  margin: 0;
+  margin: 0.4rem 0 0;
   color: var(--ink-soft);
 }
 
-/* Agreements: the live list and the form that opens one. */
-.button-primary {
-  border-color: var(--pine);
-  background: var(--pine);
-  color: var(--surface);
-  font-weight: 700;
-}
-
-.button-primary:hover {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.button:disabled,
-.button-primary:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.link-button {
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--brick);
-  font: inherit;
-  font-size: var(--step--1);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-  cursor: pointer;
-}
-
-.notice-ok {
-  background: rgba(31, 111, 84, 0.1);
-  color: var(--pine);
-}
+/* ------------------------------------------------------------------------ */
+/* Agreements: the live list                                                  */
 
 .agreements-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
 }
 
 .agreements-sub {
-  margin: 0.35rem 0 0;
+  margin: 0.4rem 0 0;
   color: var(--ink-soft);
   font-size: var(--step--1);
 }
 
+.agreements-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .agreements-empty {
   margin: 1.5rem 0 0;
-  padding: 1.5rem;
+  padding: 2.5rem 1.5rem;
   border: 1px dashed var(--rule);
-  border-radius: 10px;
+  border-radius: var(--radius-inner);
   color: var(--ink-soft);
   text-align: center;
 }
 
 .agreement-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: 0.9rem;
   margin: 1.5rem 0 0;
   padding: 0;
   list-style: none;
 }
 
+/* The whole card opens the agreement: its id link stretches over the card,
+   so a click anywhere on it, Cmd-click and "open in a new tab" all work, and
+   the keyboard still reaches one link per card. */
 .agreement-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  gap: 0.8rem;
+  padding: 1.2rem 1.3rem 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.6);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.agreement-card:hover {
+  border-color: rgba(15, 29, 25, 0.24);
+  background: #fff;
 }
 
 .agreement-card-fresh {
@@ -654,15 +1042,36 @@ code {
   gap: 0.5rem;
 }
 
+.agreement-link {
+  text-decoration: none;
+}
+
+.agreement-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.agreement-link:focus-visible {
+  outline: none;
+}
+
+.agreement-card:has(.agreement-link:focus-visible) {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
+
 .state {
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: var(--step--1);
-  font-weight: 700;
+  padding: 0.18rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .state-open {
-  background: rgba(23, 49, 43, 0.07);
+  background: rgba(15, 29, 25, 0.07);
   color: var(--ink);
 }
 
@@ -672,7 +1081,7 @@ code {
 }
 
 .state-ready {
-  background: rgba(31, 111, 84, 0.12);
+  background: var(--pine-wash);
   color: var(--pine);
 }
 
@@ -682,36 +1091,38 @@ code {
 }
 
 .agreement-id {
-  color: var(--ink-soft);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: var(--step--1);
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+
+.agreement-card:hover .agreement-link {
+  color: var(--ink);
 }
 
 .agreement-total {
   margin: 0;
-  font-family: var(--display);
   font-size: var(--step-2);
-  font-weight: 700;
-  font-variation-settings: "wdth" 82, "opsz" 72;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  font-weight: 680;
+  letter-spacing: -0.035em;
   line-height: 1.1;
 }
 
 .agreement-facts {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.45rem;
   margin: 0;
 }
 
 .agreement-facts dt {
-  color: var(--ink-soft);
-  font-size: var(--step--1);
+  color: var(--ink-faint);
+  font-size: 0.8rem;
 }
 
 .agreement-facts dd {
   margin: 0;
   overflow-wrap: anywhere;
+  font-size: var(--step--1);
 }
 
 .agreement-relative {
@@ -719,40 +1130,76 @@ code {
 }
 
 .progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--hairline);
 }
 
 .progress-label {
-  margin: 0 0 0.35rem;
-  font-size: var(--step--1);
-  font-weight: 700;
-}
-
-.progress-bar {
-  display: flex;
+  display: grid;
   gap: 0.3rem;
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.progress-bar li {
-  flex: 1;
-  padding: 0.15rem 0;
-  border-radius: 5px;
-  background: var(--page);
-  border: 1px solid var(--rule);
   color: var(--ink-soft);
-  font-size: var(--step--1);
-  text-align: center;
+  font-size: 0.82rem;
 }
 
-.progress-bar li.progress-done {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: var(--surface);
-  font-weight: 700;
+.progress-parts {
+  display: flex;
+  gap: 0.25rem;
 }
+
+/* A party's letter, in its colour everywhere. */
+.party-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--part-color, var(--part-a));
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.party-0 {
+  --part-color: var(--part-a);
+}
+
+.party-1 {
+  --part-color: var(--part-b);
+  color: var(--ink);
+}
+
+.party-2 {
+  --part-color: var(--part-c);
+}
+
+.party-3 {
+  --part-color: var(--part-d);
+}
+
+.party-4 {
+  --part-color: var(--part-e);
+}
+
+.party-letter-small {
+  width: 1.3rem;
+  height: 1.3rem;
+  font-size: 0.66rem;
+}
+
+.party-pending {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--part-color);
+  color: var(--ink-soft);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Forms: opening an agreement, making a treasury                            */
 
 .create-lead {
   margin: 0.6rem 0 0;
@@ -762,7 +1209,7 @@ code {
 .create-form {
   display: grid;
   gap: 1.5rem;
-  margin-top: 1.5rem;
+  margin-top: 1.75rem;
 }
 
 .create-form > fieldset {
@@ -782,39 +1229,67 @@ code {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .field label {
-  font-weight: 700;
+  font-size: var(--step--1);
+  font-weight: 600;
 }
 
 .input {
   width: 100%;
-  min-height: 2.6rem;
-  padding: 0.45rem 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
   border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.8);
   color: var(--ink);
   font: inherit;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .input:hover {
-  border-color: var(--ink-soft);
+  border-color: rgba(15, 29, 25, 0.28);
+}
+
+.input:focus-visible {
+  outline: none;
+  border-color: var(--ink);
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 3px rgba(15, 29, 25, 0.1);
 }
 
 .input-mono {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.9em;
+  font-family: var(--mono);
+  font-size: 0.82rem;
 }
 
 .input-amount {
-  font-variant-numeric: tabular-nums;
 }
 
 .input-file {
-  padding: 0.35rem;
+  padding: 0.45rem;
+}
+
+.input-file::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.input-small {
+  width: 7rem;
+  min-height: 2.4rem;
 }
 
 .field-invalid .input {
@@ -833,7 +1308,7 @@ code {
 
 .field-error {
   color: var(--brick);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .invoice-hash {
@@ -846,7 +1321,7 @@ code {
 
 .parties {
   display: grid;
-  gap: 1rem;
+  gap: 0.9rem;
   margin: 0.5rem 0 0;
   padding: 0;
   border: 0;
@@ -855,10 +1330,9 @@ code {
 .parties legend {
   margin-bottom: 0.75rem;
   padding: 0;
-  font-family: var(--display);
   font-size: var(--step-1);
-  font-weight: 650;
-  font-variation-settings: "wdth" 90, "opsz" 48;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .parties > .button {
@@ -868,9 +1342,10 @@ code {
 .party {
   display: grid;
   gap: 0.9rem;
-  padding: 1.1rem 1.2rem;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  padding: 1.2rem 1.3rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .party-head {
@@ -882,24 +1357,14 @@ code {
 .party-head h3 {
   margin: 0;
   font-size: var(--step-0);
-}
-
-.party-letter {
-  display: inline-grid;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--sun);
-  font-family: var(--display);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .preview {
-  padding: 1.25rem 1.4rem;
-  border-radius: 12px;
-  background: var(--page);
+  padding: 1.3rem 1.45rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.5);
 }
 
 .preview h2 {
@@ -917,17 +1382,21 @@ code {
   color: var(--ink-soft);
 }
 
-.preview-table {
+.preview-table,
+.parties-table,
+.treasury-table {
   width: 100%;
-  margin-top: 0.9rem;
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+}
+
+.preview-table {
+  margin-top: 0.9rem;
 }
 
 .preview-table th,
 .preview-table td {
-  padding: 0.45rem 0.6rem;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--hairline);
   text-align: right;
 }
 
@@ -936,16 +1405,18 @@ code {
   font-weight: 400;
 }
 
-.preview-table thead th {
-  color: var(--ink-soft);
-  font-size: var(--step--1);
-  font-weight: 700;
+.preview-table thead th,
+.parties-table thead th,
+.treasury-table thead th {
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .preview-table tfoot th,
 .preview-table tfoot td {
   border-bottom: 0;
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .create-actions {
@@ -955,69 +1426,11 @@ code {
 
 .create-actions .button-primary {
   min-height: 3rem;
-  padding: 0.5rem 1.4rem;
+  padding: 0.55rem 1.5rem;
 }
 
-@media (max-width: 720px) {
-  .create-row {
-    grid-template-columns: 1fr;
-  }
-
-  .preview-table {
-    font-size: var(--step--1);
-  }
-
-  .create-actions .button-primary {
-    width: 100%;
-  }
-}
-
-
-/* Detail: one agreement, its balances, its countdown and what can be done. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.agreement-link {
-  text-decoration: none;
-}
-
-/* The whole card opens the agreement: its id link stretches over the card,
-   so a click anywhere on it, Cmd-click and "open in a new tab" all work, and
-   the keyboard still reaches one link per card. */
-.agreement-card {
-  position: relative;
-  transition: border-color 120ms ease;
-}
-
-.agreement-link::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.agreement-card:hover {
-  border-color: var(--ink-soft);
-}
-
-.agreement-card:hover .agreement-link {
-  text-decoration: underline;
-}
-
-.agreement-link:focus-visible {
-  outline: none;
-}
-
-.agreement-card:has(.agreement-link:focus-visible) {
-  outline: 3px solid var(--pine);
-  outline-offset: 3px;
-}
+/* ------------------------------------------------------------------------ */
+/* Detail: one agreement, its ring, its countdown and what can be done       */
 
 .detail-title {
   display: flex;
@@ -1029,72 +1442,67 @@ code {
 
 .detail-hero {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+  gap: 1.25rem;
   margin-top: 1.5rem;
 }
 
+.detail-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.6rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.5);
+}
+
 .detail-progress-figure {
-  margin: 0 0 0.6rem;
-  font-size: var(--step-1);
+  margin: 0 0 0.4rem;
+  color: var(--ink-soft);
+  font-size: var(--step-0);
 }
 
 .detail-progress-figure strong {
-  font-family: var(--display);
+  color: var(--ink);
   font-size: var(--step-4);
-  font-weight: 700;
-  font-variation-settings: "wdth" 78, "opsz" 96;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
+  font-weight: 680;
+  letter-spacing: -0.045em;
 }
 
-.meter {
-  height: 0.9rem;
-  border-radius: 999px;
-  background: var(--page);
-  border: 1px solid var(--rule);
-  overflow: hidden;
-}
-
-.meter span {
-  display: block;
-  height: 100%;
-  background: var(--pine);
-  transition: width 0.6s ease;
-}
-
+/* The countdown: the one dark surface, so the time left reads first. */
 .countdown {
-  padding: 1.1rem 1.25rem;
-  border-radius: 12px;
+  display: grid;
+  align-content: center;
+  gap: 0.2rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: var(--radius-inner);
   background: var(--ink);
-  color: var(--surface);
+  color: #fff;
 }
 
 .countdown p {
   margin: 0;
 }
 
-.countdown-label {
+.countdown-label,
+.countdown-date {
   font-size: var(--step--1);
-  opacity: 0.8;
+  opacity: 0.7;
 }
 
 .countdown-clock {
-  font-family: var(--display);
-  font-size: var(--step-3);
-  font-weight: 700;
-  font-variation-settings: "wdth" 78, "opsz" 96;
-  font-variant-numeric: tabular-nums;
   color: var(--sun);
-  line-height: 1.1;
-}
-
-.countdown-date {
-  font-size: var(--step--1);
-  opacity: 0.8;
+  font-family: var(--mono);
+  font-size: var(--step-3);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .countdown-over {
+  border: 1px solid rgba(162, 59, 42, 0.25);
   background: var(--brick-wash);
   color: var(--brick);
 }
@@ -1104,30 +1512,19 @@ code {
 }
 
 .detail-section {
-  margin-top: 2rem !important;
-}
-
-.parties-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+  margin-top: 2.25rem !important;
 }
 
 .parties-table th,
 .parties-table td {
-  padding: 0.7rem 0.6rem;
-  border-bottom: 1px solid var(--rule);
+  padding: 0.8rem 0.6rem;
+  border-bottom: 1px solid var(--hairline);
   text-align: left;
   vertical-align: top;
 }
 
-.parties-table thead th {
-  color: var(--ink-soft);
-  font-size: var(--step--1);
-}
-
 .parties-table tbody th {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .parties-table td:last-child {
@@ -1142,12 +1539,18 @@ code {
   font-weight: 400;
 }
 
+.cell-note-error {
+  color: var(--brick);
+  font-weight: 600;
+}
+
 .party-address {
   max-width: 22rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--mono);
+  font-size: 0.74rem;
 }
 
 .supplier-row th,
@@ -1158,23 +1561,25 @@ code {
 .detail-actions {
   display: grid;
   justify-items: start;
-  gap: 0.6rem;
+  gap: 0.65rem;
   margin-top: 1.5rem;
-  padding: 1.1rem 1.25rem;
-  border-radius: 12px;
-  background: var(--page);
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.5);
 }
 
 .detail-actions .button-primary {
   min-height: 3rem;
-  padding: 0.5rem 1.4rem;
+  padding: 0.55rem 1.5rem;
 }
 
 .receipt {
   margin-top: 1.5rem;
-  padding: 1.25rem 1.4rem;
-  border: 2px solid var(--pine);
-  border-radius: 12px;
+  padding: 1.3rem 1.45rem;
+  border: 1px solid rgba(29, 107, 81, 0.4);
+  border-radius: var(--radius-inner);
+  background: rgba(29, 107, 81, 0.05);
 }
 
 .receipt h2 {
@@ -1187,11 +1592,27 @@ code {
 
 .detail-terms {
   margin-top: 1.5rem;
+  padding: 0.9rem 1.2rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
 }
 
 .detail-terms summary {
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* Opening the terms slides them open where the browser can animate to auto. */
+.detail-terms::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 380ms var(--ease-out),
+    content-visibility 380ms allow-discrete;
+}
+
+.detail-terms[open]::details-content {
+  height: auto;
 }
 
 .detail-terms .agreement-facts {
@@ -1212,13 +1633,344 @@ code {
   align-items: baseline;
 }
 
+.history li::marker {
+  color: var(--ink-faint);
+}
+
 .history .cell-note {
   display: inline;
 }
 
+/* ------------------------------------------------------------------------ */
+/* Your treasuries                                                           */
+
+.treasuries > .button:first-child {
+  margin-bottom: 1.25rem;
+}
+
+.treasury-create {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: 1.3rem 1.45rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-inner);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.treasury-create h2 {
+  margin: 0;
+}
+
+.treasury-steps {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.4rem;
+  color: var(--ink-faint);
+}
+
+.treasury-steps li {
+  transition: color 300ms ease;
+}
+
+.treasury-steps .step-current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.treasury-steps .step-done {
+  color: var(--pine);
+}
+
+.treasury-table th,
+.treasury-table td {
+  padding: 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+.treasury-deposit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.treasury-deposit .field-error {
+  flex-basis: 100%;
+}
+
+.cell-link {
+  color: var(--pine);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Footer                                                                    */
+
+.footer {
+  display: grid;
+  gap: 2.25rem;
+  margin-top: 4.5rem;
+  padding: 0 0 1rem;
+}
+
+/* The chain's tip, as one slim surface. */
+.chain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding: 1rem 1.5rem;
+}
+
+.chain-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.panel.chain h1 {
+  font-size: var(--step-0);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.chain-via {
+  grid-column: 2;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.chain .notice {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.signal {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.signal-ok {
+  background: var(--pine);
+}
+
+.signal-error {
+  background: var(--brick);
+}
+
+.tip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  margin: 0;
+}
+
+.tip div {
+  display: flex;
+  flex-direction: column;
+}
+
+.tip dt {
+  color: var(--ink-faint);
+  font-size: 0.76rem;
+}
+
+.tip dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+}
+
+.footer-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.footer-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.footer-brand p {
+  max-width: 40ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.footer-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.footer-links div {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+}
+
+.footer-links h2 {
+  margin: 0 0 0.2rem;
+  color: var(--ink-faint);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.footer-links a {
+  color: var(--ink);
+  font-size: var(--step--1);
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  color: var(--pine);
+  text-decoration: underline;
+}
+
+.footer-fine {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Moving between screens                                                    */
+
+::view-transition-old(root) {
+  animation: screen-out 200ms ease both;
+}
+
+::view-transition-new(root) {
+  animation: screen-in 380ms var(--ease-out) both;
+}
+
+@keyframes screen-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Narrow screens                                                            */
+
+@media (max-width: 980px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 3.5rem;
+  }
+
+  .hero-ring {
+    width: min(380px, 72vw);
+  }
+
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figures div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .figures div:nth-child(n + 3) {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .footer-main {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 720px) {
+  .masthead-inner {
+    grid-template-columns: auto 1fr;
+    height: 3.75rem;
+    padding: 0 1rem;
+  }
+
+  .masthead-nav {
+    display: none;
+  }
+
+  .masthead-end {
+    gap: 0.9rem;
+  }
+
+  .wallet-menu {
+    position: fixed;
+    top: 4.25rem;
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+  }
+
+  .shell {
+    padding: 0 1rem 2rem;
+  }
+
+  .chip {
+    max-width: 11rem;
+    font-size: 0.78rem;
+  }
+
+  .chip-spot-1 {
+    right: -4%;
+  }
+
+  .chip-spot-2 {
+    left: -6%;
+  }
+
+  .how {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  .roles,
+  .create-row,
   .detail-hero {
     grid-template-columns: 1fr;
+  }
+
+  .panel {
+    padding: 1.4rem 1.2rem;
+  }
+
+  .panel h1 {
+    font-size: var(--step-2);
+  }
+
+  .detail-progress {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .preview-table {
+    font-size: var(--step--1);
+  }
+
+  .create-actions .button-primary {
+    width: 100%;
   }
 
   .parties-table thead {
@@ -1228,8 +1980,8 @@ code {
   .parties-table tr {
     display: grid;
     gap: 0.25rem;
-    padding: 0.7rem 0;
-    border-bottom: 1px solid var(--rule);
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--hairline);
   }
 
   .parties-table th,
@@ -1241,145 +1993,36 @@ code {
   .parties-table td:last-child {
     text-align: left;
   }
-}
 
-@media (max-width: 720px) {
-  .shell {
-    padding: 0 1rem 3rem;
-  }
-
-  .masthead {
-    grid-template-columns: auto 1fr;
-  }
-
-  .brand-line {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .network-badge {
-    justify-self: end;
-  }
-
-  .wallet {
-    grid-column: 1 / -1;
-    margin-top: 0.75rem;
-  }
-
-  .wallet-button {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .wallet-menu {
-    left: 0;
-    width: auto;
-  }
-
-  .roles {
+  .chain {
     grid-template-columns: 1fr;
   }
+}
 
-  .panel {
-    padding: 1.4rem 1.25rem;
-  }
-
-  .panel h1 {
-    font-size: var(--step-2);
-  }
-
-  .tip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .tip div:first-child {
-    grid-column: 1 / -1;
+@media (max-width: 480px) {
+  .network-badge {
+    display: none;
   }
 }
 
-.cell-note-error {
-  color: var(--brick);
-  font-weight: 700;
-}
+/* ------------------------------------------------------------------------ */
+/* Less motion, on request                                                   */
 
-/* Your treasuries: make one, finish one, put funds in one. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 
-.agreements-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 
-.treasuries > .button:first-child {
-  margin-bottom: 1rem;
-}
-
-.treasury-create {
-  display: grid;
-  gap: 1rem;
-  margin: 1.5rem 0;
-  padding: 1.2rem;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-}
-
-.treasury-create h2 {
-  margin: 0;
-}
-
-.treasury-steps {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-  padding-left: 1.4rem;
-  color: var(--ink-soft);
-}
-
-.treasury-steps .step-current {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.treasury-steps .step-done {
-  color: var(--pine);
-}
-
-.treasury-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.treasury-table th,
-.treasury-table td {
-  padding: 0.6rem;
-  border-bottom: 1px solid var(--rule);
-  text-align: left;
-  vertical-align: top;
-}
-
-.treasury-table thead th {
-  color: var(--ink-soft);
-  font-size: var(--step--1);
-}
-
-.treasury-deposit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.input-small {
-  width: 7rem;
-  min-height: 2.3rem;
-}
-
-.treasury-deposit .field-error {
-  flex-basis: 100%;
-}
-
-.cell-link {
-  color: var(--pine);
-  font-weight: 700;
+  .glow {
+    animation: none !important;
+  }
 }

@@ -1,6 +1,6 @@
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource/atkinson-hyperlegible-next/400.css";
-import "@fontsource/atkinson-hyperlegible-next/700.css";
+import "@fontsource-variable/wix-madefor-display";
+import "@fontsource-variable/wix-madefor-text";
+import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 
 import { StrictMode } from "react";

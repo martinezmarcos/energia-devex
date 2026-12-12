@@ -1,11 +1,13 @@
 import { type IFetcher, networkConfig } from "@meshsdk/core";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { AgreementDetail } from "./AgreementDetail";
 import { AgreementList, type JustOpened } from "./AgreementList";
 import type { ChainProvider } from "./chain";
 import type { Network, ProviderSettings } from "./config";
 import { CreateAgreement } from "./CreateAgreement";
+import { Hero } from "./Hero";
 import type { CofiDeployment } from "./deployment";
 import type { Organization } from "./organizations";
 import { ownOrganization, ownTreasuryEntry } from "./ownTreasuries";
@@ -17,17 +19,48 @@ import { useOwnTreasuries } from "./useOwnTreasuries";
 import { useTreasuries } from "./useWallet";
 import type { WalletState } from "./wallet";
 
+/**
+ * Change the screen inside a view transition, where the browser has them and
+ * the person has not asked for less motion: the old screen fades out as the
+ * new one settles in (see ::view-transition in styles.css).
+ */
+function smoothly(change: () => void): void {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  if (reduce || typeof document.startViewTransition !== "function") {
+    change();
+    return;
+  }
+  document.startViewTransition(() => flushSync(change));
+}
+
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
 function useView(): [View, (view: View) => void] {
   const [view, setView] = useState<View>(() => viewOf(window.location.hash));
   useEffect(() => {
-    const onHash = () => setView(viewOf(window.location.hash));
+    const onHash = () => {
+      const { hash } = window.location;
+      // "#como-funciona" and the like are places on the list, not views.
+      const anchor = hash.length > 1 && !hash.startsWith("#/") ? hash.slice(1) : null;
+      if (anchor !== null) {
+        setView({ kind: "list" });
+        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }));
+        return;
+      }
+      smoothly(() => {
+        setView(viewOf(hash));
+        window.scrollTo({ top: 0 });
+      });
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = (next: View) => {
-    window.location.hash = hashOf(next);
-    setView(next);
+    // The hashchange that follows finds the view already set and changes nothing.
+    smoothly(() => {
+      window.location.hash = hashOf(next);
+      setView(next);
+      window.scrollTo({ top: 0 });
+    });
   };
   return [view, go];
 }
@@ -47,6 +80,7 @@ export function AgreementsPage({
   network,
   wallet,
   organizations: demoOrganizations,
+  aside = null,
 }: {
   deployment: CofiDeployment;
   script: CofiScript;
@@ -57,6 +91,8 @@ export function AgreementsPage({
   network: Network;
   wallet: WalletState;
   organizations: Organization[];
+  /** Shown above every screen, and below the opening on the list (the connected wallet's roles). */
+  aside?: ReactNode;
 }) {
   const [view, go] = useView();
   const [justOpened, setJustOpened] = useState<JustOpened | null>(null);
@@ -93,9 +129,16 @@ export function AgreementsPage({
     return () => clearTimeout(timer);
   }, [justOpened, agreements.refresh]);
 
+  const withAside = (screen: ReactNode) => (
+    <>
+      {aside}
+      {screen}
+    </>
+  );
+
   if (view.kind === "create") {
     if (params.state.kind === "ok") {
-      return (
+      return withAside(
         <CreateAgreement
           deployment={deployment}
           params={params.state.value}
@@ -112,7 +155,7 @@ export function AgreementsPage({
         />
       );
     }
-    return (
+    return withAside(
       <section className="panel" aria-labelledby="create-title">
         <h1 id="create-title">Nuevo acuerdo</h1>
         {params.state.kind === "loading" ? (
@@ -130,11 +173,13 @@ export function AgreementsPage({
   }
 
   if (view.kind === "treasuries") {
-    return <TreasuriesPage provider={provider} network={network} wallet={wallet} onBack={() => go({ kind: "list" })} />;
+    return withAside(
+      <TreasuriesPage provider={provider} network={network} wallet={wallet} onBack={() => go({ kind: "list" })} />,
+    );
   }
 
   if (view.kind === "detail") {
-    return (
+    return withAside(
       <AgreementDetail
         key={view.agreementId}
         agreementId={view.agreementId}
@@ -152,14 +197,23 @@ export function AgreementsPage({
   }
 
   return (
-    <AgreementList
-      reading={agreements.state}
-      network={network}
-      testToken={deployment.testToken}
-      justOpened={justOpened}
-      now={now}
-      onCreate={() => go({ kind: "create" })}
-      onTreasuries={() => go({ kind: "treasuries" })}
-    />
+    <>
+      <Hero
+        reading={agreements.state}
+        now={now}
+        treasuries={deployment.treasuries}
+        testToken={deployment.testToken}
+        onCreate={() => go({ kind: "create" })}
+        onTreasuries={() => go({ kind: "treasuries" })}
+      />
+      {aside}
+      <AgreementList
+        reading={agreements.state}
+        network={network}
+        testToken={deployment.testToken}
+        justOpened={justOpened}
+        now={now}
+      />
+    </>
   );
 }
