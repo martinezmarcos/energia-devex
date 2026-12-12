@@ -18,6 +18,7 @@
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/sora": "^5.3.1",
     "@meshsdk/core": "2.0.1",
     "@meshsdk/core-cst": "2.0.1",
     "react": "^19.3.1",

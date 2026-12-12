@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import deployment, { path as deploymentPath } from "virtual:cofi-deployment";
 
 import {
@@ -77,12 +77,19 @@ export function App() {
     ) : null;
   const listsAgreements = "script" in cofi && fetcher !== null;
   const section = useSection();
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const update = () => bar.current?.classList.toggle("is-scrolled", window.scrollY > 16);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   return (
     <>
       <div className="backdrop" aria-hidden="true">
         <GrainField />
       </div>
-      <header className="masthead">
+      <header ref={bar} className="masthead">
         <div className="masthead-inner">
           <a className="brand" href="#" aria-label="cofi, inicio" title="Cofinanciamiento de facturas entre instituciones">
             <BrandMark />
@@ -137,7 +144,10 @@ export function App() {
           )}
           <div className="footer-main">
             <div className="footer-brand">
-              <BrandMark />
+              <a className="brand" href="#" aria-label="cofi, inicio">
+                <BrandMark size={54} />
+                <span className="brand-name">cofi</span>
+              </a>
               <p>
                 Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los
                 montos son tADA y tUSD, sin valor.

@@ -1,3 +1,4 @@
+import "@fontsource-variable/sora";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 
