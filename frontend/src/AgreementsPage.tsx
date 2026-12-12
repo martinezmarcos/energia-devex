@@ -164,12 +164,30 @@ export function AgreementsPage({
     }
     return withAside(
       <section className="panel" aria-labelledby="create-title">
-        <h1 id="create-title">{t("Nuevo acuerdo", "New agreement")}</h1>
+        <h1 id="create-title">{t({
+          es: "Nuevo acuerdo",
+          en: "New agreement",
+          pt: "Novo acordo",
+          fr: "Nouvel accord",
+          it: "Nuovo accordo",
+        })}</h1>
         {params.state.kind === "loading" ? (
-          <p>{t("Leyendo los términos del protocolo (comisión y monedas aceptadas)…", "Reading the protocol's terms (fee and accepted currencies)…")}</p>
+          <p>{t({
+            es: "Leyendo los términos del protocolo (comisión y monedas aceptadas)…",
+            en: "Reading the protocol's terms (fee and accepted currencies)…",
+            pt: "Lendo os termos do protocolo (taxa e moedas aceitas)…",
+            fr: "Lecture des conditions du protocole (commission et devises acceptées)…",
+            it: "Lettura dei termini del protocollo (commissione e valute accettate)…",
+          })}</p>
         ) : (
           <p className="notice notice-error">
-            {t("No se pudieron leer los términos del protocolo:", "The protocol's terms could not be read:")} {params.state.message}
+            {t({
+              es: "No se pudieron leer los términos del protocolo:",
+              en: "The protocol's terms could not be read:",
+              pt: "Não foi possível ler os termos do protocolo:",
+              fr: "Impossible de lire les conditions du protocole :",
+              it: "Impossibile leggere i termini del protocollo:",
+            })} {params.state.message}
           </p>
         )}
         <button type="button" className="button" onClick={() => go({ kind: "list" })}>

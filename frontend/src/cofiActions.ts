@@ -68,10 +68,22 @@ export async function runAction(
   let built: BuiltTx;
   if (action.kind === "deposit") {
     const deployment = action.treasury.wallet;
-    if (deployment === undefined) throw new Error(t("Esta tesorería no está completa en el despliegue.", "This treasury is incomplete in the deployment."));
+    if (deployment === undefined) throw new Error(t({
+      es: "Esta tesorería no está completa en el despliegue.",
+      en: "This treasury is incomplete in the deployment.",
+      pt: "Esta tesouraria está incompleta na implantação.",
+      fr: "Cette trésorerie est incomplète dans le déploiement.",
+      it: "Questa tesoreria è incompleta nel deployment.",
+    }));
     const wallet = new OrgWallet({ provider: ctx.provider, network: ctx.network, wallet: ctx.api, deployment });
     if (wallet.identity.policyId !== action.treasury.policyId) {
-      throw new Error(t("El despliegue no coincide con la tesorería del acuerdo.", "The deployment does not match the agreement's treasury."));
+      throw new Error(t({
+        es: "El despliegue no coincide con la tesorería del acuerdo.",
+        en: "The deployment does not match the agreement's treasury.",
+        pt: "A implantação não corresponde à tesouraria do acordo.",
+        fr: "Le déploiement ne correspond pas à la trésorerie de l'accord.",
+        it: "Il deployment non corrisponde alla tesoreria dell'accordo.",
+      }));
     }
     built = await contract.deposit(agreementId, action.partyIx, { wallet, signers: [action.signer] }, now);
   } else if (action.kind === "settle") {

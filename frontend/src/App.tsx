@@ -27,7 +27,8 @@ import { GrainField } from "./GrainField";
 import { BrandMark } from "./PartsRing";
 import { RolePanel } from "./RolePanel";
 import { hashOf } from "./routes";
-import { lang, setLang, t, numberFormat, useLang } from "./i18n";
+import { t, numberFormat } from "./i18n";
+import { LangMenu } from "./LangMenu";
 import { useWallet } from "./useWallet";
 import type { InstalledWallet } from "./wallet";
 import { WalletMenu } from "./WalletMenu";
@@ -62,10 +63,13 @@ const organizations: { list: Organization[]; error?: string } = (() => {
 
 const problemText = (problem: string) =>
   problem === NO_BLUEPRINT
-    ? t(
-        "Falta el blueprint de los contratos: corré just build en la raíz (escribe blueprint/plutus.json) y reiniciá la app.",
-        "The contracts' blueprint is missing: run just build at the repository root (it writes blueprint/plutus.json) and restart the app.",
-      )
+    ? t({
+      es: "Falta el blueprint de los contratos: corré just build en la raíz (escribe blueprint/plutus.json) y reiniciá la app.",
+      en: "The contracts' blueprint is missing: run just build at the repository root (it writes blueprint/plutus.json) and restart the app.",
+      pt: "Falta o blueprint dos contratos: rode just build na raiz do repositório (ele grava blueprint/plutus.json) e reinicie o app.",
+      fr: "Le blueprint des contrats est manquant : lancez just build à la racine du dépôt (il écrit blueprint/plutus.json) puis redémarrez l'application.",
+      it: "Manca il blueprint dei contratti: esegui just build nella radice del repository (scrive blueprint/plutus.json) e riavvia l'app.",
+    })
     : problem;
 
 export function App() {
@@ -100,23 +104,59 @@ export function App() {
           <a
             className="brand"
             href="#"
-            aria-label={t("confi, inicio", "confi, home")}
-            title={t("Cofinanciamiento de facturas entre instituciones", "Invoice co-financing between institutions")}
+            aria-label={t({
+              es: "confi, inicio",
+              en: "confi, home",
+              pt: "confi, início",
+              fr: "confi, accueil",
+              it: "confi, home",
+            })}
+            title={t({
+              es: "Cofinanciamiento de facturas entre instituciones",
+              en: "Invoice co-financing between institutions",
+              pt: "Cofinanciamento de faturas entre instituições",
+              fr: "Cofinancement de factures entre institutions",
+              it: "Cofinanziamento di fatture tra istituzioni",
+            })}
           >
             <BrandMark />
             <span className="brand-name">confi</span>
           </a>
-          <nav className="masthead-nav" aria-label={t("Secciones", "Sections")}>
+          <nav className="masthead-nav" aria-label={t({
+            es: "Secciones",
+            en: "Sections",
+            pt: "Seções",
+            fr: "Sections",
+            it: "Sezioni",
+          })}>
             <a href="#" aria-current={section === "agreements" ? "page" : undefined}>
-              {t("Acuerdos", "Agreements")}
+              {t({
+                es: "Acuerdos",
+                en: "Agreements",
+                pt: "Acordos",
+                fr: "Accords",
+                it: "Accordi",
+              })}
             </a>
             <a href={hashOf({ kind: "treasuries" })} aria-current={section === "treasuries" ? "page" : undefined}>
-              {t("Tesorerías", "Treasuries")}
+              {t({
+                es: "Tesorerías",
+                en: "Treasuries",
+                pt: "Tesourarias",
+                fr: "Trésoreries",
+                it: "Tesorerie",
+              })}
             </a>
-            <a href="#como-funciona">{t("Cómo funciona", "How it works")}</a>
+            <a href="#como-funciona">{t({
+              es: "Cómo funciona",
+              en: "How it works",
+              pt: "Como funciona",
+              fr: "Fonctionnement",
+              it: "Come funziona",
+            })}</a>
           </nav>
           <div className="masthead-end">
-            <LangSwitch />
+            <LangMenu />
             <NetworkBadge network={network} />
             <WalletMenu state={wallet} network={network} />
           </div>
@@ -156,44 +196,119 @@ export function App() {
           )}
           <div className="footer-main">
             <div className="footer-brand">
-              <a className="brand" href="#" aria-label={t("confi, inicio", "confi, home")}>
+              <a className="brand" href="#" aria-label={t({
+                es: "confi, inicio",
+                en: "confi, home",
+                pt: "confi, início",
+                fr: "confi, accueil",
+                it: "confi, home",
+              })}>
                 <BrandMark size={54} />
                 <span className="brand-name">confi</span>
               </a>
               <p>
-                {t(
-                  "Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los montos son tADA y tUSD, sin valor.",
-                  "Invoice co-financing between institutions, on Cardano. It runs on test networks only: the amounts are tADA and tUSD, worth nothing.",
-                )}
+                {t({
+                  es: "Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los montos son tADA y tUSD, sin valor.",
+                  en: "Invoice co-financing between institutions, on Cardano. It runs on test networks only: the amounts are tADA and tUSD, worth nothing.",
+                  pt: "Cofinanciamento de faturas entre instituições, na Cardano. Roda só em redes de teste: os valores são em tADA e tUSD, sem valor real.",
+                  fr: "Cofinancement de factures entre institutions, sur Cardano. Il ne tourne que sur des réseaux de test : les montants sont en tADA et tUSD, sans valeur.",
+                  it: "Cofinanziamento di fatture tra istituzioni, su Cardano. Funziona solo su reti di test: gli importi sono in tADA e tUSD, senza valore.",
+                })}
               </p>
             </div>
-            <nav className="footer-links" aria-label={t("Más sobre confi", "More about confi")}>
+            <nav className="footer-links" aria-label={t({
+              es: "Más sobre confi",
+              en: "More about confi",
+              pt: "Mais sobre o confi",
+              fr: "En savoir plus sur confi",
+              it: "Altro su confi",
+            })}>
               <div>
-                <h2>{t("Protocolo", "Protocol")}</h2>
-                <a href={`${REPO}/blob/main/spec/cofi.md`}>{t("Especificación", "Specification")}</a>
-                <a href={REPO}>{t("Código fuente", "Source code")}</a>
+                <h2>{t({
+                  es: "Protocolo",
+                  en: "Protocol",
+                  pt: "Protocolo",
+                  fr: "Protocole",
+                  it: "Protocollo",
+                })}</h2>
+                <a href={`${REPO}/blob/main/spec/cofi.md`}>{t({
+                  es: "Especificación",
+                  en: "Specification",
+                  pt: "Especificação",
+                  fr: "Spécification",
+                  it: "Specifica",
+                })}</a>
+                <a href={REPO}>{t({
+                  es: "Código fuente",
+                  en: "Source code",
+                  pt: "Código-fonte",
+                  fr: "Code source",
+                  it: "Codice sorgente",
+                })}</a>
                 {"script" in cofi && (
                   <a href={`https://${network}.cardanoscan.io/address/${cofi.script.address}`}>
-                    {t("Contrato en el explorador", "Contract in the explorer")}
+                    {t({
+                      es: "Contrato en el explorador",
+                      en: "Contract in the explorer",
+                      pt: "Contrato no explorador",
+                      fr: "Contrat dans l'explorateur",
+                      it: "Contratto nell'explorer",
+                    })}
                   </a>
                 )}
               </div>
               <div>
-                <h2>{t("Para probarlo", "To try it")}</h2>
-                <a href="https://docs.cardano.org/cardano-testnets/tools/faucet">{t("Faucet de tADA", "tADA faucet")}</a>
-                <a href={`${REPO}#run-the-web-app`}>{t("Conectar una wallet", "Connect a wallet")}</a>
+                <h2>{t({
+                  es: "Para probarlo",
+                  en: "To try it",
+                  pt: "Para testar",
+                  fr: "Pour l'essayer",
+                  it: "Per provarlo",
+                })}</h2>
+                <a href="https://docs.cardano.org/cardano-testnets/tools/faucet">{t({
+                  es: "Faucet de tADA",
+                  en: "tADA faucet",
+                  pt: "Faucet de tADA",
+                  fr: "Faucet tADA",
+                  it: "Faucet di tADA",
+                })}</a>
+                <a href={`${REPO}#run-the-web-app`}>{t({
+                  es: "Conectar una wallet",
+                  en: "Connect a wallet",
+                  pt: "Conectar uma carteira",
+                  fr: "Connecter un portefeuille",
+                  it: "Collegare un wallet",
+                })}</a>
               </div>
             </nav>
           </div>
           <p className="footer-fine">
             {deployment === null ? (
-              <>{t("Sin despliegue en esta red todavía.", "No deployment on this network yet.")}</>
+              <>{t({
+                es: "Sin despliegue en esta red todavía.",
+                en: "No deployment on this network yet.",
+                pt: "Ainda não há implantação nesta rede.",
+                fr: "Pas encore de déploiement sur ce réseau.",
+                it: "Nessun deployment su questa rete per ora.",
+              })}</>
             ) : (
               <>
-                {t("Contratos leídos de", "Contracts read from")} <code>{deploymentPath}</code>.
+                {t({
+                  es: "Contratos leídos de",
+                  en: "Contracts read from",
+                  pt: "Contratos lidos de",
+                  fr: "Contrats lus depuis",
+                  it: "Contratti letti da",
+                })} <code>{deploymentPath}</code>.
               </>
             )}{" "}
-            {t("Validador sin auditar, ContractsLibrary v0.2.0 (beta).", "Unaudited validator, ContractsLibrary v0.2.0 (beta).")}
+            {t({
+              es: "Validador sin auditar, ContractsLibrary v0.2.0 (beta).",
+              en: "Unaudited validator, ContractsLibrary v0.2.0 (beta).",
+              pt: "Validador não auditado, ContractsLibrary v0.2.0 (beta).",
+              fr: "Validateur non audité, ContractsLibrary v0.2.0 (bêta).",
+              it: "Validatore senza audit, ContractsLibrary v0.2.0 (beta).",
+            })}
           </p>
         </footer>
       </div>
@@ -215,39 +330,27 @@ function useSection(): "agreements" | "treasuries" {
   return section;
 }
 
-/** Spanish or English: the whole app redraws in the one chosen (main.tsx). */
-function LangSwitch() {
-  const current = useLang();
-  return (
-    <div className="lang-switch" role="group" aria-label={t("Idioma", "Language")}>
-      {(["es", "en"] as const).map((code) => (
-        <button
-          key={code}
-          type="button"
-          lang={code}
-          aria-pressed={current === code}
-          title={code === "es" ? "Español" : "English"}
-          onClick={() => setLang(code)}
-        >
-          {code.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function NetworkBadge({ network }: { network: Network }) {
   return (
     <p
       className="network-badge"
-      title={t(
-        `Red de prueba de Cardano: ${network}. Los montos no tienen valor.`,
-        `Cardano test network: ${network}. The amounts are worth nothing.`,
-      )}
+      title={t({
+        es: `Red de prueba de Cardano: ${network}. Los montos no tienen valor.`,
+        en: `Cardano test network: ${network}. The amounts are worth nothing.`,
+        pt: `Rede de teste da Cardano: ${network}. Os valores não têm valor real.`,
+        fr: `Réseau de test Cardano : ${network}. Les montants n'ont aucune valeur.`,
+        it: `Rete di test di Cardano: ${network}. Gli importi non hanno valore.`,
+      })}
     >
       <span className="network-dot" aria-hidden="true" />
       {network}
-      <span className="visually-hidden">{t(" (red de prueba)", " (test network)")}</span>
+      <span className="visually-hidden">{t({
+        es: " (red de prueba)",
+        en: " (test network)",
+        pt: " (rede de teste)",
+        fr: " (réseau de test)",
+        it: " (rete di test)",
+      })}</span>
     </p>
   );
 }
@@ -255,12 +358,21 @@ function NetworkBadge({ network }: { network: Network }) {
 function MainnetNotice({ wallet, network }: { wallet: InstalledWallet; network: Network }) {
   return (
     <section className="panel setup" aria-labelledby="mainnet-title" role="alert">
-      <h1 id="mainnet-title">{t("Tu wallet está en mainnet", "Your wallet is on mainnet")}</h1>
+      <h1 id="mainnet-title">{t({
+        es: "Tu wallet está en mainnet",
+        en: "Your wallet is on mainnet",
+        pt: "Sua carteira está na mainnet",
+        fr: "Votre portefeuille est sur le mainnet",
+        it: "Il tuo wallet è sulla mainnet",
+      })}</h1>
       <p className="setup-lead">
-        {t(
-          `confi solo corre en redes de prueba, así que no la usa. Cambiá ${wallet.name} a ${network}: la app lo detecta sola.`,
-          `confi runs on test networks only, so it does not use it. Switch ${wallet.name} to ${network}: the app notices by itself.`,
-        )}
+        {t({
+          es: `confi solo corre en redes de prueba, así que no la usa. Cambiá ${wallet.name} a ${network}: la app lo detecta sola.`,
+          en: `confi runs on test networks only, so it does not use it. Switch ${wallet.name} to ${network}: the app notices by itself.`,
+          pt: `O confi só roda em redes de teste, então não a usa. Mude ${wallet.name} para ${network}: o app detecta sozinho.`,
+          fr: `confi ne tourne que sur des réseaux de test, il ne l'utilise donc pas. Passez ${wallet.name} sur ${network} : l'application s'en aperçoit toute seule.`,
+          it: `confi funziona solo su reti di test, quindi non lo usa. Passa ${wallet.name} a ${network}: l'app se ne accorge da sola.`,
+        })}
       </p>
     </section>
   );
@@ -329,20 +441,53 @@ function ChainStatus({
       <div className="chain-head">
         <span className={`signal signal-${wrongNetwork ? "error" : state.kind}`} aria-hidden="true" />
         <h1 id="chain-title" aria-live="polite">
-          {state.kind === "loading" && t(`Conectando con Cardano ${network}…`, `Connecting to Cardano ${network}…`)}
-          {state.kind === "ok" && !wrongNetwork && t(`Conectado a Cardano ${network}`, `Connected to Cardano ${network}`)}
-          {state.kind === "ok" && wrongNetwork && t("El proveedor está en otra red", "The provider is on another network")}
-          {state.kind === "error" && t(`Sin conexión con ${name}`, `No connection to ${name}`)}
+          {state.kind === "loading" && t({
+            es: `Conectando con Cardano ${network}…`,
+            en: `Connecting to Cardano ${network}…`,
+            pt: `Conectando à Cardano ${network}…`,
+            fr: `Connexion à Cardano ${network}…`,
+            it: `Connessione a Cardano ${network}…`,
+          })}
+          {state.kind === "ok" && !wrongNetwork && t({
+            es: `Conectado a Cardano ${network}`,
+            en: `Connected to Cardano ${network}`,
+            pt: `Conectado à Cardano ${network}`,
+            fr: `Connecté à Cardano ${network}`,
+            it: `Connesso a Cardano ${network}`,
+          })}
+          {state.kind === "ok" && wrongNetwork && t({
+            es: "El proveedor está en otra red",
+            en: "The provider is on another network",
+            pt: "O provedor está em outra rede",
+            fr: "Le fournisseur est sur un autre réseau",
+            it: "Il provider è su un'altra rete",
+          })}
+          {state.kind === "error" && t({
+            es: `Sin conexión con ${name}`,
+            en: `No connection to ${name}`,
+            pt: `Sem conexão com ${name}`,
+            fr: `Pas de connexion à ${name}`,
+            it: `Nessuna connessione a ${name}`,
+          })}
         </h1>
-        <p className="chain-via">{t("vía", "via")} {name}</p>
+        <p className="chain-via">{t({
+          es: "vía",
+          en: "via",
+          pt: "via",
+          fr: "via",
+          it: "tramite",
+        })} {name}</p>
       </div>
 
       {wrongNetwork && (
         <p className="notice notice-error">
-          {t(
-            `${name} responde por la red con magic ${tip.networkMagic}, y ${network} es la ${NETWORK_MAGIC[network]}. Revisá que la URL y la clave sean de ${network}.`,
-            `${name} answers for the network with magic ${tip.networkMagic}, and ${network} is ${NETWORK_MAGIC[network]}. Check that the URL and the key are for ${network}.`,
-          )}
+          {t({
+            es: `${name} responde por la red con magic ${tip.networkMagic}, y ${network} es la ${NETWORK_MAGIC[network]}. Revisá que la URL y la clave sean de ${network}.`,
+            en: `${name} answers for the network with magic ${tip.networkMagic}, and ${network} is ${NETWORK_MAGIC[network]}. Check that the URL and the key are for ${network}.`,
+            pt: `${name} responde pela rede com magic ${tip.networkMagic}, e ${network} é a ${NETWORK_MAGIC[network]}. Confira se a URL e a chave são de ${network}.`,
+            fr: `${name} répond pour le réseau de magic ${tip.networkMagic}, alors que ${network} est le ${NETWORK_MAGIC[network]}. Vérifiez que l'URL et la clé sont bien pour ${network}.`,
+            it: `${name} risponde per la rete con magic ${tip.networkMagic}, mentre ${network} è la ${NETWORK_MAGIC[network]}. Controlla che URL e chiave siano di ${network}.`,
+          })}
         </p>
       )}
       {state.kind === "error" && <p className="notice notice-error">{state.message}</p>}
@@ -350,11 +495,23 @@ function ChainStatus({
       {tip !== undefined && (
         <dl className="tip">
           <div>
-            <dt>{t("Bloque", "Block")}</dt>
+            <dt>{t({
+              es: "Bloque",
+              en: "Block",
+              pt: "Bloco",
+              fr: "Bloc",
+              it: "Blocco",
+            })}</dt>
             <dd className="tip-height">{numberFormat().format(tip.height)}</dd>
           </div>
           <div>
-            <dt>{t("Época", "Epoch")}</dt>
+            <dt>{t({
+              es: "Época",
+              en: "Epoch",
+              pt: "Época",
+              fr: "Époque",
+              it: "Epoca",
+            })}</dt>
             <dd>{numberFormat().format(tip.epoch)}</dd>
           </div>
           <div>
@@ -362,13 +519,31 @@ function ChainStatus({
             <dd>{numberFormat().format(tip.slot)}</dd>
           </div>
           <div>
-            <dt>{t("Último bloque", "Last block")}</dt>
+            <dt>{t({
+              es: "Último bloque",
+              en: "Last block",
+              pt: "Último bloco",
+              fr: "Dernier bloc",
+              it: "Ultimo blocco",
+            })}</dt>
             <dd>
               {age === undefined
                 ? "…"
                 : age < 60
-                  ? t(`hace ${age} s`, `${age} s ago`)
-                  : t(`hace ${Math.round(age / 60)} min`, `${Math.round(age / 60)} min ago`)}
+                  ? t({
+                    es: `hace ${age} s`,
+                    en: `${age} s ago`,
+                    pt: `há ${age} s`,
+                    fr: `il y a ${age} s`,
+                    it: `${age} s fa`,
+                  })
+                  : t({
+                    es: `hace ${Math.round(age / 60)} min`,
+                    en: `${Math.round(age / 60)} min ago`,
+                    pt: `há ${Math.round(age / 60)} min`,
+                    fr: `il y a ${Math.round(age / 60)} min`,
+                    it: `${Math.round(age / 60)} min fa`,
+                  })}
             </dd>
           </div>
         </dl>
@@ -380,39 +555,96 @@ function ChainStatus({
 const providerHelp = (): Record<"demeter" | "koios", { title: string; steps: ReactNode[] }> => {
   const copy = (
     <>
-      {t("Copiá", "Copy")} <code>frontend/.env.example</code> {t("a", "to")} <code>frontend/.env</code>.
+      {t({
+        es: "Copiá",
+        en: "Copy",
+        pt: "Copie",
+        fr: "Copiez",
+        it: "Copia",
+      })} <code>frontend/.env.example</code> {t({
+        es: "a",
+        en: "to",
+        pt: "para",
+        fr: "vers",
+        it: "in",
+      })} <code>frontend/.env</code>.
     </>
   );
   const restart = (
     <>
-      {t("Reiniciá", "Restart")} <code>just frontend</code>.
+      {t({
+        es: "Reiniciá",
+        en: "Restart",
+        pt: "Reinicie",
+        fr: "Redémarrez",
+        it: "Riavvia",
+      })} <code>just frontend</code>.
     </>
   );
   return {
     demeter: {
-      title: t("Falta la clave de Demeter", "The Demeter key is missing"),
+      title: t({
+        es: "Falta la clave de Demeter",
+        en: "The Demeter key is missing",
+        pt: "Falta a chave da Demeter",
+        fr: "La clé Demeter est manquante",
+        it: "Manca la chiave di Demeter",
+      }),
       steps: [
         copy,
-        lang() === "en" ? (
-          <>
-            Create a key at <a href="https://console.demeter.run">console.demeter.run</a> (Blockfrost port, Preprod
-            network) and paste it into <code>VITE_DEMETER_KEY</code>.
-          </>
-        ) : (
-          <>
-            Creá una clave en <a href="https://console.demeter.run">console.demeter.run</a> (puerto Blockfrost, red
-            Preprod) y pegala en <code>VITE_DEMETER_KEY</code>.
-          </>
-        ),
+        t({
+          es: (
+            <>
+              Creá una clave en <a href="https://console.demeter.run">console.demeter.run</a> (puerto Blockfrost, red
+              Preprod) y pegala en <code>VITE_DEMETER_KEY</code>.
+            </>
+          ),
+          en: (
+            <>
+              Create a key at <a href="https://console.demeter.run">console.demeter.run</a> (Blockfrost port, Preprod
+              network) and paste it into <code>VITE_DEMETER_KEY</code>.
+            </>
+          ),
+          pt: (
+            <>
+              Crie uma chave em <a href="https://console.demeter.run">console.demeter.run</a> (porta Blockfrost, rede
+              Preprod) e cole em <code>VITE_DEMETER_KEY</code>.
+            </>
+          ),
+          fr: (
+            <>
+              Créez une clé sur <a href="https://console.demeter.run">console.demeter.run</a> (port Blockfrost, réseau
+              Preprod) et collez-la dans <code>VITE_DEMETER_KEY</code>.
+            </>
+          ),
+          it: (
+            <>
+              Crea una chiave su <a href="https://console.demeter.run">console.demeter.run</a> (porta Blockfrost, rete
+              Preprod) e incollala in <code>VITE_DEMETER_KEY</code>.
+            </>
+          ),
+        }),
         restart,
       ],
     },
     koios: {
-      title: t("Falta configurar Koios", "Koios is not configured"),
+      title: t({
+        es: "Falta configurar Koios",
+        en: "Koios is not configured",
+        pt: "O Koios não está configurado",
+        fr: "Koios n'est pas configuré",
+        it: "Koios non è configurato",
+      }),
       steps: [
         copy,
         <>
-          {t("Corregí las variables de abajo en", "Fix the variables below in")} <code>frontend/.env</code>.
+          {t({
+            es: "Corregí las variables de abajo en",
+            en: "Fix the variables below in",
+            pt: "Corrija as variáveis abaixo em",
+            fr: "Corrigez les variables ci-dessous dans",
+            it: "Correggi le variabili qui sotto in",
+          })} <code>frontend/.env</code>.
         </>,
         restart,
       ],
@@ -425,12 +657,21 @@ function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; 
   const help = providerHelp()[provider];
   return (
     <section className="panel setup" aria-labelledby="setup-title">
-      <h1 id="setup-title">{onlyKey ? help.title : t("La configuración tiene errores", "The configuration has errors")}</h1>
+      <h1 id="setup-title">{onlyKey ? help.title : t({
+        es: "La configuración tiene errores",
+        en: "The configuration has errors",
+        pt: "A configuração tem erros",
+        fr: "La configuration contient des erreurs",
+        it: "La configurazione contiene errori",
+      })}</h1>
       <p className="setup-lead">
-        {t(
-          "La app necesita un proveedor para leer la red. Por ahora no puede conectarse.",
-          "The app needs a provider to read the network. For now it cannot connect.",
-        )}
+        {t({
+          es: "La app necesita un proveedor para leer la red. Por ahora no puede conectarse.",
+          en: "The app needs a provider to read the network. For now it cannot connect.",
+          pt: "O app precisa de um provedor para ler a rede. Por enquanto não consegue se conectar.",
+          fr: "L'application a besoin d'un fournisseur pour lire le réseau. Pour l'instant, elle ne peut pas se connecter.",
+          it: "L'app ha bisogno di un provider per leggere la rete. Per ora non riesce a collegarsi.",
+        })}
       </p>
       <ul className="problems">
         {problems.map((p) => (
@@ -446,9 +687,21 @@ function MissingConfig({ provider, problems }: { provider: "demeter" | "koios"; 
       </ol>
       {provider === "demeter" && (
         <p className="setup-alt">
-          {t("Sin clave de Demeter podés usar Koios: poné", "Without a Demeter key you can use Koios: set")}{" "}
+          {t({
+            es: "Sin clave de Demeter podés usar Koios: poné",
+            en: "Without a Demeter key you can use Koios: set",
+            pt: "Sem chave da Demeter, você pode usar o Koios: defina",
+            fr: "Sans clé Demeter, vous pouvez utiliser Koios : définissez",
+            it: "Senza chiave Demeter puoi usare Koios: imposta",
+          })}{" "}
           <code>VITE_PROVIDER=koios</code>.{" "}
-          {t("Su instancia pública no pide token.", "Its public instance needs no token.")}
+          {t({
+            es: "Su instancia pública no pide token.",
+            en: "Its public instance needs no token.",
+            pt: "A instância pública dele não pede token.",
+            fr: "Son instance publique ne demande pas de jeton.",
+            it: "La sua istanza pubblica non richiede token.",
+          })}
         </p>
       )}
     </section>
@@ -464,14 +717,29 @@ function DeploymentProblems() {
   if (deployment !== null && problems.length === 0) return null;
   return (
     <section className="panel deployment" aria-labelledby="deployment-title">
-      <h2 id="deployment-title">{t("Contratos de confi", "confi's contracts")}</h2>
+      <h2 id="deployment-title">{t({
+        es: "Contratos de confi",
+        en: "confi's contracts",
+        pt: "Contratos do confi",
+        fr: "Contrats de confi",
+        it: "Contratti di confi",
+      })}</h2>
       {deployment === null && (
         <p>
-          {t(
-            "Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de",
-            "There is no deployment on this network yet. Once there is, the app reads it from",
-          )}{" "}
-          <code>{deploymentPath}</code>; {t("se genera con", "it is written by")} <code>just deploy-preprod</code>.
+          {t({
+            es: "Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de",
+            en: "There is no deployment on this network yet. Once there is, the app reads it from",
+            pt: "Ainda não há implantação nesta rede. Quando houver, o app a lê de",
+            fr: "Il n'y a pas encore de déploiement sur ce réseau. Dès qu'il existera, l'application le lira depuis",
+            it: "Non c'è ancora un deployment su questa rete. Quando ci sarà, l'app lo leggerà da",
+          })}{" "}
+          <code>{deploymentPath}</code>; {t({
+            es: "se genera con",
+            en: "it is written by",
+            pt: "ela é gerada com",
+            fr: "il est écrit par",
+            it: "viene scritto da",
+          })} <code>just deploy-preprod</code>.
         </p>
       )}
       {problems.map((problem) => (

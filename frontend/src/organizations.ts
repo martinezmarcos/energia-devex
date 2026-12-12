@@ -44,7 +44,13 @@ export function readOrganizations(deployment: unknown): Organization[] {
     if (entry === undefined) return [];
     const { policyId = "", nftName = "", settings } = entry;
     const field = (ok: boolean, name: string) => {
-      if (!ok) throw new Error(t(`El despliegue tiene un error en wallets.${role}.${name}.`, `The deployment has an error in wallets.${role}.${name}.`));
+      if (!ok) throw new Error(t({
+        es: `El despliegue tiene un error en wallets.${role}.${name}.`,
+        en: `The deployment has an error in wallets.${role}.${name}.`,
+        pt: `A implantação tem um erro em wallets.${role}.${name}.`,
+        fr: `Le déploiement contient une erreur dans wallets.${role}.${name}.`,
+        it: `Il deployment ha un errore in wallets.${role}.${name}.`,
+      }));
     };
     field(POLICY_ID.test(policyId), "policyId");
     field(ASSET_NAME.test(nftName), "nftName");
@@ -65,7 +71,13 @@ export function decodeTreasuryRule(datumCbor: string): TreasuryRule {
   const [members, threshold] = deserializeDatum<PlutusJson>(datumCbor).fields?.[0]?.fields ?? [];
   const keys = members?.list?.map((m) => m.bytes);
   if (keys === undefined || keys.some((k) => k === undefined) || threshold?.int === undefined) {
-    throw new Error(t("El Settings de la tesorería no contiene un WalletConfig", "The treasury's Settings holds no WalletConfig"));
+    throw new Error(t({
+      es: "El Settings de la tesorería no contiene un WalletConfig",
+      en: "The treasury's Settings holds no WalletConfig",
+      pt: "O Settings da tesouraria não contém um WalletConfig",
+      fr: "Le Settings de la trésorerie ne contient pas de WalletConfig",
+      it: "Il Settings della tesoreria non contiene un WalletConfig",
+    }));
   }
   return { members: keys as string[], threshold: Number(threshold.int) };
 }

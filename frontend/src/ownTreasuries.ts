@@ -100,10 +100,28 @@ export function readOwnTreasury(v: unknown): OwnTreasury | undefined {
 /** Check a name for a new treasury: null if it is fine, else why not. */
 export function treasuryNameProblem(name: string, taken: OwnTreasury[]): string | null {
   const trimmed = name.trim();
-  if (trimmed === "") return t("Poné un nombre para reconocerla.", "Give it a name to recognise it by.");
-  if (trimmed.length > MAX_NAME) return t(`Hasta ${MAX_NAME} caracteres.`, `Up to ${MAX_NAME} characters.`);
+  if (trimmed === "") return t({
+    es: "Poné un nombre para reconocerla.",
+    en: "Give it a name to recognise it by.",
+    pt: "Dê um nome para reconhecê-la.",
+    fr: "Donnez-lui un nom pour la reconnaître.",
+    it: "Dalle un nome per riconoscerla.",
+  });
+  if (trimmed.length > MAX_NAME) return t({
+    es: `Hasta ${MAX_NAME} caracteres.`,
+    en: `Up to ${MAX_NAME} characters.`,
+    pt: `Até ${MAX_NAME} caracteres.`,
+    fr: `${MAX_NAME} caractères au maximum.`,
+    it: `Al massimo ${MAX_NAME} caratteri.`,
+  });
   if (taken.some((other) => other.name.trim().toLowerCase() === trimmed.toLowerCase())) {
-    return t("Ya tenés una tesorería con ese nombre.", "You already have a treasury with that name.");
+    return t({
+      es: "Ya tenés una tesorería con ese nombre.",
+      en: "You already have a treasury with that name.",
+      pt: "Você já tem uma tesouraria com esse nome.",
+      fr: "Vous avez déjà une trésorerie portant ce nom.",
+      it: "Hai già una tesoreria con questo nome.",
+    });
   }
   return null;
 }
@@ -114,17 +132,38 @@ const KEEP_FOR_FEES = 10n * ADA;
 
 /** Why a deposit amount cannot go, or null. */
 export function depositProblem(amount: bigint | null, walletLovelace: bigint | null, first: boolean): string | null {
-  if (amount === null) return t("Escribí un monto en ADA, con hasta 6 decimales.", "Write an amount in ADA, with up to 6 decimals.");
+  if (amount === null) return t({
+    es: "Escribí un monto en ADA, con hasta 6 decimales.",
+    en: "Write an amount in ADA, with up to 6 decimals.",
+    pt: "Escreva um valor em ADA, com até 6 casas decimais.",
+    fr: "Saisissez un montant en ADA, avec jusqu'à 6 décimales.",
+    it: "Scrivi un importo in ADA, con al massimo 6 decimali.",
+  });
   if (amount < ADA) {
     return first
-      ? t("Depositá al menos 1 ADA: sin fondos la tesorería no puede reservar.", "Deposit at least 1 ADA: without funds the treasury cannot reserve.")
-      : t("Depositá al menos 1 ADA.", "Deposit at least 1 ADA.");
+      ? t({
+        es: "Depositá al menos 1 ADA: sin fondos la tesorería no puede reservar.",
+        en: "Deposit at least 1 ADA: without funds the treasury cannot reserve.",
+        pt: "Deposite pelo menos 1 ADA: sem fundos a tesouraria não pode reservar.",
+        fr: "Déposez au moins 1 ADA : sans fonds, la trésorerie ne peut pas réserver.",
+        it: "Deposita almeno 1 ADA: senza fondi la tesoreria non può riservare.",
+      })
+      : t({
+        es: "Depositá al menos 1 ADA.",
+        en: "Deposit at least 1 ADA.",
+        pt: "Deposite pelo menos 1 ADA.",
+        fr: "Déposez au moins 1 ADA.",
+        it: "Deposita almeno 1 ADA.",
+      });
   }
   if (walletLovelace !== null && amount + KEEP_FOR_FEES > walletLovelace) {
-    return t(
-      `Tu wallet tiene ${formatAda(walletLovelace)}: dejá unos 10 ADA para las comisiones de la red.`,
-      `Your wallet has ${formatAda(walletLovelace)}: leave about 10 ADA for the network fees.`,
-    );
+    return t({
+      es: `Tu wallet tiene ${formatAda(walletLovelace)}: dejá unos 10 ADA para las comisiones de la red.`,
+      en: `Your wallet has ${formatAda(walletLovelace)}: leave about 10 ADA for the network fees.`,
+      pt: `Sua carteira tem ${formatAda(walletLovelace)}: deixe uns 10 ADA para as taxas da rede.`,
+      fr: `Votre portefeuille contient ${formatAda(walletLovelace)} : laissez environ 10 ADA pour les frais de réseau.`,
+      it: `Il tuo wallet ha ${formatAda(walletLovelace)}: lascia circa 10 ADA per le commissioni di rete.`,
+    });
   }
   return null;
 }
