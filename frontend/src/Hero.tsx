@@ -146,9 +146,11 @@ function FeaturedRing({
   loading: boolean;
 }) {
   if (agreement === undefined) {
+    // While the agreements are being read, only the bare track: the ring draws
+    // itself in once, when there is something to draw.
     return (
       <div className="hero-ring">
-        <PartsRing size={420} thickness={11} gap={2.5} animate parts={STEP_RINGS[1]!}>
+        <PartsRing size={420} thickness={11} gap={2.5} animate={!loading} parts={loading ? [] : STEP_RINGS[1]!}>
           <span className="ring-figure">{loading ? "…" : "0"}</span>
           <span className="ring-caption">{loading ? "leyendo los acuerdos" : "acuerdos vivos: abrí el primero"}</span>
         </PartsRing>
