@@ -1,5 +1,5 @@
 import { type IFetcher, networkConfig } from "@meshsdk/core";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { AgreementDetail } from "./AgreementDetail";
@@ -24,18 +24,25 @@ import type { WalletState } from "./wallet";
  * the person has not asked for less motion: the old screen fades out as the
  * new one settles in (see ::view-transition in styles.css).
  */
-function smoothly(change: () => void): void {
+function smoothly(change: () => void, from: View, to: View): void {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   if (reduce || typeof document.startViewTransition !== "function") {
     change();
     return;
   }
+  // Deeper screens come in from the right, going back from the left.
+  document.documentElement.dataset.direction = DEPTH[to.kind] >= DEPTH[from.kind] ? "forward" : "back";
   document.startViewTransition(() => flushSync(change));
 }
+
+/** How far each screen sits from the list, for the direction of the transition. */
+const DEPTH: Record<View["kind"], number> = { list: 0, detail: 1, create: 1, treasuries: 2 };
 
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
 function useView(): [View, (view: View) => void] {
   const [view, setView] = useState<View>(() => viewOf(window.location.hash));
+  const current = useRef(view);
+  current.current = view;
   useEffect(() => {
     const onHash = () => {
       const { hash } = window.location;
@@ -46,21 +53,30 @@ function useView(): [View, (view: View) => void] {
         requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }));
         return;
       }
-      smoothly(() => {
-        setView(viewOf(hash));
-        window.scrollTo({ top: 0 });
-      });
+      const next = viewOf(hash);
+      smoothly(
+        () => {
+          setView(next);
+          window.scrollTo({ top: 0 });
+        },
+        current.current,
+        next,
+      );
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = (next: View) => {
     // The hashchange that follows finds the view already set and changes nothing.
-    smoothly(() => {
-      window.location.hash = hashOf(next);
-      setView(next);
-      window.scrollTo({ top: 0 });
-    });
+    smoothly(
+      () => {
+        window.location.hash = hashOf(next);
+        setView(next);
+        window.scrollTo({ top: 0 });
+      },
+      current.current,
+      next,
+    );
   };
   return [view, go];
 }

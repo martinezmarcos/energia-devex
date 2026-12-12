@@ -1,3 +1,4 @@
+import { Fragment, useEffect, useRef, useState } from "react";
 import { currencyInfo, formatAmount } from "./amounts";
 import type { DemoTreasury, TestToken } from "./deployment";
 import { agreementView, formatCountdown } from "./detailView";
@@ -32,14 +33,20 @@ export function Hero({
   const agreements = reading.kind === "ok" ? reading.value : [];
   const figures = reading.kind === "ok" ? heroFigures(agreements, now) : null;
   const featured = featuredAgreement(agreements, now);
-  const shown = (value: number | bigint | undefined) => (value === undefined ? "–" : whole.format(value));
 
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title" className="hero-title">
-            Una factura, pagada entre varias instituciones.
+          <h1 id="hero-title" className="hero-title" aria-label={TITLE}>
+            {TITLE.split(" ").map((word, i) => (
+              <Fragment key={i}>
+                {i > 0 && " "}
+                <span className="word" aria-hidden="true">
+                  <span style={{ animationDelay: `${120 + i * 70}ms` }}>{word}</span>
+                </span>
+              </Fragment>
+            ))}
           </h1>
           <p className="hero-lead">
             Cada organización reserva su parte desde su tesorería. Cuando el círculo se completa, el proveedor cobra
@@ -68,19 +75,19 @@ export function Hero({
       <dl className="figures" aria-live="polite" aria-busy={figures === null}>
         <div>
           <dt>Acuerdos vivos</dt>
-          <dd>{shown(figures?.live)}</dd>
+          <dd><Counted value={figures?.live} /></dd>
         </div>
         <div>
           <dt>ADA en facturas abiertas</dt>
-          <dd>{shown(figures?.invoiced)}</dd>
+          <dd><Counted value={figures?.invoiced} /></dd>
         </div>
         <div>
           <dt>ADA ya reservados</dt>
-          <dd>{shown(figures?.reserved)}</dd>
+          <dd><Counted value={figures?.reserved} /></dd>
         </div>
         <div>
           <dt>Listos para pagar</dt>
-          <dd>{shown(figures?.ready)}</dd>
+          <dd><Counted value={figures?.ready} /></dd>
         </div>
       </dl>
 
@@ -127,6 +134,40 @@ const STEP_RINGS = [
     { weight: 2n, done: true },
   ],
 ];
+
+const TITLE = "Una factura, pagada entre varias instituciones.";
+
+/**
+ * A live figure that counts to its value when it first arrives, and from the
+ * old value to the new one when it changes: the chain's numbers, moving.
+ */
+function Counted({ value }: { value: number | bigint | undefined }) {
+  const target = value === undefined ? undefined : Number(value);
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    if (target === undefined) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const start = from.current;
+    if (reduce || start === target) {
+      from.current = target;
+      setShown(target);
+      return;
+    }
+    const began = performance.now();
+    const duration = 1100;
+    let frame = requestAnimationFrame(function step(t) {
+      const k = Math.min(1, (t - began) / duration);
+      const eased = 1 - (1 - k) ** 4;
+      const now = Math.round(start + (target - start) * eased);
+      from.current = now;
+      setShown(now);
+      if (k < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return <>{target === undefined ? "–" : whole.format(shown)}</>;
+}
 
 /** Where each party's label sits around the ring, in party order. */
 const CHIP_SPOTS = ["chip-spot-1", "chip-spot-2", "chip-spot-3", "chip-spot-4"];

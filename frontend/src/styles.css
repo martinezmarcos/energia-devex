@@ -1850,16 +1850,13 @@ legend,
 /* Moving between screens                                                    */
 
 /* Only the screen changes: the bar, the backdrop and the footer stay put, so
-   moving between sections never reads as a reload. The new screen is uncovered
-   the way a share is drawn on the ring: a sweep from twelve o'clock, all the
-   way round. The old one is wiped by the same sweep, so the two never show
-   through each other's glass. */
-@property --sweep {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
+   moving between sections never reads as a reload. Three ways to change it,
+   chosen with ?transicion= while we decide (data-transition on <html>):
 
+   lateral      the screens sit side by side in navigation order: a deeper one
+                comes in from the right, going back from the left;
+   profundidad  the old screen recedes, the new one settles from slightly near;
+   foco         the old screen goes out of focus, the new one comes into it. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -1874,30 +1871,135 @@ legend,
 }
 
 ::view-transition-old(screen) {
-  mask-image: conic-gradient(
-    from 0deg at 50% min(45%, 320px),
-    transparent var(--sweep),
-    #000 calc(var(--sweep) + 3deg)
-  );
-  animation: sweep 640ms cubic-bezier(0.55, 0.1, 0.25, 1) both;
+  animation: 220ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 ::view-transition-new(screen) {
-  /* The centre sits in the first screenful, where the eye is. */
-  mask-image: conic-gradient(
-    from 0deg at 50% min(45%, 320px),
-    #000 var(--sweep),
-    transparent calc(var(--sweep) + 3deg)
-  );
-  animation: sweep 640ms cubic-bezier(0.55, 0.1, 0.25, 1) both;
+  animation: 460ms var(--ease-out) 170ms both;
 }
 
-@keyframes sweep {
-  from {
-    --sweep: 0deg;
-  }
+[data-transition="lateral"][data-direction="forward"]::view-transition-old(screen) {
+  animation-name: out-left;
+}
+
+[data-transition="lateral"][data-direction="forward"]::view-transition-new(screen) {
+  animation-name: in-right;
+}
+
+[data-transition="lateral"][data-direction="back"]::view-transition-old(screen) {
+  animation-name: out-right;
+}
+
+[data-transition="lateral"][data-direction="back"]::view-transition-new(screen) {
+  animation-name: in-left;
+}
+
+[data-transition="profundidad"]::view-transition-old(screen) {
+  animation-name: recede;
+}
+
+[data-transition="profundidad"]::view-transition-new(screen) {
+  animation-name: settle;
+}
+
+[data-transition="foco"]::view-transition-old(screen) {
+  animation-name: unfocus;
+}
+
+[data-transition="foco"]::view-transition-new(screen) {
+  animation-name: focus;
+}
+
+@keyframes out-left {
   to {
-    --sweep: 363deg;
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes out-right {
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes in-right {
+  from {
+    opacity: 0;
+    transform: translateX(56px);
+  }
+}
+
+@keyframes in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-56px);
+  }
+}
+
+@keyframes recede {
+  to {
+    opacity: 0;
+    transform: scale(0.975);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes unfocus {
+  to {
+    opacity: 0;
+    filter: blur(10px);
+  }
+}
+
+@keyframes focus {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+  }
+}
+
+/* The opening presents itself once: the title's words rise out of their own
+   lines, then the lead and the actions appear, while the ring draws its shares
+   and the figures count up to the chain's numbers. */
+.hero-title .word {
+  display: inline-block;
+  overflow: hidden;
+  /* Room for descenders inside the clip, given back to the line. */
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+  vertical-align: top;
+}
+
+.hero-title .word > span {
+  display: inline-block;
+  animation: word-rise 900ms var(--ease-out) both;
+}
+
+@keyframes word-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+.hero-lead {
+  animation: appear 700ms ease 520ms both;
+}
+
+.hero-actions {
+  animation: appear 700ms ease 680ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 
