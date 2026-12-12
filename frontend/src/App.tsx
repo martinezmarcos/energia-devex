@@ -91,9 +91,9 @@ export function App() {
       </div>
       <header ref={bar} className="masthead">
         <div className="masthead-inner">
-          <a className="brand" href="#" aria-label="cofi, inicio" title="Cofinanciamiento de facturas entre instituciones">
+          <a className="brand" href="#" aria-label="confi, inicio" title="Cofinanciamiento de facturas entre instituciones">
             <BrandMark />
-            <span className="brand-name">cofi</span>
+            <span className="brand-name">confi</span>
           </a>
           <nav className="masthead-nav" aria-label="Secciones">
             <a href="#" aria-current={section === "agreements" ? "page" : undefined}>
@@ -144,16 +144,16 @@ export function App() {
           )}
           <div className="footer-main">
             <div className="footer-brand">
-              <a className="brand" href="#" aria-label="cofi, inicio">
+              <a className="brand" href="#" aria-label="confi, inicio">
                 <BrandMark size={54} />
-                <span className="brand-name">cofi</span>
+                <span className="brand-name">confi</span>
               </a>
               <p>
                 Cofinanciamiento de facturas entre instituciones, en Cardano. Corre solo en redes de prueba: los
                 montos son tADA y tUSD, sin valor.
               </p>
             </div>
-            <nav className="footer-links" aria-label="Más sobre cofi">
+            <nav className="footer-links" aria-label="Más sobre confi">
               <div>
                 <h2>Protocolo</h2>
                 <a href={`${REPO}/blob/main/spec/cofi.md`}>Especificación</a>
@@ -214,7 +214,7 @@ function MainnetNotice({ wallet, network }: { wallet: InstalledWallet; network: 
     <section className="panel setup" aria-labelledby="mainnet-title" role="alert">
       <h1 id="mainnet-title">Tu wallet está en mainnet</h1>
       <p className="setup-lead">
-        cofi solo corre en redes de prueba, así que no la usa. Cambiá {wallet.name} a {network}: la app lo
+        confi solo corre en redes de prueba, así que no la usa. Cambiá {wallet.name} a {network}: la app lo
         detecta sola.
       </p>
     </section>
@@ -394,7 +394,7 @@ function DeploymentProblems() {
   if (deployment !== null && problems.length === 0) return null;
   return (
     <section className="panel deployment" aria-labelledby="deployment-title">
-      <h2 id="deployment-title">Contratos de cofi</h2>
+      <h2 id="deployment-title">Contratos de confi</h2>
       {deployment === null && (
         <p>
           Todavía no hay un despliegue en esta red. Cuando exista, la app lo lee de{" "}
