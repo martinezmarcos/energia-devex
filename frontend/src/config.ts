@@ -2,6 +2,8 @@
 // (see .env.example). Pure: the app passes `import.meta.env`, the tests a
 // plain object.
 
+import { t } from "./i18n";
+
 export type Network = "preprod" | "preview";
 
 /** Network magic of each test network, as the provider's genesis reports it. */
@@ -62,12 +64,15 @@ export function readConfig(env: Env): ConfigResult {
   } else if (networkName === "mainnet") {
     problems.push({
       variable: "VITE_NETWORK",
-      message: "Esta app solo corre en redes de prueba: usá preprod o preview.",
+      message: t(
+        "Esta app solo corre en redes de prueba: usá preprod o preview.",
+        "This app runs on test networks only: use preprod or preview.",
+      ),
     });
   } else {
     problems.push({
       variable: "VITE_NETWORK",
-      message: `"${networkName}" no es una red: usá preprod o preview.`,
+      message: t(`"${networkName}" no es una red: usá preprod o preview.`, `"${networkName}" is not a network: use preprod or preview.`),
     });
   }
 
@@ -75,7 +80,10 @@ export function readConfig(env: Env): ConfigResult {
   if (providerName !== "demeter" && providerName !== "koios") {
     problems.push({
       variable: "VITE_PROVIDER",
-      message: `"${providerName}" no es un proveedor: usá demeter o koios.`,
+      message: t(
+        `"${providerName}" no es un proveedor: usá demeter o koios.`,
+        `"${providerName}" is not a provider: use demeter or koios.`,
+      ),
     });
     return { ok: false, network, provider: "demeter", problems };
   }
@@ -86,24 +94,27 @@ export function readConfig(env: Env): ConfigResult {
       read(env, "VITE_DEMETER_URL") || `https://cardano-${network}.blockfrost-m1.dmtr.host/api/v0`;
     const key = read(env, "VITE_DEMETER_KEY");
     if (!isHttpUrl(base)) {
-      problems.push({ variable: "VITE_DEMETER_URL", message: `"${base}" no es una URL.` });
+      problems.push({ variable: "VITE_DEMETER_URL", message: t(`"${base}" no es una URL.`, `"${base}" is not a URL.`) });
     }
     if (key === "") {
       problems.push({
         variable: "VITE_DEMETER_KEY",
-        message: "está vacía.",
+        message: t("está vacía.", "is empty."),
       });
     } else if (!/^[A-Za-z0-9_-]+$/.test(key)) {
       problems.push({
         variable: "VITE_DEMETER_KEY",
-        message: "La clave tiene caracteres que no van en una clave de Demeter. Copiala de nuevo.",
+        message: t(
+          "La clave tiene caracteres que no van en una clave de Demeter. Copiala de nuevo.",
+          "The key has characters a Demeter key does not have. Copy it again.",
+        ),
       });
     }
     if (problems.length === 0) provider = { kind: "demeter", url: demeterUrl(base, key) };
   } else {
     const upstream = trimSlash(read(env, "VITE_KOIOS_URL") || `https://${network}.koios.rest/api/v1`);
     if (!isHttpUrl(upstream)) {
-      problems.push({ variable: "VITE_KOIOS_URL", message: `"${upstream}" no es una URL.` });
+      problems.push({ variable: "VITE_KOIOS_URL", message: t(`"${upstream}" no es una URL.`, `"${upstream}" is not a URL.`) });
     }
     if (problems.length === 0) {
       provider = { kind: "koios", upstream, token: read(env, "VITE_KOIOS_TOKEN") };

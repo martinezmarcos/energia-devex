@@ -7,11 +7,12 @@ import type { Reading } from "./useCofi";
 import { PartsRing } from "./PartsRing";
 import { hashOf } from "./routes";
 import { shortAddress } from "./wallet";
+import { dateFormat, t } from "./i18n";
 
 /** An agreement this browser just opened, until the provider lists it. */
 export type JustOpened = { agreementId: string; txHash: string };
 
-const formatDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short" });
+const formatDate = () => dateFormat({ dateStyle: "medium", timeStyle: "short" });
 
 /** "en 3 h", "en 12 min", "hace 2 días". */
 export function relativeTime(target: number, now: number): string {
@@ -22,8 +23,8 @@ export function relativeTime(target: number, now: number): string {
       ? `${Math.max(1, Math.round(abs / 60_000))} min`
       : abs < 172_800_000
         ? `${Math.round(abs / 3_600_000)} h`
-        : `${Math.round(abs / 86_400_000)} días`;
-  return diff >= 0 ? `en ${unit}` : `hace ${unit}`;
+        : `${Math.round(abs / 86_400_000)} ${t("días", "days")}`;
+  return diff >= 0 ? t(`en ${unit}`, `in ${unit}`) : t(`hace ${unit}`, `${unit} ago`);
 }
 
 export function AgreementList({
@@ -48,13 +49,18 @@ export function AgreementList({
     <section className="panel agreements" aria-labelledby="agreements-title">
       <div className="agreements-head">
         <div>
-          <h1 id="agreements-title">Acuerdos</h1>
+          <h1 id="agreements-title">{t("Acuerdos", "Agreements")}</h1>
           <p className="agreements-sub" aria-live="polite">
-            {reading.kind === "loading" && "Leyendo los acuerdos de la red…"}
+            {reading.kind === "loading" && t("Leyendo los acuerdos de la red…", "Reading the agreements from the network…")}
             {reading.kind === "ok" &&
-              `${agreements.length === 1 ? "1 acuerdo vivo" : `${agreements.length} acuerdos vivos`}, leídos ${
-                age === undefined || age < 5 ? "recién" : `hace ${age} s`
-              }`}
+              t(
+                `${agreements.length === 1 ? "1 acuerdo vivo" : `${agreements.length} acuerdos vivos`}, leídos ${
+                  age === undefined || age < 5 ? "recién" : `hace ${age} s`
+                }`,
+                `${agreements.length === 1 ? "1 live agreement" : `${agreements.length} live agreements`}, read ${
+                  age === undefined || age < 5 ? "just now" : `${age} s ago`
+                }`,
+              )}
           </p>
         </div>
       </div>
@@ -62,22 +68,26 @@ export function AgreementList({
       {reading.kind === "error" && <p className="notice notice-error">{reading.message}</p>}
       {reading.kind === "ok" && reading.error !== undefined && (
         <p className="notice notice-warn">
-          No se pudo actualizar la lista: {reading.error} Se muestran los acuerdos de la última lectura.
+          {t("No se pudo actualizar la lista:", "The list could not be updated:")} {reading.error}{" "}
+          {t("Se muestran los acuerdos de la última lectura.", "These are the agreements from the last reading.")}
         </p>
       )}
 
       {waiting && (
         <p className="notice notice-ok" role="status">
-          Acuerdo creado. Aparece acá cuando la red confirme la transacción (suele tardar menos de un minuto):{" "}
+          {t(
+            "Acuerdo creado. Aparece acá cuando la red confirme la transacción (suele tardar menos de un minuto):",
+            "Agreement created. It shows up here once the network confirms the transaction (usually under a minute):",
+          )}{" "}
           <a href={explorerTxUrl(network, justOpened.txHash)} target="_blank" rel="noreferrer">
-            ver en el explorador
+            {t("ver en el explorador", "see it in the explorer")}
           </a>
           .
         </p>
       )}
 
       {reading.kind === "ok" && agreements.length === 0 && !waiting && (
-        <p className="agreements-empty">Todavía no hay acuerdos vivos en esta red.</p>
+        <p className="agreements-empty">{t("Todavía no hay acuerdos vivos en esta red.", "There are no live agreements on this network yet.")}</p>
       )}
 
       {agreements.length > 0 && (
@@ -116,7 +126,7 @@ function AgreementCard({
   try {
     supplier = shortAddress(addressToBech32(datum.supplier, 0));
   } catch {
-    supplier = "dirección no estándar";
+    supplier = t("dirección no estándar", "non-standard address");
   }
 
   return (
@@ -125,19 +135,19 @@ function AgreementCard({
         <span className={`state state-${status.state}`}>{STATE_LABELS[status.state]}</span>
         <a className="agreement-id agreement-link" href={hashOf({ kind: "detail", agreementId: datum.agreementId })} title={datum.agreementId}>
           #{datum.agreementId.slice(0, 8)}
-          <span className="visually-hidden"> (ver el acuerdo)</span>
+          <span className="visually-hidden">{t(" (ver el acuerdo)", " (see the agreement)")}</span>
         </a>
       </div>
       <p className="agreement-total">{formatAmount(total, info)}</p>
       <dl className="agreement-facts">
         <div>
-          <dt>Proveedor</dt>
+          <dt>{t("Proveedor", "Supplier")}</dt>
           <dd title={supplier}>{supplier}</dd>
         </div>
         <div>
-          <dt>Vence</dt>
+          <dt>{t("Vence", "Due")}</dt>
           <dd>
-            {formatDate.format(datum.deadline)}{" "}
+            {formatDate().format(datum.deadline)}{" "}
             <span className="agreement-relative">({relativeTime(datum.deadline, now)})</span>
           </dd>
         </div>
@@ -148,19 +158,23 @@ function AgreementCard({
           thickness={16}
           gap={8}
           parts={datum.parties.map((p) => ({ weight: p.amount, done: p.deposited }))}
-          label={`Reservaron ${datum.parties
-            .flatMap((p, i) => (p.deposited ? [partyLetter(i)] : []))
-            .join(", ") || "ninguna parte"}`}
+          label={`${t("Reservaron", "Reserved")} ${
+            datum.parties.flatMap((p, i) => (p.deposited ? [partyLetter(i)] : [])).join(", ") ||
+            t("ninguna parte", "no party")
+          }`}
         />
         <p className="progress-label">
-          {status.deposited} de {datum.parties.length} partes reservadas
+          {t(
+            `${status.deposited} de ${datum.parties.length} partes reservadas`,
+            `${status.deposited} of ${datum.parties.length} shares reserved`,
+          )}
           <span className="progress-parts">
             {datum.parties.map((party, i) => (
               <span
                 key={i}
                 className={`party-letter party-letter-small party-${i % 5}${party.deposited ? "" : " party-pending"}`}
-                title={`Parte ${partyLetter(i)}: ${formatAmount(party.amount + party.fee, info)}${
-                  party.deposited ? " reservado" : " pendiente"
+                title={`${t("Parte", "Party")} ${partyLetter(i)}: ${formatAmount(party.amount + party.fee, info)} ${
+                  party.deposited ? t("reservado", "reserved") : t("pendiente", "pending")
                 }`}
               >
                 {partyLetter(i)}

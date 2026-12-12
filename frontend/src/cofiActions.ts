@@ -8,6 +8,7 @@ import { CofiContract } from "./protocol/cofi";
 import { OrgWallet } from "./protocol/wallets";
 import { type Phase, signAndSend } from "./sendTx";
 import type { WalletApi } from "./wallet";
+import { t } from "./i18n";
 
 // The transactions the screens send, with the connected wallet as the payer:
 // it pays the network fee and the collateral, gets the change and signs.
@@ -67,10 +68,10 @@ export async function runAction(
   let built: BuiltTx;
   if (action.kind === "deposit") {
     const deployment = action.treasury.wallet;
-    if (deployment === undefined) throw new Error("Esta tesorería no está completa en el despliegue.");
+    if (deployment === undefined) throw new Error(t("Esta tesorería no está completa en el despliegue.", "This treasury is incomplete in the deployment."));
     const wallet = new OrgWallet({ provider: ctx.provider, network: ctx.network, wallet: ctx.api, deployment });
     if (wallet.identity.policyId !== action.treasury.policyId) {
-      throw new Error("El despliegue no coincide con la tesorería del acuerdo.");
+      throw new Error(t("El despliegue no coincide con la tesorería del acuerdo.", "The deployment does not match the agreement's treasury."));
     }
     built = await contract.deposit(agreementId, action.partyIx, { wallet, signers: [action.signer] }, now);
   } else if (action.kind === "settle") {

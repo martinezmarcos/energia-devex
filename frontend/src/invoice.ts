@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 // The invoice's fingerprint: the agreement stores the SHA-256 of the PDF
 // (`invoice_hash`), never the file. It is computed here, in the browser, with
 // Web Crypto; the file is not sent anywhere.
@@ -21,10 +23,12 @@ export type HashedInvoice = { name: string; size: number; sha256: string };
 
 /** Read and fingerprint a chosen file. Throws, in words for the person, if it is not an invoice PDF. */
 export async function hashInvoice(file: Pick<File, "name" | "size" | "arrayBuffer">): Promise<HashedInvoice> {
-  if (file.size === 0) throw new Error("El archivo está vacío.");
-  if (file.size > MAX_INVOICE_BYTES) throw new Error("El archivo pesa más de 20 MB: no parece una factura.");
+  if (file.size === 0) throw new Error(t("El archivo está vacío.", "The file is empty."));
+  if (file.size > MAX_INVOICE_BYTES) {
+    throw new Error(t("El archivo pesa más de 20 MB: no parece una factura.", "The file is over 20 MB: it does not look like an invoice."));
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!looksLikePdf(bytes)) throw new Error("El archivo no es un PDF.");
+  if (!looksLikePdf(bytes)) throw new Error(t("El archivo no es un PDF.", "The file is not a PDF."));
   return { name: file.name, size: file.size, sha256: await sha256Hex(bytes) };
 }
 

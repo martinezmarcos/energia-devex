@@ -17,29 +17,32 @@ import {
 } from "./treasuryActions";
 import { ownTreasuryStore, type OwnTreasuryState, useOwnTreasuries, useOwnTreasuryStates } from "./useOwnTreasuries";
 import { formatAda, type WalletState } from "./wallet";
+import { t } from "./i18n";
 
 /** What a new treasury gets by default: enough for a few reservations of the demo's size. */
 const DEFAULT_FIRST_DEPOSIT = "150";
 const FAUCET_URL = "https://docs.cardano.org/cardano-testnets/tools/faucet";
 
-const TREASURY_ERRORS = {
-  failed: "No se pudo completar el paso",
-  lowFunds:
+const treasuryErrors = () => ({
+  failed: t("No se pudo completar el paso", "The step could not be completed"),
+  lowFunds: t(
     "Tu wallet no tiene ADA suficiente para este paso: cada uno deja unos ADA en la tesorería, más la comisión de la red.",
-};
+    "Your wallet does not have enough ADA for this step: each one leaves some ADA in the treasury, plus the network fee.",
+  ),
+});
 
-const STEPS: { step: TreasuryStep; title: string }[] = [
-  { step: "settings", title: "Reglas de la tesorería (tu wallet, 1 de 1)" },
-  { step: "wallet", title: "La tesorería (una Smart Wallet)" },
-  { step: "deposit", title: "Primer depósito" },
+const steps = (): { step: TreasuryStep; title: string }[] => [
+  { step: "settings", title: t("Reglas de la tesorería (tu wallet, 1 de 1)", "The treasury's rules (your wallet, 1 of 1)") },
+  { step: "wallet", title: t("La tesorería (una Smart Wallet)", "The treasury (a Smart Wallet)") },
+  { step: "deposit", title: t("Primer depósito", "First deposit") },
 ];
 
-const PHASES: Record<TreasuryProgress["phase"], string> = {
-  confirming: "esperando que la red lo confirme…",
-  building: "preparando…",
-  signing: "firmá en tu wallet…",
-  sending: "enviando…",
-};
+const phases = (): Record<TreasuryProgress["phase"], string> => ({
+  confirming: t("esperando que la red lo confirme…", "waiting for the network to confirm it…"),
+  building: t("preparando…", "preparing…"),
+  signing: t("firmá en tu wallet…", "sign in your wallet…"),
+  sending: t("enviando…", "sending…"),
+});
 
 /** What is running: the form making a new treasury, or an action on one row. */
 type Running = { mode: "create" } | { mode: "row"; key: string };
@@ -69,7 +72,7 @@ export function TreasuriesPage({
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<{ message: string; txHash: string } | null>(null);
 
-  const suggestedName = `Tesorería ${partyLetter(records.length)}`;
+  const suggestedName = `${t("Tesorería", "Treasury")} ${partyLetter(records.length)}`;
   const chosenName = name.trim() === "" ? suggestedName : name;
   const nameProblem = treasuryNameProblem(chosenName, records);
   const amount = parseAmount(firstDeposit, 6);
@@ -86,7 +89,7 @@ export function TreasuriesPage({
     try {
       await run(setProgress);
     } catch (error) {
-      setProblem(describeTxError(error, connected?.wallet.name ?? "tu wallet", TREASURY_ERRORS));
+      setProblem(describeTxError(error, connected?.wallet.name ?? t("tu wallet", "your wallet"), treasuryErrors()));
     } finally {
       setRunning(null);
       setProgress(null);
@@ -105,7 +108,13 @@ export function TreasuriesPage({
       const finished = await finishTreasury(context, started, amount, store, onProgress);
       setName("");
       setShowErrors(false);
-      setDone({ message: `Listo: «${finished.name}» ya puede pagar su parte de un acuerdo.`, txHash: finished.walletTx! });
+      setDone({
+        message: t(
+          `Listo: «${finished.name}» ya puede pagar su parte de un acuerdo.`,
+          `Done: “${finished.name}” can now pay its share of an agreement.`,
+        ),
+        txHash: finished.walletTx!,
+      });
     });
   };
 
@@ -114,7 +123,13 @@ export function TreasuriesPage({
     if (context === null) return;
     void go({ mode: "row", key: ownTreasuryKey(record) }, async (onProgress) => {
       const finished = await finishTreasury(context, record, 0n, ownTreasuryStore(network), onProgress);
-      setDone({ message: `«${finished.name}» ya tiene su wallet. Depositale fondos para reservar.`, txHash: finished.walletTx! });
+      setDone({
+        message: t(
+          `«${finished.name}» ya tiene su wallet. Depositale fondos para reservar.`,
+          `“${finished.name}” has its wallet now. Deposit funds into it to reserve.`,
+        ),
+        txHash: finished.walletTx!,
+      });
     });
   };
 
@@ -123,7 +138,10 @@ export function TreasuriesPage({
     if (context === null) return;
     void go({ mode: "row", key: ownTreasuryKey(record) }, async (onProgress) => {
       const txHash = await fundTreasury(context, record, lovelace, onProgress);
-      setDone({ message: `Depositaste ${formatAda(lovelace)} en «${record.name}».`, txHash });
+      setDone({
+        message: t(`Depositaste ${formatAda(lovelace)} en «${record.name}».`, `You deposited ${formatAda(lovelace)} into “${record.name}”.`),
+        txHash,
+      });
     });
   };
 
@@ -135,19 +153,19 @@ export function TreasuriesPage({
   return (
     <section className="panel treasuries" aria-labelledby="treasuries-title">
       <button type="button" className="button" onClick={onBack}>
-        ← Acuerdos
+        ← {t("Acuerdos", "Agreements")}
       </button>
-      <h1 id="treasuries-title">Tus tesorerías</h1>
+      <h1 id="treasuries-title">{t("Tus tesorerías", "Your treasuries")}</h1>
       <p className="setup-lead">
-        Para reservar una parte, tu wallet tiene que ser miembro de la tesorería que paga. Las de la demo son del
-        equipo: acá creás las tuyas y recorrés un acuerdo completo. Cada una es una Smart Wallet de
-        ContractsLibrary con tu wallet como único miembro (1 de 1). Se crea con dos firmas y un depósito, y queda
-        recordada en este navegador.
+        {t(
+          "Para reservar una parte, tu wallet tiene que ser miembro de la tesorería que paga. Las de la demo son del equipo: acá creás las tuyas y recorrés un acuerdo completo. Cada una es una Smart Wallet de ContractsLibrary con tu wallet como único miembro (1 de 1). Se crea con dos firmas y un depósito, y queda recordada en este navegador.",
+          "To reserve a share, your wallet has to be a member of the treasury that pays. The demo's belong to the team: here you create your own and run a whole agreement. Each one is a ContractsLibrary Smart Wallet with your wallet as its only member (1 of 1). It takes two signatures and a deposit to create, and this browser remembers it.",
+        )}
       </p>
 
       {connected === null && (
         <p className="notice notice-warn" role="status">
-          Conectá tu wallet para crear una tesorería o depositar en una.
+          {t("Conectá tu wallet para crear una tesorería o depositar en una.", "Connect your wallet to create a treasury or deposit into one.")}
         </p>
       )}
 
@@ -155,7 +173,7 @@ export function TreasuriesPage({
         <p className="notice notice-ok" role="status">
           {done.message}{" "}
           <a href={explorerTxUrl(network, done.txHash)} target="_blank" rel="noreferrer">
-            Ver la transacción
+            {t("Ver la transacción", "See the transaction")}
           </a>
         </p>
       )}
@@ -166,9 +184,9 @@ export function TreasuriesPage({
       )}
 
       <form className="treasury-create" onSubmit={create} noValidate>
-        <h2>Nueva tesorería</h2>
+        <h2>{t("Nueva tesorería", "New treasury")}</h2>
         <div className="create-row">
-          <Field label="Nombre" error={showErrors ? (nameProblem ?? undefined) : undefined}>
+          <Field label={t("Nombre", "Name")} error={showErrors ? (nameProblem ?? undefined) : undefined}>
             {(id, describedBy) => (
               <input
                 id={id}
@@ -183,12 +201,15 @@ export function TreasuriesPage({
             )}
           </Field>
           <Field
-            label="Primer depósito (ADA)"
+            label={t("Primer depósito (ADA)", "First deposit (ADA)")}
             error={showErrors ? (amountProblem ?? undefined) : undefined}
             hint={
               connected === null
-                ? "Sale de tu wallet."
-                : `Sale de tu wallet, que tiene ${formatAda(connected.account.lovelace)}.`
+                ? t("Sale de tu wallet.", "It comes from your wallet.")
+                : t(
+                    `Sale de tu wallet, que tiene ${formatAda(connected.account.lovelace)}.`,
+                    `It comes from your wallet, which has ${formatAda(connected.account.lovelace)}.`,
+                  )
             }
           >
             {(id, describedBy) => (
@@ -207,15 +228,15 @@ export function TreasuriesPage({
         {creating && progress !== null && <StepList progress={progress} />}
         <div className="create-actions">
           <button type="submit" className="button button-primary" disabled={busy || connected === null}>
-            {creating ? "Creando…" : "Crear tesorería"}
+            {creating ? t("Creando…", "Creating…") : t("Crear tesorería", "Create treasury")}
           </button>
         </div>
         <p className="cell-note">
-          ¿Sin tADA? Pedilos en el{" "}
+          {t("¿Sin tADA? Pedilos en el", "No tADA? Ask for some at the")}{" "}
           <a href={FAUCET_URL} target="_blank" rel="noreferrer">
-            faucet de Cardano
+            {t("faucet de Cardano", "Cardano faucet")}
           </a>{" "}
-          (red {network}).
+          ({t("red", "network")} {network}).
         </p>
       </form>
 
@@ -223,11 +244,11 @@ export function TreasuriesPage({
         <table className="treasury-table">
           <thead>
             <tr>
-              <th scope="col">Tesorería</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Saldo</th>
+              <th scope="col">{t("Tesorería", "Treasury")}</th>
+              <th scope="col">{t("Estado", "State")}</th>
+              <th scope="col">{t("Saldo", "Balance")}</th>
               <th scope="col">
-                <span className="visually-hidden">Acción</span>
+                <span className="visually-hidden">{t("Acción", "Action")}</span>
               </th>
             </tr>
           </thead>
@@ -253,14 +274,15 @@ export function TreasuriesPage({
 }
 
 function StepList({ progress }: { progress: TreasuryProgress }) {
-  const current = STEPS.findIndex((s) => s.step === progress.step);
+  const all = steps();
+  const current = all.findIndex((s) => s.step === progress.step);
   return (
     <ol className="treasury-steps" aria-live="polite">
-      {STEPS.map((s, i) => (
+      {all.map((s, i) => (
         <li key={s.step} className={i < current ? "step-done" : i === current ? "step-current" : ""}>
           {s.title}
           {i < current && " ✓"}
-          {i === current && <span className="cell-note"> {PHASES[progress.phase]}</span>}
+          {i === current && <span className="cell-note"> {phases()[progress.phase]}</span>}
         </li>
       ))}
     </ol>
@@ -270,15 +292,15 @@ function StepList({ progress }: { progress: TreasuryProgress }) {
 function stateLabel(state: OwnTreasuryState): string {
   switch (state.kind) {
     case "loading":
-      return "Leyendo…";
+      return t("Leyendo…", "Reading…");
     case "settings-pending":
-      return "Esperando que la red confirme sus reglas";
+      return t("Esperando que la red confirme sus reglas", "Waiting for the network to confirm its rules");
     case "needs-wallet":
-      return "Falta crear su wallet";
+      return t("Falta crear su wallet", "Its wallet is still to be created");
     case "wallet-pending":
-      return "Esperando que la red confirme su wallet";
+      return t("Esperando que la red confirme su wallet", "Waiting for the network to confirm its wallet");
     case "ready":
-      return "Lista para reservar";
+      return t("Lista para reservar", "Ready to reserve");
   }
 }
 
@@ -311,13 +333,13 @@ function TreasuryRow({
     <tr>
       <th scope="row">{record.name}</th>
       <td>
-        {running !== null ? `${PHASES[running.phase]}` : stateLabel(state)}
+        {running !== null ? phases()[running.phase] : stateLabel(state)}
       </td>
       <td>{state.kind === "ready" ? formatAda(state.lovelace) : "—"}</td>
       <td>
         {state.kind === "needs-wallet" && (
           <button type="button" className="button" disabled={busy || !canSign} onClick={onResume}>
-            Continuar
+            {t("Continuar", "Continue")}
           </button>
         )}
         {state.kind === "ready" && (
@@ -335,7 +357,7 @@ function TreasuryRow({
             }}
           >
             <label htmlFor={id} className="visually-hidden">
-              ADA a depositar en {record.name}
+              {t(`ADA a depositar en ${record.name}`, `ADA to deposit into ${record.name}`)}
             </label>
             <input
               id={id}
@@ -348,7 +370,7 @@ function TreasuryRow({
               onChange={(e) => setAmountText(e.target.value)}
             />
             <button type="submit" className="button" disabled={busy || !canSign}>
-              Depositar
+              {t("Depositar", "Deposit")}
             </button>
             {tried && problem !== null && <span className="field-error">{problem}</span>}
           </form>

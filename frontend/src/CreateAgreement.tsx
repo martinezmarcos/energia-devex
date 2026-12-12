@@ -23,6 +23,7 @@ import { hashInvoice, latestPick } from "./invoice";
 import { partyLetter } from "./protocol/agreements";
 import { type CofiParams, currencyUnit, MAX_PARTIES, MIN_PARTIES } from "./protocol/cofi";
 import { formatAda, type WalletState } from "./wallet";
+import { numberFormat, t } from "./i18n";
 
 /** Below this, opening an agreement (min-UTxO locked + network fee) will likely not fit. */
 const LOW_BALANCE = 5_000_000n;
@@ -140,29 +141,42 @@ export function CreateAgreement({
   return (
     <section className="panel create" aria-labelledby="create-title">
       <div className="agreements-head">
-        <h1 id="create-title">Nuevo acuerdo</h1>
+        <h1 id="create-title">{t("Nuevo acuerdo", "New agreement")}</h1>
         <button type="button" className="button" onClick={onCancel} disabled={busy}>
-          Volver a la lista
+          {t("Volver a la lista", "Back to the list")}
         </button>
       </div>
       <p className="create-lead">
-        Las tesorerías reservan su parte hasta el vencimiento. Si todas reservan, el proveedor cobra la factura
-        completa; si no, cada una recupera lo suyo.
+        {t(
+          "Las tesorerías reservan su parte hasta el vencimiento. Si todas reservan, el proveedor cobra la factura completa; si no, cada una recupera lo suyo.",
+          "The treasuries reserve their share until the deadline. If all of them reserve, the supplier is paid the whole invoice; if not, each one gets its share back.",
+        )}
       </p>
 
       {connected === null && (
-        <p className="notice notice-warn">Conectá tu wallet para crear el acuerdo: paga la comisión de la red y firma.</p>
+        <p className="notice notice-warn">
+          {t(
+            "Conectá tu wallet para crear el acuerdo: paga la comisión de la red y firma.",
+            "Connect your wallet to create the agreement: it pays the network fee and signs.",
+          )}
+        </p>
       )}
       {connected !== null && connected.account.lovelace < LOW_BALANCE && (
         <p className="notice notice-warn">
-          Tu wallet tiene {formatAda(connected.account.lovelace)}. Abrir un acuerdo bloquea unos 2 ADA hasta que se
-          liquida o se devuelve, más la comisión de la red: puede no alcanzar.
+          {t(
+            `Tu wallet tiene ${formatAda(connected.account.lovelace)}. Abrir un acuerdo bloquea unos 2 ADA hasta que se liquida o se devuelve, más la comisión de la red: puede no alcanzar.`,
+            `Your wallet has ${formatAda(connected.account.lovelace)}. Opening an agreement locks about 2 ADA until it is settled or refunded, plus the network fee: it may not be enough.`,
+          )}
         </p>
       )}
 
       <form className="create-form" onSubmit={submit} noValidate>
         <fieldset disabled={busy}>
-          <Field label="Dirección del proveedor" error={errors.supplier} hint="Recibe el total de la factura al liquidar.">
+          <Field
+            label={t("Dirección del proveedor", "Supplier's address")}
+            error={errors.supplier}
+            hint={t("Recibe el total de la factura al liquidar.", "Receives the invoice total on settlement.")}
+          >
             {(id, describedBy) => (
               <input
                 id={id}
@@ -178,7 +192,7 @@ export function CreateAgreement({
           </Field>
 
           <div className="create-row">
-            <Field label="Moneda" error={errors.currency}>
+            <Field label={t("Moneda", "Currency")} error={errors.currency}>
               {(id, describedBy) => (
                 <select
                   id={id}
@@ -196,9 +210,12 @@ export function CreateAgreement({
               )}
             </Field>
             <Field
-              label="Vencimiento"
+              label={t("Vencimiento", "Deadline")}
               error={errors.deadline}
-              hint={`Hasta ${Math.floor(params.maxDuration / 86_400_000)} días desde hoy.`}
+              hint={t(
+                `Hasta ${Math.floor(params.maxDuration / 86_400_000)} días desde hoy.`,
+                `Up to ${Math.floor(params.maxDuration / 86_400_000)} days from today.`,
+              )}
             >
               {(id, describedBy) => (
                 <input
@@ -214,9 +231,12 @@ export function CreateAgreement({
           </div>
 
           <Field
-            label="Factura (PDF)"
+            label={t("Factura (PDF)", "Invoice (PDF)")}
             error={invoiceError ?? errors.invoice}
-            hint="Se calcula su huella SHA-256 en este navegador. El archivo no se sube a ningún lado."
+            hint={t(
+              "Se calcula su huella SHA-256 en este navegador. El archivo no se sube a ningún lado.",
+              "Its SHA-256 fingerprint is computed in this browser. The file is not uploaded anywhere.",
+            )}
           >
             {(id, describedBy) => (
               <input
@@ -231,13 +251,13 @@ export function CreateAgreement({
           </Field>
           {draft.invoice !== null && (
             <p className="invoice-hash">
-              <span>SHA-256 de {draft.invoice.name}</span>
+              <span>{t(`SHA-256 de ${draft.invoice.name}`, `SHA-256 of ${draft.invoice.name}`)}</span>
               <code>{draft.invoice.sha256}</code>
             </p>
           )}
 
           <fieldset className="parties">
-            <legend>Tesorerías que cofinancian</legend>
+            <legend>{t("Tesorerías que cofinancian", "Co-financing treasuries")}</legend>
             {errors.parties !== undefined && <p className="field-error">{errors.parties}</p>}
             {draft.parties.map((party, i) => (
               <PartyRow
@@ -259,7 +279,7 @@ export function CreateAgreement({
                 className="button"
                 onClick={() => update({ parties: [...draft.parties, emptyParty()] })}
               >
-                Agregar tesorería
+                {t("Agregar tesorería", "Add treasury")}
               </button>
             )}
           </fieldset>
@@ -274,16 +294,17 @@ export function CreateAgreement({
         )}
         {showErrors && !result.ok && step.kind !== "failed" && (
           <p className="notice notice-error" role="alert">
-            Revisá los campos marcados.
+            {t("Revisá los campos marcados.", "Check the marked fields.")}
           </p>
         )}
 
         <div className="create-actions">
           <button type="submit" className="button button-primary" disabled={busy || connected === null}>
-            {step.kind === "building" && "Preparando la transacción…"}
-            {step.kind === "signing" && `Firmá en ${connected?.wallet.name ?? "tu wallet"}…`}
-            {step.kind === "sending" && "Enviando…"}
-            {(step.kind === "editing" || step.kind === "failed") && "Firmar y crear el acuerdo"}
+            {step.kind === "building" && t("Preparando la transacción…", "Preparing the transaction…")}
+            {step.kind === "signing" &&
+              t(`Firmá en ${connected?.wallet.name ?? "tu wallet"}…`, `Sign in ${connected?.wallet.name ?? "your wallet"}…`)}
+            {step.kind === "sending" && t("Enviando…", "Sending…")}
+            {(step.kind === "editing" || step.kind === "failed") && t("Firmar y crear el acuerdo", "Sign and create the agreement")}
           </button>
         </div>
       </form>
@@ -320,15 +341,17 @@ function PartyRow({
         <span className={`party-letter party-${index % 5}`} aria-hidden="true">
           {letter}
         </span>
-        <h3>Parte {letter}</h3>
+        <h3>
+          {t("Parte", "Party")} {letter}
+        </h3>
         {canRemove && (
           <button type="button" className="link-button" onClick={onRemove}>
-            Quitar
+            {t("Quitar", "Remove")}
           </button>
         )}
       </div>
       <div className="create-row">
-        <Field label={`Tesorería ${letter}`} error={error("wallet")}>
+        <Field label={`${t("Tesorería", "Treasury")} ${letter}`} error={error("wallet")}>
           {(id, describedBy) => (
             <select
               id={id}
@@ -337,16 +360,16 @@ function PartyRow({
               value={party.treasury}
               onChange={(e) => onTreasury(e.target.value)}
             >
-              {treasuries.map((t) => (
-                <option key={t.role} value={t.role}>
-                  {treasuryLabel(t)}
+              {treasuries.map((treasury) => (
+                <option key={treasury.role} value={treasury.role}>
+                  {treasuryLabel(treasury)}
                 </option>
               ))}
-              <option value={OTHER_WALLET}>Otra Smart Wallet…</option>
+              <option value={OTHER_WALLET}>{t("Otra Smart Wallet…", "Another Smart Wallet…")}</option>
             </select>
           )}
         </Field>
-        <Field label={`Monto ${letter}${info ? ` (${info.label})` : ""}`} error={error("amount")}>
+        <Field label={`${t("Monto", "Amount")} ${letter}${info ? ` (${info.label})` : ""}`} error={error("amount")}>
           {(id, describedBy) => (
             <input
               id={id}
@@ -363,7 +386,10 @@ function PartyRow({
       </div>
       {party.treasury === OTHER_WALLET && (
         <div className="create-row">
-          <Field label={`Policy de la wallet ${letter}`} hint="56 caracteres hex: el hash del script.">
+          <Field
+            label={t(`Policy de la wallet ${letter}`, `Wallet ${letter} policy`)}
+            hint={t("56 caracteres hex: el hash del script.", "56 hex characters: the script hash.")}
+          >
             {(id, describedBy) => (
               <input
                 id={id}
@@ -376,7 +402,7 @@ function PartyRow({
               />
             )}
           </Field>
-          <Field label={`NFT de la wallet ${letter}`} hint="Nombre del NFT en hex.">
+          <Field label={t(`NFT de la wallet ${letter}`, `Wallet ${letter} NFT`)} hint={t("Nombre del NFT en hex.", "The NFT's name in hex.")}>
             {(id, describedBy) => (
               <input
                 id={id}
@@ -392,9 +418,12 @@ function PartyRow({
         </div>
       )}
       <Field
-        label={`Devolución ${letter}`}
+        label={`${t("Devolución", "Refund")} ${letter}`}
         error={error("refundTo")}
-        hint="Dirección que recupera la reserva si el acuerdo vence sin completarse."
+        hint={t(
+          "Dirección que recupera la reserva si el acuerdo vence sin completarse.",
+          "The address that gets the reserve back if the agreement expires incomplete.",
+        )}
       >
         {(id, describedBy) => (
           <input
@@ -414,7 +443,7 @@ function PartyRow({
 }
 
 const formatBps = (bps: number) =>
-  `${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(bps / 100)} %`;
+  `${numberFormat({ maximumFractionDigits: 2 }).format(bps / 100)} %`;
 
 function PreviewTable({
   preview,
@@ -427,28 +456,37 @@ function PreviewTable({
 }) {
   return (
     <section className="preview" aria-labelledby="preview-title" aria-live="polite">
-      <h2 id="preview-title">Antes de firmar</h2>
+      <h2 id="preview-title">{t("Antes de firmar", "Before signing")}</h2>
       {preview === null ? (
-        <p className="preview-empty">Completá los montos para ver la comisión y cuánto deposita cada parte.</p>
+        <p className="preview-empty">
+          {t(
+            "Completá los montos para ver la comisión y cuánto deposita cada parte.",
+            "Fill in the amounts to see the fee and how much each party deposits.",
+          )}
+        </p>
       ) : (
         <>
           <p className="preview-fee">
-            Comisión del protocolo: {formatBps(preview.feeBps)} del total, mínimo {formatAmount(preview.feeMin, preview.info)}
+            {t(
+              `Comisión del protocolo: ${formatBps(preview.feeBps)} del total, mínimo ${formatAmount(preview.feeMin, preview.info)}`,
+              `Protocol fee: ${formatBps(preview.feeBps)} of the total, at least ${formatAmount(preview.feeMin, preview.info)}`,
+            )}
             {" = "}
-            <strong>{formatAmount(preview.fee, preview.info)}</strong>, repartida según el monto de cada parte.
+            <strong>{formatAmount(preview.fee, preview.info)}</strong>
+            {t(", repartida según el monto de cada parte.", ", split by each party's amount.")}
           </p>
           <table className="preview-table">
             <thead>
               <tr>
-                <th scope="col">Parte</th>
-                <th scope="col">Monto</th>
-                <th scope="col">Comisión</th>
-                <th scope="col">Deposita</th>
+                <th scope="col">{t("Parte", "Party")}</th>
+                <th scope="col">{t("Monto", "Amount")}</th>
+                <th scope="col">{t("Comisión", "Fee")}</th>
+                <th scope="col">{t("Deposita", "Deposits")}</th>
               </tr>
             </thead>
             <tbody>
               {preview.parties.map((p, i) => {
-                const chosen = treasuries.find((t) => t.role === draft.parties[i]?.treasury);
+                const chosen = treasuries.find((treasury) => treasury.role === draft.parties[i]?.treasury);
                 const name = chosen === undefined ? "Smart Wallet" : treasuryLabel(chosen);
                 return (
                   <tr key={i}>
@@ -475,7 +513,12 @@ function PreviewTable({
               </tr>
             </tfoot>
           </table>
-          <p className="preview-note">El proveedor cobra {formatAmount(preview.total, preview.info)} al liquidar.</p>
+          <p className="preview-note">
+            {t(
+              `El proveedor cobra ${formatAmount(preview.total, preview.info)} al liquidar.`,
+              `The supplier is paid ${formatAmount(preview.total, preview.info)} on settlement.`,
+            )}
+          </p>
         </>
       )}
     </section>

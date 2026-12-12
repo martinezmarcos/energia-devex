@@ -1,4 +1,5 @@
 import { deserializeDatum, type IFetcher } from "@meshsdk/core";
+import { t } from "./i18n";
 
 // The organizations of the demo and who may sign for them. Each one pays from
 // its treasury, a ContractsLibrary Smart Wallet whose M-of-N rule
@@ -43,7 +44,7 @@ export function readOrganizations(deployment: unknown): Organization[] {
     if (entry === undefined) return [];
     const { policyId = "", nftName = "", settings } = entry;
     const field = (ok: boolean, name: string) => {
-      if (!ok) throw new Error(`El despliegue tiene un error en wallets.${role}.${name}.`);
+      if (!ok) throw new Error(t(`El despliegue tiene un error en wallets.${role}.${name}.`, `The deployment has an error in wallets.${role}.${name}.`));
     };
     field(POLICY_ID.test(policyId), "policyId");
     field(ASSET_NAME.test(nftName), "nftName");
@@ -64,7 +65,7 @@ export function decodeTreasuryRule(datumCbor: string): TreasuryRule {
   const [members, threshold] = deserializeDatum<PlutusJson>(datumCbor).fields?.[0]?.fields ?? [];
   const keys = members?.list?.map((m) => m.bytes);
   if (keys === undefined || keys.some((k) => k === undefined) || threshold?.int === undefined) {
-    throw new Error("El Settings de la tesorería no contiene un WalletConfig");
+    throw new Error(t("El Settings de la tesorería no contiene un WalletConfig", "The treasury's Settings holds no WalletConfig"));
   }
   return { members: keys as string[], threshold: Number(threshold.int) };
 }
