@@ -35,6 +35,8 @@ export type WalletAccount = {
   /** Bech32, where the wallet wants its change. */
   address: string;
   lovelace: bigint;
+  /** Bech32: the change address and those it has used. */
+  addresses: string[];
   /** Payment key hashes of the wallet's addresses, hex. */
   keyHashes: string[];
   /** Transactions that created some of its UTxOs: which chain knows them tells the testnet. */
@@ -74,6 +76,7 @@ export async function readAccount(api: WalletApi): Promise<WalletAccount | null>
   return {
     address,
     lovelace: BigInt(lovelace),
+    addresses: [...new Set([address, ...used])],
     keyHashes: [...new Set(keyHashes)].filter((hash) => hash !== ""),
     fundingTxs: [...new Set(utxos.map((u) => u.input.txHash))].slice(0, FUNDING_TXS),
   };

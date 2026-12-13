@@ -30,7 +30,7 @@ import { RolePanel } from "./RolePanel";
 import { hashOf } from "./routes";
 import { t, numberFormat } from "./i18n";
 import { LangMenu } from "./LangMenu";
-import { useWallet } from "./useWallet";
+import { useChainBalance, useWallet } from "./useWallet";
 import type { InstalledWallet } from "./wallet";
 import { WalletMenu } from "./WalletMenu";
 
@@ -75,7 +75,7 @@ const problemText = (problem: string) =>
 
 export function App() {
   const network = config.ok ? config.config.network : config.network;
-  const wallet = useWallet();
+  const wallet = useChainBalance(useWallet(), provider);
   const rolePanel =
     config.ok && provider !== null && wallet.kind === "connected" ? (
       <RolePanel

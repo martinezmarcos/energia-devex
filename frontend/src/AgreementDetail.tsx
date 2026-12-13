@@ -43,6 +43,8 @@ import type { Treasury } from "./useWallet";
 import type { WalletState } from "./wallet";
 import { dateFormat, t } from "./i18n";
 import { InvoiceCheck } from "./InvoiceCheck";
+import { dropSent, loadSent, saveSent, SENT_WAIT_MS, type SentAction } from "./sentActions";
+import { SigningHint } from "./WalletHint";
 import { downloadCsv, receiptCsv, receiptFileName } from "./reconcile";
 
 export const formatDate = { format: (time: number) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(time) };
@@ -61,17 +63,14 @@ const bech32 = (address: AgreementDatum["supplier"]): string => {
   }
 };
 
-/** A transaction this screen sent, until the list shows its effect. */
-type Sent = { action: ScreenAction; txHash: string };
-
 type Busy = { action: ScreenAction; phase: Phase };
 
 const sameAction = (a: ScreenAction, b: ScreenAction) =>
   a.kind === b.kind && (a.kind !== "deposit" || (b.kind === "deposit" && a.partyIx === b.partyIx));
 
 /** Whether the live agreement already shows a sent transaction's effect. */
-function landed(sent: Sent, live: Agreement | undefined): boolean {
-  if (sent.action.kind === "deposit") return live === undefined || live.datum.parties[sent.action.partyIx]?.deposited === true;
+function landed(sent: SentAction, live: Agreement | undefined): boolean {
+  if (sent.kind === "deposit") return live === undefined || live.datum.parties[sent.partyIx!]?.deposited === true;
   return live === undefined;
 }
 
@@ -104,19 +103,38 @@ export function AgreementDetail({
   const history = useAgreementHistory(historySource, policyId, agreementId, wanted);
 
   const [busy, setBusy] = useState<Busy | null>(null);
-  const [sent, setSent] = useState<Sent | null>(null);
+  const storage = useMemo(browserStorage, []);
+  const [sent, setSent] = useState<SentAction | null>(() => loadSent(storage, agreementId, Date.now()));
   const [problem, setProblem] = useState<{ message: string; contention: boolean } | null>(null);
 
   // A sent transaction is confirmed once the list shows its effect.
   const confirming = sent !== null && list.kind === "ok" && !landed(sent, live) ? sent : null;
   useEffect(() => {
-    if (sent === null || confirming !== null) return;
+    if (sent === null || confirming !== null || list.kind !== "ok") return;
     setSent(null);
-  }, [sent, confirming]);
+    dropSent(storage, agreementId);
+  }, [sent, confirming, list.kind, storage, agreementId]);
+  // Never confirmed: say so, and let it be tried again.
+  const lost = confirming !== null && now - confirming.at >= SENT_WAIT_MS;
+  useEffect(() => {
+    if (!lost) return;
+    setSent(null);
+    dropSent(storage, agreementId);
+    setProblem({
+      contention: true,
+      message: t({
+        es: "La red no confirmó la última transacción, y ya venció. No se gastó nada: probá de nuevo.",
+        en: "The network did not confirm the last transaction, and it has expired. Nothing was spent: try again.",
+        pt: "A rede não confirmou a última transação, e ela já venceu. Nada foi gasto: tente de novo.",
+        fr: "Le réseau n'a pas confirmé la dernière transaction, et elle a expiré. Rien n'a été dépensé : réessayez.",
+        it: "La rete non ha confermato l'ultima transazione, che ormai è scaduta. Non è stato speso nulla: riprova.",
+      }),
+    });
+  }, [lost, storage, agreementId]);
   // Ask the list again a little after sending: the provider shows a new block within seconds.
   useEffect(() => {
     if (sent === null) return;
-    const timers = [8_000, 20_000].map((ms) => setTimeout(onChanged, ms));
+    const timers = [8_000, 20_000, 40_000, 70_000].map((ms) => setTimeout(onChanged, ms));
     return () => timers.forEach(clearTimeout);
   }, [sent, onChanged]);
 
@@ -131,7 +149,14 @@ export function AgreementDetail({
       const txHash = await runAction({ ...actionContext, api: connected.api }, agreementId, action, (phase) =>
         setBusy({ action, phase }),
       );
-      setSent({ action, txHash });
+      const record: SentAction = {
+        kind: action.kind,
+        ...(action.kind === "deposit" && { partyIx: action.partyIx }),
+        txHash,
+        at: Date.now(),
+      };
+      saveSent(storage, agreementId, record);
+      setSent(record);
       onChanged();
     } catch (error) {
       const contention = isContention(error);
@@ -357,32 +382,6 @@ export function AgreementDetail({
         </div>
       </div>
 
-      {confirming !== null && (
-        <p className="notice notice-ok" role="status">
-          {t({
-            es: "Transacción enviada. Confirmando en la red (suele tardar menos de un minuto):",
-            en: "Transaction sent. Confirming on the network (usually under a minute):",
-            pt: "Transação enviada. Confirmando na rede (costuma levar menos de um minuto):",
-            fr: "Transaction envoyée. Confirmation sur le réseau en cours (moins d'une minute en général) :",
-            it: "Transazione inviata. Conferma sulla rete in corso (di solito meno di un minuto):",
-          })}{" "}
-          <a href={explorerTxUrl(actionContext.network, confirming.txHash)} target="_blank" rel="noreferrer">
-            {t({
-              es: "ver en el explorador",
-              en: "see it in the explorer",
-              pt: "ver no explorador",
-              fr: "la voir dans l'explorateur",
-              it: "vedila nell'explorer",
-            })}
-          </a>
-          .
-        </p>
-      )}
-      {problem !== null && (
-        <p className={`notice ${problem.contention ? "notice-warn" : "notice-error"}`} role="alert">
-          {problem.message}
-        </p>
-      )}
       {connected === null && !closed && (
         <p className="notice notice-warn">
           {t({
@@ -443,7 +442,8 @@ export function AgreementDetail({
               key={party.index}
               party={party}
               info={info}
-              live={live !== undefined && confirming === null}
+              live={live !== undefined}
+              outcome={receipt !== null && receipt.verified ? receipt.kind : null}
               access={accessOf(party)}
               busy={busy}
               onReserve={(signer) =>
@@ -489,6 +489,35 @@ export function AgreementDetail({
           </tr>
         </tbody>
       </table>
+
+      {/* Below the table and above the actions: next to the button that was pressed. */}
+      {busy?.phase === "signing" && connected !== null && <SigningHint walletName={connected.wallet.name} />}
+      {confirming !== null && (
+        <p className="notice notice-ok" role="status">
+          {t({
+            es: "Transacción enviada. Confirmando en la red (suele tardar menos de un minuto):",
+            en: "Transaction sent. Confirming on the network (usually under a minute):",
+            pt: "Transação enviada. Confirmando na rede (costuma levar menos de um minuto):",
+            fr: "Transaction envoyée. Confirmation sur le réseau en cours (moins d'une minute en général) :",
+            it: "Transazione inviata. Conferma sulla rete in corso (di solito meno di un minuto):",
+          })}{" "}
+          <a href={explorerTxUrl(actionContext.network, confirming.txHash)} target="_blank" rel="noreferrer">
+            {t({
+              es: "ver en el explorador",
+              en: "see it in the explorer",
+              pt: "ver no explorador",
+              fr: "la voir dans l'explorateur",
+              it: "vedila nell'explorer",
+            })}
+          </a>
+          .
+        </p>
+      )}
+      {problem !== null && (
+        <p className={`notice ${problem.contention ? "notice-warn" : "notice-error"}`} role="alert">
+          {problem.message}
+        </p>
+      )}
 
       {connected !== null &&
         live !== undefined &&
@@ -690,6 +719,7 @@ function PartyRowView({
   party,
   info,
   live,
+  outcome,
   access,
   busy,
   onReserve,
@@ -697,6 +727,8 @@ function PartyRowView({
   party: PartyView;
   info: CurrencyInfo;
   live: boolean;
+  /** How the agreement ended, once its payments are verified. */
+  outcome: Receipt["kind"] | null;
   /** Null when the party cannot reserve now. */
   access: ReserveAccess | null;
   busy: Busy | null;
@@ -705,10 +737,12 @@ function PartyRowView({
   return (
     <tr>
       <th scope="row">
-        <span className={`party-letter party-${party.index % 5}`} aria-hidden="true">
-          {party.letter}
-        </span>{" "}
-        {party.name}
+        <span className="party-name">
+          <span className={`party-letter party-${party.index % 5}`} aria-hidden="true">
+            {party.letter}
+          </span>
+          {party.name}
+        </span>
       </th>
       <td>
         {formatAmount(party.deposit, info)}
@@ -725,7 +759,19 @@ function PartyRowView({
       <td>
         <strong>{formatAmount(party.deposited ? party.deposit : 0n, info)}</strong>
         <span className="cell-note">
-          {party.deposited ? t({
+          {party.deposited && outcome === "paid" ? t({
+            es: "pagado",
+            en: "paid",
+            pt: "pago",
+            fr: "payé",
+            it: "pagato",
+          }) : party.deposited && outcome !== null ? t({
+            es: "devuelto",
+            en: "refunded",
+            pt: "devolvido",
+            fr: "remboursé",
+            it: "rimborsato",
+          }) : party.deposited ? t({
             es: "reservado",
             en: "reserved",
             pt: "reservado",
@@ -1292,7 +1338,7 @@ function ReceiptView({
           it: "transazione",
         })}{" "}
         <a href={explorerTxUrl(network, receipt.txHash)} target="_blank" rel="noreferrer">
-          <code>{receipt.txHash}</code>
+          <code className="receipt-tx">{receipt.txHash}</code>
         </a>
       </p>
       {receipt.lines.length > 0 && <table className="preview-table">

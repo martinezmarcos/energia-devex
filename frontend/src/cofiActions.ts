@@ -4,6 +4,7 @@ import { type ChainProvider, fetchChainTip } from "./chain";
 import type { Network, ProviderSettings } from "./config";
 import type { CofiDeployment, DemoTreasury } from "./deployment";
 import { MULTISIG_TTL_MS, type SignedRequest, signDepositRequest } from "./multisigDeposit";
+import { freshPayer } from "./freshPayer";
 import { appBlueprint } from "./protocol/app-blueprint";
 import { CofiContract } from "./protocol/cofi";
 import { OrgWallet } from "./protocol/wallets";
@@ -22,7 +23,11 @@ export type ActionContext = {
   api: WalletApi;
 };
 
-/** The cofi contract of the deployment, paid by the connected wallet. */
+/**
+ * The cofi contract of the deployment, paid by the connected wallet. It waits
+ * for the wallet to catch up with the chain if it has to, so read `chainNow`
+ * after it: a transaction is valid for minutes from then.
+ */
 export async function cofiContract(ctx: ActionContext, ttlMs?: number): Promise<CofiContract> {
   const ref = ctx.deployment.referenceScript;
   let referenceScript: UTxO | undefined;
@@ -31,10 +36,12 @@ export async function cofiContract(ctx: ActionContext, ttlMs?: number): Promise<
       (u) => u.input.outputIndex === ref.outputIndex,
     );
   }
+  const payer = freshPayer(ctx.api, ctx.provider);
+  await payer.getUtxos();
   return new CofiContract({
     provider: ctx.provider,
     network: ctx.network,
-    wallet: ctx.api,
+    wallet: payer,
     settings: ctx.deployment.settings,
     blueprint: appBlueprint,
     referenceScript,
@@ -118,7 +125,8 @@ export async function prepareMultisigDeposit(
 ): Promise<SignedRequest> {
   onPhase("building");
   const wallet = treasuryWallet(ctx, deposit.treasury);
-  const [contract, now] = await Promise.all([cofiContract(ctx, MULTISIG_TTL_MS), chainNow(ctx)]);
+  const contract = await cofiContract(ctx, MULTISIG_TTL_MS);
+  const now = await chainNow(ctx);
   return signDepositRequest(
     { contract, wallet, api: ctx.api, network: ctx.network, now },
     agreementId,
