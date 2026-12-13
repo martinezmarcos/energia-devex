@@ -4,6 +4,10 @@
  * the browser cannot call it directly. Same behaviour: forward the request,
  * and drop the empty `Authorization: Bearer` Mesh sends without a token,
  * which Koios refuses.
+ *
+ * A kept connection that Koios already closed fails with "Network connection
+ * lost": a read is then asked once more. `submittx` is not, since the first
+ * try may have arrived, and the second would be refused as already spent.
  */
 export const config = { runtime: "edge" };
 
@@ -27,10 +31,11 @@ export default async function handler(request: Request): Promise<Response> {
   if (auth !== null && !/^Bearer\s*(undefined)?$/i.test(auth.trim())) headers.set("authorization", auth);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const answer = await fetch(`${upstream}/${path}${url.search}`, {
-    method: request.method,
-    headers,
-    body: hasBody ? await request.arrayBuffer() : undefined,
+  const body = hasBody ? await request.arrayBuffer() : undefined;
+  const ask = () => fetch(`${upstream}/${path}${url.search}`, { method: request.method, headers, body });
+  const answer = await ask().catch((error: unknown) => {
+    if (/^submittx\/*$/i.test(path)) throw error;
+    return ask();
   });
 
   // The body arrives decoded: its original encoding and length no longer apply.
