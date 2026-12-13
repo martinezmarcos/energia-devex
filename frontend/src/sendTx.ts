@@ -1,5 +1,7 @@
 import type { BuiltTx, ISubmitter } from "@meshsdk/core";
 
+import { markSpent } from "./freshPayer";
+
 // Sending a built transaction with the connected wallet: the last part of every
 // action the screens take. Apart from ./cofiActions.ts so that the treasury
 // steps (./treasuryActions.ts) use it without the cofi blueprint.
@@ -13,6 +15,7 @@ export async function signAndSend(built: BuiltTx, onPhase: (phase: Phase) => voi
   await built.sign();
   onPhase("sending");
   await built.submit();
+  markSpent(built.inputs);
   return built.txHash;
 }
 

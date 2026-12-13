@@ -5,6 +5,7 @@ import type { ChainProvider } from "./chain";
 import { describeTxError, explorerTxUrl } from "./cofiChain";
 import type { Network } from "./config";
 import { Field } from "./Field";
+import { freshPayer, PAYER_RESERVE } from "./freshPayer";
 import { depositProblem, type OwnTreasury, ownTreasuryKey, treasuryNameProblem } from "./ownTreasuries";
 import { partyLetter } from "./protocol/agreements";
 import {
@@ -20,6 +21,7 @@ import { CoSignersField, ruleLabel, SignerAddress, TreasuryRuleNote } from "./Tr
 import { ownTreasuryStore, type OwnTreasuryState, useOwnTreasuries, useOwnTreasuryStates } from "./useOwnTreasuries";
 import { formatAda, type WalletState } from "./wallet";
 import { t } from "./i18n";
+import { ConfirmingHint, SigningHint } from "./WalletHint";
 
 /** What a new treasury gets by default: enough for a few reservations of the demo's size. */
 const DEFAULT_FIRST_DEPOSIT = "150";
@@ -151,8 +153,11 @@ export function TreasuriesPage({
   const ownKeys = connected?.account.keyHashes ?? [];
   const { problems: rowProblems, signers } = checkCoSigners(rows, threshold, ownKeys);
 
-  const ctx = (): TreasuryContext | null =>
-    connected === null ? null : { provider, network, wallet: connected.api };
+  /** `deposit`: what the steps put in the treasury, so that the wallet is waited for if it seems short of it. */
+  const ctx = (deposit = 0n): TreasuryContext | null =>
+    connected === null
+      ? null
+      : { provider, network, wallet: freshPayer(connected.api, provider, { enough: deposit + PAYER_RESERVE }) };
 
   const go = async (what: Running, run: (onProgress: (p: TreasuryProgress) => void) => Promise<void>) => {
     setProblem(null);
@@ -179,7 +184,7 @@ export function TreasuriesPage({
   const create = (event: FormEvent) => {
     event.preventDefault();
     setShowErrors(true);
-    const context = ctx();
+    const context = ctx(amount ?? 0n);
     if (context === null || nameProblem !== null || amountProblem !== null || amount === null) return;
     if (several && signers === null) return;
     const store = ownTreasuryStore(network);
@@ -230,7 +235,7 @@ export function TreasuriesPage({
   };
 
   const deposit = (record: OwnTreasury, lovelace: bigint) => {
-    const context = ctx();
+    const context = ctx(lovelace);
     if (context === null) return;
     void go({ mode: "row", key: ownTreasuryKey(record) }, async (onProgress) => {
       const txHash = await fundTreasury(context, record, lovelace, onProgress);
@@ -412,6 +417,8 @@ export function TreasuriesPage({
         )}
         {creating && progress !== null && <StepList
             progress={progress}
+            walletName={connected?.wallet.name ?? ""}
+            deposits={amount !== null && amount > 0n}
             rule={signers === null || !several ? null : ruleLabel({ members: ["", ...signers.members], threshold: signers.threshold })}
           />}
         <div className="create-actions">
@@ -506,6 +513,7 @@ export function TreasuriesPage({
                 busy={busy}
                 canSign={connected !== null}
                 keyHashes={ownKeys}
+                walletName={connected?.wallet.name ?? ""}
                 walletLovelace={connected?.account.lovelace ?? null}
                 onResume={() => resume(record)}
                 onDeposit={(lovelace) => deposit(record, lovelace)}
@@ -518,8 +526,19 @@ export function TreasuriesPage({
   );
 }
 
-function StepList({ progress, rule }: { progress: TreasuryProgress; rule: string | null }) {
-  const all = steps(rule);
+function StepList({
+  progress,
+  rule,
+  walletName,
+  deposits,
+}: {
+  progress: TreasuryProgress;
+  rule: string | null;
+  walletName: string;
+  /** Whether a first deposit follows: one signature more. */
+  deposits: boolean;
+}) {
+  const all = steps(rule).filter((s) => deposits || s.step !== "deposit");
   const current = all.findIndex((s) => s.step === progress.step);
   return (
     <ol className="treasury-steps" aria-live="polite">
@@ -527,7 +546,20 @@ function StepList({ progress, rule }: { progress: TreasuryProgress; rule: string
         <li key={s.step} className={i < current ? "step-done" : i === current ? "step-current" : ""}>
           {s.title}
           {i < current && " ✓"}
-          {i === current && <span className="cell-note"> {phases()[progress.phase]}</span>}
+          {i === current && (
+            <span className="cell-note">
+              {t({
+                es: `Firma ${i + 1} de ${all.length}`,
+                en: `Signature ${i + 1} of ${all.length}`,
+                pt: `Assinatura ${i + 1} de ${all.length}`,
+                fr: `Signature ${i + 1} sur ${all.length}`,
+                it: `Firma ${i + 1} di ${all.length}`,
+              })}
+              : {phases()[progress.phase]}
+            </span>
+          )}
+          {i === current && progress.phase === "signing" && <SigningHint walletName={walletName} />}
+          {i === current && progress.phase === "confirming" && <ConfirmingHint />}
         </li>
       ))}
     </ol>
@@ -586,6 +618,7 @@ function TreasuryRow({
   busy,
   canSign,
   keyHashes,
+  walletName,
   walletLovelace,
   onResume,
   onDeposit,
@@ -597,6 +630,7 @@ function TreasuryRow({
   canSign: boolean;
   /** The connected wallet's, to mark its own among the members. */
   keyHashes: string[];
+  walletName: string;
   walletLovelace: bigint | null;
   onResume: () => void;
   onDeposit: (lovelace: bigint) => void;
@@ -617,6 +651,7 @@ function TreasuryRow({
       </th>
       <td>
         {running !== null ? phases()[running.phase] : stateLabel(state)}
+        {running?.phase === "signing" && <SigningHint walletName={walletName} />}
       </td>
       <td>{state.kind === "ready" ? formatAda(state.lovelace) : "—"}</td>
       <td>

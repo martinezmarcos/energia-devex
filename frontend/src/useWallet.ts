@@ -1,7 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { type ChainProvider, knowsAnyTx, REFRESH_MS } from "./chain";
 import type { ProviderSettings } from "./config";
+import { chainBalance, onSpent } from "./freshPayer";
 import {
   fetchTreasuryRule,
   type Organization,
@@ -47,6 +48,50 @@ export function useWallet(): WalletState {
   }, []);
 
   return state;
+}
+
+/** After sending, when the balance is read again: the block takes 20 s on average. */
+const AFTER_SENDING_MS = [6_000, 12_000, 20_000, 30_000, 45_000, 60_000, 90_000, 120_000];
+
+/**
+ * The wallet with its balance as the chain has it: a browser wallet can take
+ * minutes to show a transaction. Its own figure stays until the chain is read,
+ * and for a wallet with too many addresses to read.
+ */
+export function useChainBalance(state: WalletState, provider: ChainProvider | null): WalletState {
+  const key = state.kind === "connected" ? state.account.addresses.join() : "";
+  const [read, setRead] = useState<{ key: string; lovelace: bigint } | null>(null);
+  useEffect(() => {
+    if (key === "" || provider === null) return;
+    let active = true;
+    let latest = 0;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const load = async () => {
+      const turn = ++latest;
+      const lovelace = await chainBalance(provider, key.split(","));
+      // A failed read keeps the last good one.
+      if (active && turn === latest && lovelace !== null) setRead({ key, lovelace });
+    };
+    void load();
+    const timer = setInterval(load, REFRESH_MS);
+    const stop = onSpent(() => {
+      timers.forEach(clearTimeout);
+      timers = AFTER_SENDING_MS.map((ms) => setTimeout(load, ms));
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      timers.forEach(clearTimeout);
+      stop();
+    };
+  }, [provider, key]);
+  return useMemo(
+    () =>
+      state.kind === "connected" && read !== null && read.key === key
+        ? { ...state, account: { ...state.account, lovelace: read.lovelace } }
+        : state,
+    [state, read, key],
+  );
 }
 
 /** True once the configured network turns out not to know the wallet's funds. */

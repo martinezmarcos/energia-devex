@@ -15,8 +15,9 @@ import { t } from "./i18n";
 //   2. the Smart Wallet, once the Settings is on chain (the mint checks it);
 //   3. the first deposit, once the wallet is on chain.
 //
-// Each step waits for its own block, and for the browser wallet to see that
-// block too: the next transaction must not take an input this one spent. The
+// Each step waits for its own block, and the next one does not take an input
+// this one spent, even if the browser wallet still offers it: the screen passes
+// the wallet through ./freshPayer.ts. The
 // record is saved as soon as a step is sent, so a reload resumes the rest, and
 // a resumed step first checks that the one before it is on chain.
 //
@@ -66,13 +67,10 @@ async function walletSpent(ctx: TreasuryContext, input: { txHash: string; output
 
 const networkIdOf = (ctx: TreasuryContext) => networkConfig(ctx.network).networkId;
 
-/** How long to wait for the browser wallet to list a confirmed transaction's change. */
-const WALLET_SYNC_MS = 60_000;
-
 /**
- * Wait for a sent transaction's block, then for the paying wallet to list the
- * change it got back. A wallet that never lists it (no change) is waited for
- * a minute at most: the transaction is on chain either way.
+ * Wait for a sent transaction's block. The browser wallet may take minutes
+ * more to list its change: the next step does without it when the wallet has
+ * other funds, and waits for it otherwise (./freshPayer.ts).
  */
 async function confirmed(
   ctx: TreasuryContext,
@@ -83,11 +81,6 @@ async function confirmed(
 ): Promise<void> {
   onProgress({ step, phase: "confirming" });
   await waitFor(async () => (await ctx.provider.fetchUTxOs(txHash)).length > 0, waiting);
-  const payer = new TxBuilder({ network: ctx.network, provider: ctx.provider });
-  await waitFor(async () => (await payer.readPayer(ctx.wallet)).utxos.some((u) => u.txHash === txHash), {
-    ...waiting,
-    timeoutMs: Math.min(WALLET_SYNC_MS, waiting.timeoutMs),
-  }).catch(() => {});
 }
 
 /**

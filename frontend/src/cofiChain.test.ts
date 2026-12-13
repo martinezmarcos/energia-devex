@@ -102,6 +102,16 @@ describe("nextReadDelay", () => {
 });
 
 describe("describeTxError", () => {
+  it("explains why the network did not take it, from the ledger's own reason", () => {
+    const rejected = (cause: unknown) =>
+      Object.assign(new Error("the ledger refused the transaction", { cause }), { code: "REJECTED" });
+    expect(describeTxError(rejected("(BadInputsUTxO (fromList …))"), "Lace")).toMatch(/Lace todavía no se actualizó/);
+    expect(describeTxError(rejected(new Error("OutsideValidityIntervalUTxO")), "Lace")).toMatch(/demasiado tiempo/);
+    const other = describeTxError(rejected(undefined), "Lace");
+    expect(other).toMatch(/no aceptó la transacción/);
+    expect(other).not.toMatch(/ledger/);
+  });
+
   it("tells the person what happened", () => {
     expect(describeTxError({ code: "SIGN_DECLINED" }, "Eternl")).toMatch(/Eternl no firmó/);
     expect(describeTxError({ code: 2, info: "user declined" }, "Lace")).toMatch(/Lace no firmó/);

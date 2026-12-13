@@ -1863,6 +1863,27 @@ legend,
   text-align: right;
 }
 
+/* The letter beside the name, centred on it, without pushing it below the amounts. */
+.party-name {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.parties-table .party-letter {
+  flex: none;
+  margin-block: -0.2rem;
+}
+
+.detail .receipt-tx {
+  padding-inline: 0;
+  background: none;
+}
+
+.wallet-hint {
+  margin: 0.35rem 0 0;
+}
+
 .cell-note,
 .party-address {
   display: block;
@@ -2147,7 +2168,7 @@ legend,
   padding: 0.7rem 0.6rem;
   border-bottom: 1px solid var(--hairline);
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .treasury-deposit {

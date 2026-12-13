@@ -62,6 +62,7 @@ describe("readAccount", () => {
     expect(await readAccount(fakeApi())).toEqual({
       address: address(KEY_A),
       lovelace: 1_234_567_890n,
+      addresses: [address(KEY_A), address(KEY_B)],
       keyHashes: [KEY_A, KEY_B, KEY_C],
       fundingTxs: ["01", "02", "03"],
     });
