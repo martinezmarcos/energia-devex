@@ -99,15 +99,21 @@ export function formatCountdown(ms: number): string {
   return days > 0 ? `${days} d ${clock}` : clock;
 }
 
-/** Whether the connected wallet can reserve a share, and with which key; or why not. */
+/**
+ * Whether the connected wallet can reserve a share, and with which key; or why
+ * not. A treasury that needs more than one signature adds `multisig`: the
+ * connected member signs first and chooses `threshold - 1` of `others` to
+ * sign after it, through a link (./multisig.ts).
+ */
 export type ReserveAccess =
-  | { ok: true; signer: string }
+  | { ok: true; signer: string; multisig?: { threshold: number; others: string[] } }
   | { ok: false; reason: string };
 
 /**
  * Reserving pays from the party's Smart Wallet, so it needs that treasury's
- * signature. The app signs with one key, the connected wallet's: it is enough
- * for a treasury that needs one signature (the demo's are 1-of-1).
+ * signature. A treasury that needs one is signed for at once with the
+ * connected wallet's key (the demo's are 1-of-1); one that needs more gets
+ * the other signatures through a link.
  */
 export function reserveAccess(
   party: Pick<PartyView, "treasury">,
@@ -163,18 +169,21 @@ export function reserveAccess(
     fr: "Votre portefeuille n'est pas membre de cette trésorerie.",
     it: "Il tuo wallet non è membro di questa tesoreria.",
   }));
-  if (rule.threshold > 1) {
+  if (rule.threshold <= 1) return { ok: true, signer };
+  const others = [...new Set(rule.members)].filter((m) => m !== signer);
+  if (others.length < rule.threshold - 1) {
+    // A rule no set of members can meet: nothing to sign.
     return no(
       t({
-        es: `Esta tesorería pide ${rule.threshold} firmas; desde la app se firma con una sola.`,
-        en: `This treasury needs ${rule.threshold} signatures; the app signs with one only.`,
-        pt: `Esta tesouraria pede ${rule.threshold} assinaturas; o app assina com uma só.`,
-        fr: `Cette trésorerie exige ${rule.threshold} signatures ; l'application ne signe qu'avec une seule.`,
-        it: `Questa tesoreria richiede ${rule.threshold} firme; l'app firma con una sola.`,
+        es: `Esta tesorería pide ${rule.threshold} firmas pero tiene ${others.length + 1} miembros: no se puede reservar.`,
+        en: `This treasury needs ${rule.threshold} signatures but has ${others.length + 1} members: it cannot reserve.`,
+        pt: `Esta tesouraria pede ${rule.threshold} assinaturas mas tem ${others.length + 1} membros: não é possível reservar.`,
+        fr: `Cette trésorerie exige ${rule.threshold} signatures mais compte ${others.length + 1} membres : impossible de réserver.`,
+        it: `Questa tesoreria richiede ${rule.threshold} firme ma ha ${others.length + 1} membri: non può riservare.`,
       }),
     );
   }
-  return { ok: true, signer };
+  return { ok: true, signer, multisig: { threshold: rule.threshold, others } };
 }
 
 /**
@@ -187,7 +196,7 @@ export function isContention(error: unknown): boolean {
   if (code === "UTXO_NOT_FOUND") return true;
   const message =
     error instanceof Error ? error.message : typeof error === "string" ? error : JSON.stringify(error ?? "");
-  return /BadInputsUTxO|is not live|has already deposited|already (been )?spent|UTxO.*not found|cannot settle/i.test(
+  return /BadInputsUTxO|is not live|has already deposited|already (been )?spent|inputs are spent|already been included|UTxO.*not found|cannot settle/i.test(
     message,
   );
 }

@@ -15,6 +15,8 @@ import {
   type TreasuryProgress,
   type TreasuryStep,
 } from "./treasuryActions";
+import { checkCoSigners } from "./treasuryMembers";
+import { CoSignersField, ruleLabel, SignerAddress, TreasuryRuleNote } from "./TreasurySigners";
 import { ownTreasuryStore, type OwnTreasuryState, useOwnTreasuries, useOwnTreasuryStates } from "./useOwnTreasuries";
 import { formatAda, type WalletState } from "./wallet";
 import { t } from "./i18n";
@@ -40,14 +42,21 @@ const treasuryErrors = () => ({
   }),
 });
 
-const steps = (): { step: TreasuryStep; title: string }[] => [
-  { step: "settings", title: t({
+/** `rule` describes one with several signers. */
+const steps = (rule: string | null): { step: TreasuryStep; title: string }[] => [
+  { step: "settings", title: rule === null ? t({
     es: "Reglas de la tesorería (tu wallet, 1 de 1)",
     en: "The treasury's rules (your wallet, 1 of 1)",
     pt: "Regras da tesouraria (sua carteira, 1 de 1)",
     fr: "Règles de la trésorerie (votre portefeuille, 1 sur 1)",
     it: "Regole della tesoreria (il tuo wallet, 1 su 1)",
-  }) },
+  }) : `${t({
+    es: "Reglas de la tesorería",
+    en: "The treasury's rules",
+    pt: "Regras da tesouraria",
+    fr: "Règles de la trésorerie",
+    it: "Regole della tesoreria",
+  })} (${rule})` },
   { step: "wallet", title: t({
     es: "La tesorería (una Smart Wallet)",
     en: "The treasury (a Smart Wallet)",
@@ -117,6 +126,10 @@ export function TreasuriesPage({
 
   const [name, setName] = useState("");
   const [firstDeposit, setFirstDeposit] = useState(DEFAULT_FIRST_DEPOSIT);
+  // Co-signers are optional: without them the treasury is the wallet's alone.
+  const [several, setSeveral] = useState(false);
+  const [rows, setRows] = useState<string[]>([""]);
+  const [threshold, setThreshold] = useState(2);
   const [showErrors, setShowErrors] = useState(false);
   const [running, setRunning] = useState<Running | null>(null);
   const [progress, setProgress] = useState<TreasuryProgress | null>(null);
@@ -134,6 +147,9 @@ export function TreasuriesPage({
   const nameProblem = treasuryNameProblem(chosenName, records);
   const amount = parseAmount(firstDeposit, 6);
   const amountProblem = depositProblem(amount, connected?.account.lovelace ?? null, true);
+
+  const ownKeys = connected?.account.keyHashes ?? [];
+  const { problems: rowProblems, signers } = checkCoSigners(rows, threshold, ownKeys);
 
   const ctx = (): TreasuryContext | null =>
     connected === null ? null : { provider, network, wallet: connected.api };
@@ -165,11 +181,22 @@ export function TreasuriesPage({
     setShowErrors(true);
     const context = ctx();
     if (context === null || nameProblem !== null || amountProblem !== null || amount === null) return;
+    if (several && signers === null) return;
     const store = ownTreasuryStore(network);
     void go({ mode: "create" }, async (onProgress) => {
-      const started = await startTreasury(context, chosenName, store, onProgress);
+      const started = await startTreasury(
+        context,
+        chosenName,
+        store,
+        onProgress,
+        undefined,
+        several && signers !== null ? signers : undefined,
+      );
       const finished = await finishTreasury(context, started, amount, store, onProgress);
       setName("");
+      setSeveral(false);
+      setRows([""]);
+      setThreshold(2);
       setShowErrors(false);
       setDone({
         message: t({
@@ -245,11 +272,11 @@ export function TreasuriesPage({
       })}</h1>
       <p className="setup-lead">
         {t({
-          es: "Para reservar una parte, tu wallet tiene que ser miembro de la tesorería que paga. Las de la demo son del equipo: acá creás las tuyas y recorrés un acuerdo completo. Cada una es una Smart Wallet de ContractsLibrary con tu wallet como único miembro (1 de 1). Se crea con dos firmas y un depósito, y queda recordada en este navegador.",
-          en: "To reserve a share, your wallet has to be a member of the treasury that pays. The demo's belong to the team: here you create your own and run a whole agreement. Each one is a ContractsLibrary Smart Wallet with your wallet as its only member (1 of 1). It takes two signatures and a deposit to create, and this browser remembers it.",
-          pt: "Para reservar uma parte, sua carteira tem que ser membro da tesouraria que paga. As da demo são da equipe: aqui você cria as suas e percorre um acordo completo. Cada uma é uma Smart Wallet da ContractsLibrary com sua carteira como único membro (1 de 1). Ela é criada com duas assinaturas e um depósito, e fica lembrada neste navegador.",
-          fr: "Pour réserver une part, votre portefeuille doit être membre de la trésorerie qui paie. Celles de la démo appartiennent à l'équipe : ici, vous créez les vôtres et menez un accord complet. Chacune est une Smart Wallet de ContractsLibrary avec votre portefeuille pour unique membre (1 sur 1). Sa création demande deux signatures et un dépôt, et ce navigateur s'en souvient.",
-          it: "Per riservare una quota, il tuo wallet deve essere membro della tesoreria che paga. Quelle della demo sono del team: qui crei le tue e completi un accordo intero. Ognuna è una Smart Wallet di ContractsLibrary con il tuo wallet come unico membro (1 su 1). Si crea con due firme e un deposito, e questo browser la ricorda.",
+          es: "Para reservar una parte, tu wallet tiene que ser miembro de la tesorería que paga. Las de la demo son del equipo: acá creás las tuyas y recorrés un acuerdo completo. Cada una es una Smart Wallet de ContractsLibrary con tu wallet como miembro: el único (1 de 1), o junto a otros firmantes. Se crea con dos firmas y un depósito, y queda recordada en este navegador.",
+          en: "To reserve a share, your wallet has to be a member of the treasury that pays. The demo's belong to the team: here you create your own and run a whole agreement. Each one is a ContractsLibrary Smart Wallet with your wallet as a member: the only one (1 of 1), or along with other signers. It takes two signatures and a deposit to create, and this browser remembers it.",
+          pt: "Para reservar uma parte, sua carteira tem que ser membro da tesouraria que paga. As da demo são da equipe: aqui você cria as suas e percorre um acordo completo. Cada uma é uma Smart Wallet da ContractsLibrary com sua carteira como membro: o único (1 de 1), ou junto com outros signatários. Ela é criada com duas assinaturas e um depósito, e fica lembrada neste navegador.",
+          fr: "Pour réserver une part, votre portefeuille doit être membre de la trésorerie qui paie. Celles de la démo appartiennent à l'équipe : ici, vous créez les vôtres et menez un accord complet. Chacune est une Smart Wallet de ContractsLibrary avec votre portefeuille pour membre : le seul (1 sur 1), ou avec d'autres signataires. Sa création demande deux signatures et un dépôt, et ce navigateur s'en souvient.",
+          it: "Per riservare una quota, il tuo wallet deve essere membro della tesoreria che paga. Quelle della demo sono del team: qui crei le tue e completi un accordo intero. Ognuna è una Smart Wallet di ContractsLibrary con il tuo wallet come membro: l'unico (1 su 1), o insieme ad altri firmatari. Si crea con due firme e un deposito, e questo browser la ricorda.",
         })}
       </p>
 
@@ -354,7 +381,39 @@ export function TreasuriesPage({
             )}
           </Field>
         </div>
-        {creating && progress !== null && <StepList progress={progress} />}
+        <label className="several-signers">
+          <input
+            type="checkbox"
+            checked={several}
+            disabled={busy}
+            onChange={(e) => setSeveral(e.target.checked)}
+          />
+          {t({
+            es: "Varios firmantes",
+            en: "Several signers",
+            pt: "Vários signatários",
+            fr: "Plusieurs signataires",
+            it: "Più firmatari",
+          })}
+        </label>
+        {several && (
+          <CoSignersField
+            rows={rows}
+            threshold={threshold}
+            // A row being typed is not wrong yet; one filled in is told at once.
+            problems={rowProblems.map((p, i) => (showErrors || rows[i]!.trim().length > 20 ? p : null))}
+            disabled={busy}
+            onRows={(next) => {
+              setRows(next);
+              setThreshold((m) => Math.min(m, next.length + 1));
+            }}
+            onThreshold={setThreshold}
+          />
+        )}
+        {creating && progress !== null && <StepList
+            progress={progress}
+            rule={signers === null || !several ? null : ruleLabel({ members: ["", ...signers.members], threshold: signers.threshold })}
+          />}
         <div className="create-actions">
           <button type="submit" className="button button-primary" disabled={busy || connected === null}>
             {creating ? t({
@@ -398,6 +457,8 @@ export function TreasuriesPage({
           })} {network}).
         </p>
       </form>
+
+      {connected !== null && <SignerAddress address={connected.account.address} />}
 
       {records.length > 0 && (
         <table className="treasury-table">
@@ -444,6 +505,7 @@ export function TreasuriesPage({
                 running={rowRunning(record)}
                 busy={busy}
                 canSign={connected !== null}
+                keyHashes={ownKeys}
                 walletLovelace={connected?.account.lovelace ?? null}
                 onResume={() => resume(record)}
                 onDeposit={(lovelace) => deposit(record, lovelace)}
@@ -456,8 +518,8 @@ export function TreasuriesPage({
   );
 }
 
-function StepList({ progress }: { progress: TreasuryProgress }) {
-  const all = steps();
+function StepList({ progress, rule }: { progress: TreasuryProgress; rule: string | null }) {
+  const all = steps(rule);
   const current = all.findIndex((s) => s.step === progress.step);
   return (
     <ol className="treasury-steps" aria-live="polite">
@@ -523,6 +585,7 @@ function TreasuryRow({
   running,
   busy,
   canSign,
+  keyHashes,
   walletLovelace,
   onResume,
   onDeposit,
@@ -532,6 +595,8 @@ function TreasuryRow({
   running: TreasuryProgress | null;
   busy: boolean;
   canSign: boolean;
+  /** The connected wallet's, to mark its own among the members. */
+  keyHashes: string[];
   walletLovelace: bigint | null;
   onResume: () => void;
   onDeposit: (lovelace: bigint) => void;
@@ -544,13 +609,28 @@ function TreasuryRow({
 
   return (
     <tr>
-      <th scope="row">{record.name}</th>
+      <th scope="row">
+        {record.name}
+        {(state.kind === "ready" || state.kind === "needs-wallet") && (
+          <TreasuryRuleNote rule={state.rule} keyHashes={keyHashes} />
+        )}
+      </th>
       <td>
         {running !== null ? phases()[running.phase] : stateLabel(state)}
       </td>
       <td>{state.kind === "ready" ? formatAda(state.lovelace) : "—"}</td>
       <td>
-        {state.kind === "needs-wallet" && (
+        {state.kind === "needs-wallet" && canSign && !keyHashes.includes(record.settings.authKeyHash) ? (
+          <span className="cell-note">
+            {t({
+              es: "Conectá la wallet que la empezó para continuar.",
+              en: "Connect the wallet that started it to continue.",
+              pt: "Conecte a carteira que a começou para continuar.",
+              fr: "Connectez le portefeuille qui l'a commencée pour continuer.",
+              it: "Collega il wallet che l'ha iniziata per continuare.",
+            })}
+          </span>
+        ) : state.kind === "needs-wallet" && (
           <button type="button" className="button" disabled={busy || !canSign} onClick={onResume}>
             {t({
               es: "Continuar",

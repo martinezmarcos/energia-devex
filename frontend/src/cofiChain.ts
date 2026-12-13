@@ -59,7 +59,13 @@ export function checkedFetcher(
       if (utxos.length > 0) return utxos;
       if (kind === "koios") {
         const rows: unknown = await provider.post("address_info", { _addresses: [address] });
-        if (!Array.isArray(rows)) throw new Error("Respuesta inesperada del proveedor: address_info");
+        if (!Array.isArray(rows)) throw new Error(t({
+          es: "Respuesta inesperada del proveedor: address_info",
+          en: "Unexpected answer from the provider: address_info",
+          pt: "Resposta inesperada do provedor: address_info",
+          fr: "Réponse inattendue du fournisseur : address_info",
+          it: "Risposta inattesa dal provider: address_info",
+        }));
         if (koiosHolds(rows, asset)) throw new Error(unread());
         return utxos;
       }

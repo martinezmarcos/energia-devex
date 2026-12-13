@@ -1,5 +1,6 @@
 import {
   type BuiltTx,
+  CachedFetcher,
   customNetwork,
   MeshWallet,
   minCoin,
@@ -51,7 +52,14 @@ export async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries
   throw new Error("timed out waiting for the devnet to reach the expected state");
 }
 
-/** Wait until `txHash` is indexed and, if given, listed at `address`. */
+/**
+ * Wait until `txHash` is indexed and, if given, listed at `address`.
+ *
+ * Then forget the address lists read before it. A MeshWallet takes its own from
+ * a cache its provider shares, kept for 10 s. A BuiltTx clears it on submit, but
+ * a transaction sent by the bare provider, as the co-signers' is, does not: the
+ * payer's next transaction would spend the same inputs again.
+ */
 export async function waitForTx(provider: YaciProvider, txHash: string, address?: string, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -59,8 +67,10 @@ export async function waitForTx(provider: YaciProvider, txHash: string, address?
       if (
         (await provider.fetchUTxOs(txHash)).length > 0 &&
         (address === undefined || (await provider.fetchAddressUTxOs(address)).some((u) => u.input.txHash === txHash))
-      )
+      ) {
+        CachedFetcher.wrap(provider).clearVolatile();
         return;
+      }
     } catch {
       // not indexed yet
     }

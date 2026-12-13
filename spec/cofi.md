@@ -542,6 +542,12 @@ without traces.
   `w_out` is empty. The deposit passes only if the wallet's whole balance in
   the currency equals the deposit. The admin is institutional authority, so
   this is accepted.
+- **The maker of a treasury controls it alone.** In the treasuries this
+  project makes, one key is the Settings' propose and apply authority (with no
+  delay) and the wallet's `admin`. That key can replace the members and the
+  threshold, or `Close` the wallet and take its funds, without any other
+  member. An M-of-N rule therefore decides who can reserve. It does not
+  protect the members from whoever made the treasury (§9.10).
 - **Treasury limits are lovelace only.** The Smart Wallet's
   `lovelace_spending_limit` and `lovelace_spending_period_limit` do not count
   native tokens (Smart Wallet spec §8). A treasury holding a stablecoin has no
@@ -1079,6 +1085,114 @@ It need not be the deployer's wallet.
 one round and exits non-zero if a transaction failed. The demo's end-to-end
 test (§8.4 setup) ends with one keeper round that settles a fully reserved
 agreement and refunds an expired one, and a second round that sends nothing.
+
+### 9.10 Web app: deposits that need several signatures
+
+A treasury whose threshold is above 1 needs several members to sign the same
+deposit (§5.7). The web app gathers the signatures through a link, with no
+server. Nothing changes on chain: the result is an ordinary `Deposit`.
+
+**Treasuries with several members.** The app makes treasuries of 1 to 10
+members (`frontend/src/treasuryActions.ts`, `treasuryMembers.ts`). The
+connected wallet is always a member, and the only one by default. Each
+co-signer is given as a test network address, and the rule holds its payment
+key hash.
+
+- Ten members is the app's limit, not the contracts'. A deposit signed by all
+  ten, in an agreement of five parties and with `cofi` attached to the
+  transaction, takes about 15,100 of the 16,384 bytes allowed.
+- With two or more members, the Settings output holds enough ADA for its datum
+  and for a pending rule of the same size, because Propose keeps the value.
+  The library's default of 1.5 ADA covers at most two members.
+- The maker's key alone controls both scripts (§8.3). The app offers no button
+  to change the rule, close the treasury or withdraw from it. From the app,
+  funds leave a treasury only through a deposit.
+
+**The flow.**
+
+1. The initiator, a member, chooses `threshold - 1` other members. Their
+   wallet pays the network fee and the collateral. The app builds the deposit
+   with exactly those `threshold` keys in `required_signers`, and the wallet
+   signs it without submitting (CIP-30 `signTx(tx, true)`).
+2. The app puts the transaction in a link, `#/firmar/<payload>`.
+3. Each co-signer opens the link, reviews the deposit and signs. Their
+   signature makes a new link, to pass on.
+4. Whoever adds the last signature submits. Anyone holding a link with every
+   signature can submit it too.
+
+When two people sign the same link separately, the app merges the signatures of
+both links, provided the transaction id is the same.
+
+**Format.** The payload is base64url of the CBOR array
+`[version, network, agreement_id, party_ix, threshold, transaction]`. The
+version is 1. The transaction is complete, with the signatures collected so
+far. Signing changes only the witness set, so the transaction id stays the
+same. The app refuses a payload above 40,000 characters; one is usually about
+18,000 when `cofi` is attached to the transaction. The browser does not send
+the part after `#` to the server.
+
+**What is verified.** The link is untrusted input, and its `threshold` is only a
+hint. Before it offers to sign, the app reads the chain and checks that:
+
+- the agreement is live and the party has not deposited;
+- the treasury is the one the agreement names. Its address follows from
+  `wallet_policy`. Its Settings instance is a parameter of its script, which
+  the transaction carries: the app builds the library's Smart Wallet again
+  with the parameters it reads there, and requires the hash to equal
+  `wallet_policy`. The members and the threshold come from that instance;
+- the transaction spends the agreement and the treasury, runs only those two
+  scripts, and produces exactly the continuation of §5.7 and the treasury's
+  change. It mints, withdraws, certifies and votes nothing;
+- every other input, and the collateral, is at a key address, is not the
+  co-signer's, and its owner has already signed. A link cannot spend the funds
+  of the person asked to sign it;
+- the validity ends by the deadline and has not passed;
+- `required_signers` are distinct members, at least `threshold` of them, and
+  every signature present verifies;
+- `refund_to` is not the treasury's own address (§9.4).
+
+If any check fails, there is no button to sign. The app repeats the checks
+with fresh reads just before asking the wallet to sign and just before
+submitting.
+
+**What is trusted.** The co-signer trusts their copy of the app, its chain
+provider and their wallet. The checks prove that the transaction is the deposit
+the agreement describes. They do not prove that the agreement is a good one:
+the co-signer still has to check the supplier, the invoice and the refund
+address, which the screen shows in full. It also shows the wallet's `admin` key,
+another parameter of the verified script, and says that this key can close the
+treasury alone. On Refund the share goes to
+`refund_to`, not to the treasury. Whoever holds a link can read the deposit
+and, once it is complete, submit it.
+
+**When a link stops working.** A deposit is tied to the UTxOs it spends and
+reads, and to a time. It is valid for 12 hours, or until the deadline if that
+is sooner. It also stops working when:
+
+- another party deposits in the same agreement, or the agreement is closed;
+- the treasury's UTxO changes: another deposit, or someone adding funds, which
+  anyone can do;
+- the treasury's rule changes;
+- the initiator spends the inputs that pay the network fee.
+
+The app tells these cases apart, and the initiator has to make a new link.
+
+**Limits.**
+
+- The co-signers are fixed when the link is made. If one cannot sign, another
+  member cannot take their place without a new link.
+- Two parties of one agreement cannot gather signatures at the same time: the
+  first deposit to land invalidates the other.
+- The app recognises only treasuries built with its version of the library's
+  Smart Wallet.
+- The treasury's name and its record stay in the maker's browser. Another
+  member can sign from any browser, but can start a deposit only where that
+  treasury is listed.
+
+`frontend/src/multisigReview.test.ts` covers the flow and the refusals offline.
+`frontend/src/multisig.integration.test.ts` runs it on the devnet with a
+2-of-2 treasury, where the validity is 3 minutes because of the devnet's
+horizon (§9.5).
 
 ## 10. Out of scope and future work
 

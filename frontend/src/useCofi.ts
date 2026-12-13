@@ -2,6 +2,7 @@ import type { IFetcher } from "@meshsdk/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { describeChainError } from "./chain";
+import { t } from "./i18n";
 import { httpStatus, nextReadDelay, readProtocolParams } from "./cofiChain";
 import { historyMatches, type HistoryWanted, lagDelay } from "./detailView";
 import {
@@ -144,7 +145,13 @@ export function useAgreementHistory(
         if (!active) return;
         failures++;
         const message =
-          error instanceof Error && httpStatus(error) === undefined ? error.message : describeChainError(error, "el proveedor");
+          error instanceof Error && httpStatus(error) === undefined ? error.message : describeChainError(error, t({
+                es: "el proveedor",
+                en: "the provider",
+                pt: "o provedor",
+                fr: "le fournisseur",
+                it: "il provider",
+              }));
         setState((previous) => (previous.kind === "ok" ? { ...previous, error: message } : { kind: "error", message }));
         timer = setTimeout(run, nextReadDelay(failures));
       }

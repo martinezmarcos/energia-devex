@@ -1,4 +1,17 @@
-import { deserializeAddress, mConStr0, mConStr1, resolveScriptHash, serializeData } from "@meshsdk/core";
+import {
+  DEFAULT_PROTOCOL_PARAMETERS,
+  DEFAULT_V1_COST_MODEL_LIST,
+  DEFAULT_V2_COST_MODEL_LIST,
+  DEFAULT_V3_COST_MODEL_LIST,
+  deserializeAddress,
+  mConStr0,
+  mConStr1,
+  pubKeyAddress,
+  resolveScriptHash,
+  serializeAddressObj,
+  serializeData,
+  type UTxO,
+} from "@meshsdk/core";
 import {
   settingsDatumToData,
   settingsScript,
@@ -11,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { cofiParamsToData } from "./cofi.js";
 import {
   type SettingsDeployment,
+  type SettingsInput,
   settingsParams,
   settingsRefFor,
 } from "./settings.js";
@@ -21,6 +35,7 @@ import {
   decodeWalletConfig,
   decodeWalletDatum,
   DEFAULT_WALLET_TOKEN_NAME,
+  launchWalletSettings,
   mintSmartWallet,
   smartWalletParams,
   type SmartWalletDeployment,
@@ -116,6 +131,42 @@ describe("wallet Settings instance", () => {
     expect(smartWalletParams(DEPLOYMENT).settingsPolicy).toBe(
       walletSettingsRef(SETTINGS, 0).policyId,
     );
+  });
+});
+
+describe("launchWalletSettings", () => {
+  const PAYER = serializeAddressObj(pubKeyAddress("3".repeat(56)), 0);
+  const utxos = [1, 2, 3].map(
+    (i): UTxO => ({
+      input: { txHash: String(i).repeat(64), outputIndex: 0 },
+      output: { address: PAYER, amount: [{ unit: "lovelace", quantity: "500000000" }] },
+    }),
+  );
+  const provider = {
+    fetchAddressUTxOs: async () => utxos,
+    fetchUTxOs: async () => utxos,
+    fetchProtocolParameters: async () => DEFAULT_PROTOCOL_PARAMETERS,
+    fetchCostModels: async () => [DEFAULT_V1_COST_MODEL_LIST, DEFAULT_V2_COST_MODEL_LIST, DEFAULT_V3_COST_MODEL_LIST],
+  } as unknown as SettingsInput["provider"];
+  const launch = async (members: number, threshold: number) => {
+    const config = { members: Array.from({ length: members }, (_, i) => i.toString(16).repeat(56)), threshold };
+    const { built, settings } = await launchWalletSettings({ provider, wallet: PAYER, network: "preprod", config });
+    const { address } = walletSettingsRef(settings, 0);
+    return { built, output: built.outputs.find((o) => o.address === address)! };
+  };
+
+  it("builds the same transaction as ever for one member, as the deployed demo's", async () => {
+    const { built, output } = await launch(1, 1);
+    // The id of the transaction built before rules of several members were sized.
+    expect(built.txHash).toBe("6ddd69e31084b74bf4d39c10e731d978e193ab94b579f04d2d4a31ac2491e004");
+    expect(output.value.lovelace).toBe(1_500_000n);
+  });
+
+  it("gives a longer rule the ADA its datum needs, with room to propose another", async () => {
+    const lovelace: bigint[] = [];
+    for (const members of [2, 3, 5, 10]) lovelace.push((await launch(members, 2)).output.value.lovelace);
+    // The library's default of 1.5 ADA is below the minimum from three members on.
+    expect(lovelace).toEqual([1_741_240n, 1_999_840n, 2_521_350n, 3_814_350n]);
   });
 });
 

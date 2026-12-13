@@ -4,12 +4,14 @@ import { type OwnTreasury, type OwnTreasuryStore } from "./ownTreasuries";
 import { findSettingsUtxo, paymentKeyHash, type SettingsInput } from "./protocol/settings";
 import { fundWallet, launchWalletSettings, mintSmartWallet, OrgWallet, walletSettingsRef } from "./protocol/wallets";
 import { signAndSend } from "./sendTx";
+import type { CoSigners } from "./treasuryMembers";
 import { t } from "./i18n";
 
 // Making a treasury from the app and putting funds in it, with the connected
-// wallet as the payer and the treasury's only member. The steps:
+// wallet as the payer and a member of the treasury: its only one, unless the
+// person names co-signers (./treasuryMembers.ts). The steps:
 //
-//   1. the wallet's Settings, holding its rule (this wallet, 1 of 1);
+//   1. the wallet's Settings, holding its rule (this wallet, 1 of 1, by default);
 //   2. the Smart Wallet, once the Settings is on chain (the mint checks it);
 //   3. the first deposit, once the wallet is on chain.
 //
@@ -17,6 +19,11 @@ import { t } from "./i18n";
 // block too: the next transaction must not take an input this one spent. The
 // record is saved as soon as a step is sent, so a reload resumes the rest, and
 // a resumed step first checks that the one before it is on chain.
+//
+// The connected wallet's key is also the authority of both scripts: alone, it
+// may propose and apply another rule (with no delay), and close the treasury
+// taking its funds. An M-of-N rule does not bind whoever made the treasury
+// (spec/cofi.md §9.10).
 
 /** The connected wallet, the chain and the network: what every step needs. */
 export type TreasuryContext = SettingsInput;
@@ -83,18 +90,26 @@ async function confirmed(
   }).catch(() => {});
 }
 
-/** Step 1: send the treasury's Settings, keep the record, and wait for its block. */
+/**
+ * Step 1: send the treasury's Settings, keep the record, and wait for its
+ * block. The connected wallet is its first member; alone (1 of 1) without
+ * `coSigners`. The record does not hold the rule: it is read from the chain.
+ */
 export async function startTreasury(
   ctx: TreasuryContext,
   name: string,
   store: OwnTreasuryStore,
   onProgress: (progress: TreasuryProgress) => void,
   waiting: Waiting = WAITING,
+  coSigners: CoSigners = { members: [], threshold: 1 },
 ): Promise<OwnTreasury> {
   onProgress({ step: "settings", phase: "building" });
   const { changeAddress } = await new TxBuilder({ network: ctx.network, provider: ctx.provider }).readPayer(ctx.wallet);
   const member = paymentKeyHash(changeAddress);
-  const launch = await launchWalletSettings({ ...ctx, config: { members: [member], threshold: 1 } });
+  const launch = await launchWalletSettings({
+    ...ctx,
+    config: { members: [member, ...coSigners.members], threshold: coSigners.threshold },
+  });
   const txHash = await signAndSend(launch.built, (phase) => onProgress({ step: "settings", phase }));
   const record: OwnTreasury = {
     name: name.trim(),

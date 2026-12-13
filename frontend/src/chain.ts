@@ -114,7 +114,13 @@ export async function knowsAnyTx(
   if (txHashes.length === 0) return null;
   if (kind === "koios") {
     const rows: unknown = await provider.post("tx_status", { _tx_hashes: txHashes });
-    if (!Array.isArray(rows)) throw new Error("Respuesta inesperada del proveedor: tx_status");
+    if (!Array.isArray(rows)) throw new Error(t({
+      es: "Respuesta inesperada del proveedor: tx_status",
+      en: "Unexpected answer from the provider: tx_status",
+      pt: "Resposta inesperada do provedor: tx_status",
+      fr: "Réponse inattendue du fournisseur : tx_status",
+      it: "Risposta inattesa dal provider: tx_status",
+    }));
     return rows.some((row: { num_confirmations?: unknown }) => typeof row.num_confirmations === "number");
   }
   for (const hash of txHashes) {

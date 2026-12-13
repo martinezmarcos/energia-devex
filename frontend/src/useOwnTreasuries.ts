@@ -3,9 +3,10 @@ import { networkConfig } from "@meshsdk/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { type ChainProvider, REFRESH_MS } from "./chain";
+import type { TreasuryRule } from "./organizations";
 import { type OwnTreasury, ownTreasuryKey, OwnTreasuryStore } from "./ownTreasuries";
 import { findSettingsUtxo } from "./protocol/settings";
-import { OrgWallet, walletSettingsRef } from "./protocol/wallets";
+import { decodeWalletConfig, OrgWallet, walletSettingsRef } from "./protocol/wallets";
 
 const stores = new Map<string, OwnTreasuryStore>();
 
@@ -31,22 +32,25 @@ export type OwnTreasuryState =
   /** Its Settings was sent and is not on chain yet. */
   | { kind: "settings-pending" }
   /** Its Settings is on chain; the wallet is still to be made. */
-  | { kind: "needs-wallet" }
+  | { kind: "needs-wallet"; rule: TreasuryRule }
   /** Its wallet was sent and is not on chain yet. */
   | { kind: "wallet-pending" }
-  | { kind: "ready"; lovelace: bigint };
+  | { kind: "ready"; lovelace: bigint; rule: TreasuryRule };
 
 async function readState(provider: ChainProvider, network: NetworkInput, t: OwnTreasury): Promise<OwnTreasuryState> {
   if (t.wallet === undefined) {
     const ref = walletSettingsRef(t.settings, networkConfig(network).networkId);
-    return (await findSettingsUtxo(provider, ref)) === undefined ? { kind: "settings-pending" } : { kind: "needs-wallet" };
+    const datum = (await findSettingsUtxo(provider, ref))?.output.plutusData;
+    return datum === undefined
+      ? { kind: "settings-pending" }
+      : { kind: "needs-wallet", rule: decodeWalletConfig(datum) };
   }
   // A placeholder payer: reading the wallet never signs.
   const org = new OrgWallet({ provider, network, wallet: undefined as never, deployment: t.wallet });
   try {
-    const { walletUtxo } = await org.fetch();
+    const { walletUtxo, config } = await org.fetch();
     const lovelace = walletUtxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0";
-    return { kind: "ready", lovelace: BigInt(lovelace) };
+    return { kind: "ready", lovelace: BigInt(lovelace), rule: config };
   } catch {
     return { kind: "wallet-pending" };
   }

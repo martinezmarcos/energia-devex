@@ -601,6 +601,20 @@ legend,
   background: #383940;
 }
 
+.wallet-button {
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .wallet-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
 .button-primary,
 .wallet-button-disconnected {
   border-color: var(--ink);
@@ -1753,6 +1767,11 @@ legend,
   margin-top: 1.25rem;
 }
 
+/* The title while the agreement loads, or when it is not there. */
+.detail > h1 {
+  margin-top: 1.25rem;
+}
+
 .detail-hero {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
@@ -1887,6 +1906,75 @@ legend,
   padding: 0.55rem 1.5rem;
 }
 
+/* A reserve that needs several signatures: who signs next, then the link. */
+.multisig-title {
+  margin: 0;
+  font-size: var(--step-1);
+  font-weight: 450;
+  letter-spacing: -0.02em;
+}
+
+.multisig p {
+  margin: 0;
+}
+
+.multisig-members {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.multisig-members label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.multisig-members input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.multisig-key {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.multisig .cell-note .multisig-key + .multisig-key {
+  margin-left: 0.5rem;
+}
+
+.multisig-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-self: stretch;
+}
+
+.multisig-link .input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* A co-signer's screen: what they approve, then who has signed. */
+.sign-facts {
+  margin-top: 1.25rem;
+}
+
+.sign-keys {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step--1);
+}
+
 .receipt {
   margin-top: 1.5rem;
   padding: 1.3rem 1.45rem;
@@ -1973,6 +2061,64 @@ legend,
 
 .treasury-create h2 {
   margin: 0;
+}
+
+.several-signers {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.several-signers input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.co-signers {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+}
+
+.co-signers > .notice {
+  margin: 0;
+}
+
+.co-signers > .notice ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.co-signer {
+  display: grid;
+  justify-self: stretch;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.co-signer .field {
+  justify-self: stretch;
+}
+
+.signer-address {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin: 1.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+.signer-address p {
+  margin: 0;
+}
+
+.treasury-rule {
+  overflow-wrap: anywhere;
 }
 
 .treasury-steps {
@@ -2394,6 +2540,29 @@ legend,
     font-size: min(var(--step-3), 7.5vw);
   }
 
+  /* A treasury per block: its rule and its deposit need the whole width. */
+  .treasury-table thead {
+    display: none;
+  }
+
+  .treasury-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .treasury-table th,
+  .treasury-table td {
+    padding: 0.3rem 0;
+    border-bottom: 0;
+  }
+
+  .treasury-table tbody th,
+  .treasury-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
   .parties-table thead {
     display: none;
   }
@@ -2425,6 +2594,14 @@ legend,
   .masthead .brand-name { display: none; }
   .masthead-end { gap: .5rem; }
   .quote-button { padding: .45rem .6rem; }
+  /* With the balance it would not fit; the wallet's menu shows it whole. */
+  .wallet-button .wallet-address {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
 }
 
 @media (max-width: 480px) {

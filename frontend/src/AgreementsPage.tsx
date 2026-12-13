@@ -14,6 +14,7 @@ import { ownOrganization, ownTreasuryEntry } from "./ownTreasuries";
 import { blockfrostAssetTxs, type CofiScript, koiosAssetTxs } from "./protocol/agreements";
 import { useAgreements, useNow, useProtocolParams } from "./useCofi";
 import { hashOf, type View, viewOf } from "./routes";
+import { SignRequest } from "./SignRequest";
 import { TreasuriesPage } from "./TreasuriesPage";
 import { useOwnTreasuries } from "./useOwnTreasuries";
 import { useTreasuries } from "./useWallet";
@@ -35,7 +36,7 @@ function smoothly(change: () => void): void {
 }
 
 /** The page's view, kept in the URL's hash so the back button and a reload keep it. */
-function useView(): [View, (view: View) => void] {
+function useView(): [View, (view: View) => void, (view: View) => void] {
   const [view, setView] = useState<View>(() => viewOf(window.location.hash));
   const current = useRef(view);
   current.current = view;
@@ -69,7 +70,12 @@ function useView(): [View, (view: View) => void] {
       window.scrollTo({ top: 0, behavior: "instant" });
     });
   };
-  return [view, go];
+  // The same screen with a newer address: no transition, no step to go back to.
+  const replace = (next: View) => {
+    window.history.replaceState(null, "", hashOf(next));
+    setView(next);
+  };
+  return [view, go, replace];
 }
 
 /**
@@ -101,7 +107,7 @@ export function AgreementsPage({
   /** Shown above every screen, and below the opening on the list (the connected wallet's roles). */
   aside?: ReactNode;
 }) {
-  const [view, go] = useView();
+  const [view, go, replace] = useView();
   const [justOpened, setJustOpened] = useState<JustOpened | null>(null);
   const agreements = useAgreements(fetcher, script, providerName);
   const params = useProtocolParams(fetcher, demoDeployment.settings, providerName);
@@ -191,7 +197,13 @@ export function AgreementsPage({
           </p>
         )}
         <button type="button" className="button" onClick={() => go({ kind: "list" })}>
-          Volver a la lista
+          {t({
+            es: "Volver a la lista",
+            en: "Back to the list",
+            pt: "Voltar à lista",
+            fr: "Retour à la liste",
+            it: "Torna all'elenco",
+          })}
         </button>
       </section>
     );
@@ -218,6 +230,28 @@ export function AgreementsPage({
         onBack={() => go({ kind: "list" })}
         onChanged={agreements.refresh}
       />
+    );
+  }
+
+  if (view.kind === "sign") {
+    return withAside(
+      <SignRequest
+        payload={view.payload}
+        list={agreements.state}
+        deployment={deployment}
+        script={script}
+        fetcher={fetcher}
+        provider={provider}
+        settings={settings}
+        providerName={providerName}
+        network={network}
+        wallet={wallet}
+        now={now}
+        onReplace={(payload) => replace({ kind: "sign", payload })}
+        onOpen={(agreementId) => go({ kind: "detail", agreementId })}
+        onBack={() => go({ kind: "list" })}
+        onChanged={agreements.refresh}
+      />,
     );
   }
 
