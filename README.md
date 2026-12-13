@@ -13,7 +13,8 @@ invoice is paid.
 
 **Try it: [confi.site](https://confi.site)**, the web app on Cardano preprod.
 Connect a preprod wallet (Eternl, Lace, …), make a treasury of your own and run
-an agreement from start to finish.
+an agreement from start to finish. The pitch is in
+[`pitch/confi-pitch.pdf`](pitch/confi-pitch.pdf).
 
 ## The problem
 
