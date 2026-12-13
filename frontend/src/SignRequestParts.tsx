@@ -44,10 +44,13 @@ function refundAddress(review: OpenReview): string {
 export function OrderTerms({
   review,
   deployment,
+  keyHashes,
   now,
 }: {
   review: OpenReview;
   deployment: CofiDeployment;
+  /** The connected wallet's. */
+  keyHashes: string[];
   now: number;
 }) {
   const { summary, agreement, treasury } = review;
@@ -168,6 +171,28 @@ export function OrderTerms({
             it: "Si può firmare e inviare fino al",
           })}</dt>
           <dd>{formatDate.format(summary.validUntil)}</dd>
+        </div>
+        <div>
+          <dt>{t({
+            es: "Quién controla la tesorería",
+            en: "Who controls the treasury",
+            pt: "Quem controla a tesouraria",
+            fr: "Qui contrôle la trésorerie",
+            it: "Chi controlla la tesoreria",
+          })}</dt>
+          <dd>
+            <code title={treasury.admin.hash}>{shortKey(treasury.admin.hash)}</code>{" "}
+            {keyHashes.includes(treasury.admin.hash) && (
+              <strong>{t({ es: "(vos)", en: "(you)", pt: "(você)", fr: "(vous)", it: "(tu)" })} </strong>
+            )}
+            {t({
+              es: "La regla de firmas decide quién puede reservar. Esta clave, la de administración, puede cerrar la tesorería y llevarse sus fondos sin las demás firmas.",
+              en: "The signing rule decides who can reserve. This key, the admin one, can close the treasury and take its funds without the other signatures.",
+              pt: "A regra de assinaturas decide quem pode reservar. Esta chave, a de administração, pode fechar a tesouraria e levar seus fundos sem as outras assinaturas.",
+              fr: "La règle de signature décide qui peut réserver. Cette clé, celle d'administration, peut fermer la trésorerie et emporter ses fonds sans les autres signatures.",
+              it: "La regola delle firme decide chi può riservare. Questa chiave, quella di amministrazione, può chiudere la tesoreria e prenderne i fondi senza le altre firme.",
+            })}
+          </dd>
         </div>
       </dl>
     </>

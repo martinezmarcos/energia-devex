@@ -22,7 +22,14 @@ export const ruleLabel = ({ members, threshold }: TreasuryRule): string =>
 export function TreasuryRuleNote({ rule, keyHashes }: { rule: TreasuryRule; keyHashes: string[] }) {
   return (
     <span className="cell-note treasury-rule">
-      {ruleLabel(rule)}:{" "}
+      {t({
+        es: `${ruleLabel(rule)} para reservar`,
+        en: `${ruleLabel(rule)} to reserve`,
+        pt: `${ruleLabel(rule)} para reservar`,
+        fr: `${ruleLabel(rule)} pour réserver\u00a0`,
+        it: `${ruleLabel(rule)} per riservare`,
+      })}
+      :{" "}
       {rule.members.map((key) => (
         <span key={key}>
           <code className="multisig-key" title={key}>

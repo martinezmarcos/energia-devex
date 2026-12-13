@@ -12,8 +12,11 @@ export type View =
 const CREATE_HASH = "#/nuevo";
 const TREASURIES_HASH = "#/tesorerias";
 const DETAIL_HASH = /^#\/acuerdo\/([0-9a-f]{56})$/;
-/** base64url is case-sensitive: the payload is taken as written. */
-const SIGN_HASH = /^#\/firmar\/([A-Za-z0-9_-]+)$/;
+/**
+ * The payload is taken as written (base64url is case-sensitive), whatever it
+ * holds: a link a chat cut or added to must say it is damaged, not show the list.
+ */
+const SIGN_HASH = /^#\/firmar\/(.+)$/s;
 
 /** The view a URL hash names. Anything else is the list. */
 export function viewOf(hash: string): View {

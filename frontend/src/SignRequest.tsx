@@ -306,6 +306,8 @@ function Order({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState(false);
   const [justSigned, setJustSigned] = useState(false);
+  // One action at a time, whatever the clicks: the state shows a render late.
+  const acting = useRef(false);
 
   const mounted = useRef(true);
   useEffect(() => {
@@ -381,15 +383,17 @@ function Order({
     };
   }, [facts, network, request, keys]);
 
-  const ended = reviewed !== null && (reviewed.review.kind === "done" || reviewed.review.kind === "stale");
-  useEffect(() => {
-    if (ended) dropOrder(storage, txId);
-  }, [ended, storage, txId]);
-
-  // A sent order is confirmed once the chain shows the party's reserve.
+  // Not when it is only stale: a provider that lags may say so for a moment.
   const landed = reviewed?.review.kind === "done";
   useEffect(() => {
-    if (!sent || landed) return;
+    if (landed) dropOrder(storage, txId);
+  }, [landed, storage, txId]);
+
+  // A sent order is confirmed once the chain shows the party's reserve. One
+  // the network refused for a race may be this same order, sent by another.
+  const watching = sent || (problem?.during === "send" && isContention(problem.error));
+  useEffect(() => {
+    if (!watching || landed) return;
     const timers = [8_000, 20_000, 40_000, 80_000].map((ms) =>
       setTimeout(() => {
         onChanged();
@@ -397,7 +401,7 @@ function Order({
       }, ms),
     );
     return () => timers.forEach(clearTimeout);
-  }, [sent, landed, onChanged, readAgain]);
+  }, [watching, landed, onChanged, readAgain]);
 
   const blocked = (result: Blocked) => {
     setFacts({ kind: "ok", value: result.facts });
@@ -421,12 +425,14 @@ function Order({
   };
 
   const act = async (work: () => Promise<void>) => {
-    if (busy !== null) return;
+    if (acting.current) return;
+    acting.current = true;
     setProblem(null);
     setBusy("checking");
     try {
       await work();
     } finally {
+      acting.current = false;
       setBusy(null);
     }
   };
@@ -449,6 +455,8 @@ function Order({
         setJustSigned(true);
       } catch (error) {
         setProblem({ during: "sign", error });
+        // It may have been locked, or have changed accounts.
+        void walletStore.refresh();
         return;
       }
       // Only what the button said: otherwise sending is the person's next step.
@@ -610,10 +618,14 @@ function Order({
 
   return (
     <>
-      <OrderTerms review={review} deployment={deployment} now={now} />
+      <OrderTerms
+        review={review}
+        deployment={deployment}
+        keyHashes={connected?.account.keyHashes ?? []}
+        now={now}
+      />
       <section className="detail-actions multisig" aria-labelledby="sign-progress">
         <SignatureList titleId="sign-progress" review={review} keyHashes={connected?.account.keyHashes ?? []} />
-        {alert}
         <SignerActions
           review={review}
           walletName={connected?.wallet.name ?? ""}
@@ -625,6 +637,8 @@ function Order({
           onSign={(andSend) => void sign(andSend)}
           onSend={() => void act(() => send(request))}
         />
+        {/* Below the button: it goes on the next click, and must not move what is under the pointer. */}
+        {alert}
         {review.status.threshold > 2 && !review.status.ready && (
           <MergeLink
             request={request}

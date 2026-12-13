@@ -136,13 +136,14 @@ export function WalletMenu({ state, network }: { state: WalletState; network: Ne
 function WalletButtonLabel({ state }: { state: WalletState }) {
   switch (state.kind) {
     case "disconnected":
-      return <>{t({
-        es: "Conectar wallet",
-        en: "Connect wallet",
-        pt: "Conectar carteira",
-        fr: "Connecter",
-        it: "Collega wallet",
-      })}</>;
+      // Narrow screens show the verb alone; screen readers always get it all.
+      return t({
+        es: <>Conectar<span className="wallet-word"> wallet</span></>,
+        en: <>Connect<span className="wallet-word"> wallet</span></>,
+        pt: <>Conectar<span className="wallet-word"> carteira</span></>,
+        fr: <>Connecter</>,
+        it: <>Collega<span className="wallet-word"> wallet</span></>,
+      });
     case "connecting":
       return <>{t({
         es: `Esperando a ${state.wallet.name}…`,

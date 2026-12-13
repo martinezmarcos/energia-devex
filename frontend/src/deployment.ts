@@ -1,5 +1,6 @@
 import type { SettingsRef } from "./protocol/settings";
 import type { SmartWalletDeployment } from "./protocol/wallets";
+import { t } from "./i18n";
 
 // What the agreement screens read from the deployment file (written by the
 // off-chain `just deploy-preprod` and `just demo-preprod`): the protocol
@@ -98,7 +99,13 @@ export function readCofiDeployment(deployment: unknown): CofiDeployment | null {
   const settings = obj(record?.settings);
   if (record === undefined || settings === undefined) return null;
   const fail = (field: string): never => {
-    throw new Error(`El despliegue tiene un error en ${field}.`);
+    throw new Error(t({
+      es: `El despliegue tiene un error en ${field}.`,
+      en: `The deployment has an error in ${field}.`,
+      pt: `A implantação tem um erro em ${field}.`,
+      fr: `Le déploiement contient une erreur dans ${field}.`,
+      it: `Il deployment ha un errore in ${field}.`,
+    }));
   };
 
   const ref: SettingsRef = {

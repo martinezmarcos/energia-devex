@@ -1159,7 +1159,9 @@ submitting.
 provider and their wallet. The checks prove that the transaction is the deposit
 the agreement describes. They do not prove that the agreement is a good one:
 the co-signer still has to check the supplier, the invoice and the refund
-address, which the screen shows in full. On Refund the share goes to
+address, which the screen shows in full. It also shows the wallet's `admin` key,
+another parameter of the verified script, and says that this key can close the
+treasury alone. On Refund the share goes to
 `refund_to`, not to the treasury. Whoever holds a link can read the deposit
 and, once it is complete, submit it.
 

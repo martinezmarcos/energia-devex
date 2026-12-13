@@ -234,11 +234,28 @@ export class OwnTreasuryStore {
     return this.cache;
   };
 
-  /** Add a record, or replace the one with the same key. */
+  /**
+   * Add a record, or replace the one with the same key. If the browser cannot
+   * keep it, this throws: without the record the treasury cannot be found
+   * again, so nothing more should go into it. This page still lists it.
+   */
   save(record: OwnTreasury): void {
     const others = this.getSnapshot().filter((t) => ownTreasuryKey(t) !== ownTreasuryKey(record));
     this.cache = [...others, record].sort((a, b) => a.createdAt - b.createdAt);
-    this.storage.setItem(this.key, JSON.stringify(this.cache));
     for (const listener of this.listeners) listener();
+    try {
+      this.storage.setItem(this.key, JSON.stringify(this.cache));
+    } catch (cause) {
+      throw new Error(
+        t({
+          es: "el navegador no pudo guardar la tesorería (sin espacio o en modo privado). No cierres esta página: liberá espacio y continuala desde la lista.",
+          en: "the browser could not save the treasury (no space, or private mode). Do not close this page: free some space and continue it from the list.",
+          pt: "o navegador não conseguiu salvar a tesouraria (sem espaço ou em modo privado). Não feche esta página: libere espaço e continue pela lista.",
+          fr: "le navigateur n'a pas pu enregistrer la trésorerie (plus d'espace, ou mode privé). Ne fermez pas cette page : libérez de l'espace et reprenez-la depuis la liste.",
+          it: "il browser non ha potuto salvare la tesoreria (senza spazio o in modalità privata). Non chiudere questa pagina: libera spazio e riprendila dall'elenco.",
+        }),
+        { cause },
+      );
+    }
   }
 }

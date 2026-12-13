@@ -197,7 +197,13 @@ export function AgreementsPage({
           </p>
         )}
         <button type="button" className="button" onClick={() => go({ kind: "list" })}>
-          Volver a la lista
+          {t({
+            es: "Volver a la lista",
+            en: "Back to the list",
+            pt: "Voltar à lista",
+            fr: "Retour à la liste",
+            it: "Torna all'elenco",
+          })}
         </button>
       </section>
     );

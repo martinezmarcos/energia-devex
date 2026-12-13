@@ -116,6 +116,10 @@ describe("isContention", () => {
     expect(isContention(new Error(`Agreement ${ID} is not live at addr_test1…`))).toBe(true);
     expect(isContention(new Error("Party A has already deposited"))).toBe(true);
     expect(isContention('{"status":400,"data":"ConwayMempoolFailure (BadInputsUTxO …)"}')).toBe(true);
+    // What a node says of a transaction it already took, or whose inputs are all gone.
+    expect(
+      isContention('{"status":400,"data":"All inputs are spent. Transaction has probably already been included"}'),
+    ).toBe(true);
     expect(isContention({ code: "SIGN_DECLINED" })).toBe(false);
     expect(isContention(new Error("insufficient funds"))).toBe(false);
   });
@@ -232,8 +236,9 @@ describe("the page's routes", () => {
     expect(viewOf(`#/firmar/${payload}`)).toEqual({ kind: "sign", payload });
     expect(hashOf({ kind: "sign", payload })).toBe(`#/firmar/${payload}`);
     expect(viewOf("#/firmar/")).toEqual({ kind: "list" });
-    expect(viewOf("#/firmar/abc def")).toEqual({ kind: "list" });
-    expect(viewOf("#/firmar/abc=")).toEqual({ kind: "list" });
+    // One a chat added to or changed stays a signing link, whose screen says it is damaged.
+    expect(viewOf("#/firmar/abc def")).toEqual({ kind: "sign", payload: "abc def" });
+    expect(viewOf("#/firmar/abc).")).toEqual({ kind: "sign", payload: "abc)." });
   });
 
   it("build the co-signers' link from the page's own address", () => {

@@ -494,7 +494,7 @@ export function AgreementDetail({
         live !== undefined &&
         multisigParties.map((m) => (
           <MultisigReserve
-            key={`${m.party.index}:${connected.account.address}`}
+            key={`${m.party.index}:${m.signer}`}
             agreement={live}
             party={m.party}
             info={info}
@@ -790,7 +790,7 @@ export const shortKey = (keyHash: string) => `${keyHash.slice(0, 8)}…${keyHash
  * browser so that the link can be copied again while it is still valid.
  */
 function MultisigReserve({
-  agreement,
+  agreement: listed,
   party,
   info,
   treasury,
@@ -815,7 +815,12 @@ function MultisigReserve({
   now: number;
 }) {
   const storage = useMemo(browserStorage, []);
-  const agreementId = agreement.datum.agreementId;
+  const agreementId = listed.datum.agreementId;
+  // The list is read every 20 s, and a request is built on a fresh read: until
+  // the list moves, the request is judged by the agreement it was built on.
+  const [built, setBuilt] = useState<{ on: Agreement; listed: Agreement["utxo"]["input"] } | null>(null);
+  const { txHash, outputIndex } = listed.utxo.input;
+  const agreement = built?.listed.txHash === txHash && built.listed.outputIndex === outputIndex ? built.on : listed;
   const [pending, setPending] = useState<PendingSignature | undefined>(() =>
     loadPending(storage, agreementId, party.index),
   );
@@ -873,6 +878,7 @@ function MultisigReserve({
       const record = { payload: result.payload, createdAt: Date.now() };
       savePending(storage, agreementId, party.index, record);
       setStatus(result.status);
+      setBuilt({ on: result.agreement, listed: listed.utxo.input });
       setPending(record);
       setChosen([]);
     } catch (e) {
@@ -1112,10 +1118,10 @@ export function SigningLink({ id, url }: { id: string; url: string }) {
 }
 
 function CopyLinkButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2_000);
+    if (copied === null) return;
+    const timer = setTimeout(() => setCopied(null), copied === "yes" ? 2_000 : 6_000);
     return () => clearTimeout(timer);
   }, [copied]);
   return (
@@ -1125,12 +1131,21 @@ function CopyLinkButton({ text }: { text: string }) {
       aria-live="polite"
       onClick={() =>
         navigator.clipboard.writeText(text).then(
-          () => setCopied(true),
-          () => {},
+          () => setCopied("yes"),
+          // The browser refused: the link has to be copied from its field.
+          () => setCopied("no"),
         )
       }
     >
-      {copied
+      {copied === "no"
+        ? t({
+          es: "No se pudo: copialo del campo",
+          en: "It failed: copy it from the field",
+          pt: "Não deu: copie do campo",
+          fr: "Échec : copiez-le depuis le champ",
+          it: "Non riuscito: copialo dal campo",
+        })
+        : copied === "yes"
         ? t({
           es: "Link copiado",
           en: "Link copied",

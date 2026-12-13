@@ -93,7 +93,8 @@ async function outputsOf(outputs: OrderSource["outputs"], txHash: string): Promi
   try {
     return await outputs.fetchUTxOs(txHash);
   } catch (error) {
-    if (httpStatus(error) === 404) return [];
+    // Koios answers no rows, which Mesh fails to read and throws as "{}".
+    if (httpStatus(error) === 404 || error === "{}") return [];
     throw error;
   }
 }
@@ -340,7 +341,11 @@ export async function signOrder(
   return { kind: "signed", request: signed, payload: encodeRequest(signed), status };
 }
 
-/** Check a fully signed order again with fresh reads and send it as it is. */
+/**
+ * Check a fully signed order again with fresh reads and send it as it is. When
+ * the network refuses it because this same order is already in (sent from
+ * another tab, or by someone else with the link), it counts as sent.
+ */
 export async function submitOrder(
   source: OrderSource,
   request: SigningRequest,
@@ -351,7 +356,12 @@ export async function submitOrder(
   const review = await reviewOrder(source.clock ?? source.network, request, facts, null);
   if (review.kind !== "open" || !review.status.ready) return { kind: "blocked", facts, review };
   onPhase("sending");
-  await submitSigned(source.submitter, request.tx);
+  try {
+    await submitSigned(source.submitter, request.tx);
+  } catch (error) {
+    const after = await readOrder(source, request).catch(() => null);
+    if (after?.kind !== "reserved" || !after.byThisOrder) throw error;
+  }
   return { kind: "sent", txHash: review.summary.txId };
 }
 

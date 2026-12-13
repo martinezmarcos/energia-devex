@@ -196,7 +196,7 @@ export function isContention(error: unknown): boolean {
   if (code === "UTXO_NOT_FOUND") return true;
   const message =
     error instanceof Error ? error.message : typeof error === "string" ? error : JSON.stringify(error ?? "");
-  return /BadInputsUTxO|is not live|has already deposited|already (been )?spent|UTxO.*not found|cannot settle/i.test(
+  return /BadInputsUTxO|is not live|has already deposited|already (been )?spent|inputs are spent|already been included|UTxO.*not found|cannot settle/i.test(
     message,
   );
 }

@@ -148,6 +148,19 @@ describe("the browser's record of treasuries", () => {
     expect(new OwnTreasuryStore(storage, "preview").getSnapshot()).toEqual([]);
   });
 
+  it("says when the browser cannot keep a record, and still lists it", () => {
+    const storage = memoryStorage();
+    storage.setItem.mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const store = new OwnTreasuryStore(storage, "preprod");
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(() => store.save(started)).toThrow(/no pudo guardar/);
+    expect(store.getSnapshot()).toEqual([started]);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   it("skips what it cannot read instead of failing", () => {
     const broken = new OwnTreasuryStore(memoryStorage({ "cofi.treasuries.preprod": "{not json" }), "preprod");
     expect(broken.getSnapshot()).toEqual([]);

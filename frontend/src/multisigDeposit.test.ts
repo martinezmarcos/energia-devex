@@ -160,6 +160,8 @@ const run = async (
     expect(result.request).toMatchObject({ v: 1, network: NETWORK, agreementId: ctx.opened.agreementId, partyIx: 0, threshold: 2 });
     // Exactly the threshold: the initiator and the one co-signer chosen.
     expect([...requiredSignersOf(result.request.tx)].sort()).toEqual([members[0].keyHash, members[2].keyHash].sort());
+    // The screen judges the request by the agreement it spends, not by an older list.
+    expect(result.agreement.utxo.input).toEqual(ctx.agreement().utxo.input);
     expect(result.status).toMatchObject({ signed: [members[0].keyHash], pending: [members[2].keyHash], missing: 1, payerPending: [], ready: false });
     // Valid for 12 hours from the chain's time, as a co-signer's screen reads it.
     expect(result.summary.validUntil).toBe(NOW + HOUR + MULTISIG_TTL_MS);

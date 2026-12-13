@@ -620,7 +620,17 @@ function TreasuryRow({
       </td>
       <td>{state.kind === "ready" ? formatAda(state.lovelace) : "—"}</td>
       <td>
-        {state.kind === "needs-wallet" && (
+        {state.kind === "needs-wallet" && canSign && !keyHashes.includes(record.settings.authKeyHash) ? (
+          <span className="cell-note">
+            {t({
+              es: "Conectá la wallet que la empezó para continuar.",
+              en: "Connect the wallet that started it to continue.",
+              pt: "Conecte a carteira que a começou para continuar.",
+              fr: "Connectez le portefeuille qui l'a commencée pour continuer.",
+              it: "Collega il wallet che l'ha iniziata per continuare.",
+            })}
+          </span>
+        ) : state.kind === "needs-wallet" && (
           <button type="button" className="button" disabled={busy || !canSign} onClick={onResume}>
             {t({
               es: "Continuar",

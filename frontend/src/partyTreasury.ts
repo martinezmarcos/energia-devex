@@ -25,7 +25,11 @@ export type PartyTreasury = {
   /** The UTxO holding its rule now. */
   settingsUtxo: UTxO;
   rule: TreasuryRule;
+  /** Who may close the treasury and take its funds, alone: a parameter of its script. */
+  admin: Admin;
 };
+
+export type Admin = WalletParams["admin"];
 
 /**
  * The end of an applied Smart Wallet script: its five parameters, each a byte
@@ -43,13 +47,14 @@ const PARAMETERS = new RegExp(
 const smallUint = (hex: string): number => parseInt(hex.length === 2 ? hex : hex.slice(2), 16);
 
 /**
- * The policy of the Settings instance that holds the rule of the Smart Wallet
- * `party` names, or undefined if none of `scripts` is that Smart Wallet.
+ * What the script of the Smart Wallet `party` names says of it: the policy of
+ * the Settings instance that holds its rule, and its admin. Undefined if none
+ * of `scripts` is that Smart Wallet.
  */
-export function settingsPolicyOf(
+export function smartWalletOf(
   party: Pick<Party, "walletPolicy" | "walletNft">,
   scripts: string[],
-): string | undefined {
+): { settingsPolicy: string; admin: Admin } | undefined {
   for (const script of scripts) {
     const found = PARAMETERS.exec(script);
     if (found === null) continue;
@@ -62,7 +67,7 @@ export function settingsPolicyOf(
       admin: { kind: adminKind === "79" ? "key" : "script", hash: adminHash! },
     };
     const { code, version } = smartWalletScript(params);
-    if (resolveScriptHash(code, version) === party.walletPolicy) return settingsPolicy;
+    if (resolveScriptHash(code, version) === party.walletPolicy) return { settingsPolicy: params.settingsPolicy, admin: params.admin };
   }
   return undefined;
 }
@@ -93,13 +98,14 @@ export async function fetchPartyTreasury(
   scripts: string[],
   networkId: number,
 ): Promise<PartyTreasury | "unknown" | "gone"> {
-  const settingsPolicy = settingsPolicyOf(party, scripts);
-  if (settingsPolicy === undefined) return "unknown";
+  const script = smartWalletOf(party, scripts);
+  if (script === undefined) return "unknown";
+  const { settingsPolicy, admin } = script;
   const address = scriptBech32(party.walletPolicy, networkId);
   const [walletUtxo, settingsUtxo] = await Promise.all([
     holderOf(fetcher, address, party.walletPolicy + party.walletNft),
     holderOf(fetcher, scriptBech32(settingsPolicy, networkId), settingsPolicy + SETTINGS_TOKEN_NAME),
   ]);
   if (walletUtxo === undefined || settingsUtxo?.output.plutusData === undefined) return "gone";
-  return { address, walletUtxo, settingsUtxo, rule: decodeWalletConfig(settingsUtxo.output.plutusData) };
+  return { address, walletUtxo, settingsUtxo, rule: decodeWalletConfig(settingsUtxo.output.plutusData), admin };
 }

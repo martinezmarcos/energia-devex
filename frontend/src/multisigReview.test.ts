@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { describeTxError } from "./cofiChain";
 import { isContention } from "./detailView";
-import { decodeRequest, encodeRequest, type SigningRequest, signatureStatus, txIdOf } from "./multisig";
+import { decodeRequest, encodeRequest, MAX_PAYLOAD_LENGTH, MultisigError, type SigningRequest, signatureStatus, txIdOf } from "./multisig";
 import { MULTISIG_TTL_MS, signDepositRequest } from "./multisigDeposit";
 import {
   mergeLink,
@@ -25,7 +25,7 @@ import {
   submitOrder,
 } from "./multisigReview";
 import type { TreasuryRule } from "./organizations";
-import { settingsPolicyOf } from "./partyTreasury";
+import { smartWalletOf } from "./partyTreasury";
 import { dropOrder, keepOrder, loadPending, PENDING_KEY, recoverOrder, savePending } from "./pendingSignatures";
 import { plutusAddressFromBech32 } from "./protocol/agreements";
 import { testBlueprint } from "./protocol/blueprint.fixture";
@@ -332,12 +332,17 @@ suite("a co-signer's order, from the link to the network", () => {
     const party = ctx.opened.datum.parties[0]!;
     const own = smartWalletScriptFor(ctx.treasury.deployment).code;
     const forged = smartWalletScriptFor({ ...ctx.treasury.deployment, seedUtxo: { txHash: "f0".repeat(32), outputIndex: 1 } }).code;
-    expect(settingsPolicyOf(party, [forged, own])).toBe(ctx.treasury.settings.policyId);
-    expect(settingsPolicyOf(party, [forged, own.slice(0, -40)])).toBeUndefined();
+    expect(smartWalletOf(party, [forged, own])).toEqual({
+      settingsPolicy: ctx.treasury.settings.policyId,
+      admin: { kind: "key", hash: ana.keyHash },
+    });
+    // Who can close the treasury alone, which the co-signer is told.
+    expect(treasury.admin).toEqual({ kind: "key", hash: ana.keyHash });
+    expect(smartWalletOf(party, [forged, own.slice(0, -40)])).toBeUndefined();
     for (const outputIndex of [0, 23, 24, 300, 70_000]) {
       const deployment = { ...ctx.treasury.deployment, seedUtxo: { txHash: "c3".repeat(32), outputIndex }, walletTokenName: "ab".repeat(32) };
       const { policyId, nftName } = walletIdentity(deployment, 0);
-      expect(settingsPolicyOf({ walletPolicy: policyId, walletNft: nftName }, [smartWalletScriptFor(deployment).code])).toBe(
+      expect(smartWalletOf({ walletPolicy: policyId, walletNft: nftName }, [smartWalletScriptFor(deployment).code])?.settingsPolicy).toBe(
         ctx.treasury.settings.policyId,
       );
     }
@@ -492,6 +497,43 @@ suite("an order that is not what it should be", () => {
     await refuses(ctx, { ...ctx.request, tx: new Serialization.Transaction(tx.body(), witnesses).toCbor() }, "treasury");
   });
 
+  it("survives hostile links: it decodes or refuses each one at once, and never offers to sign another body", async () => {
+    const ctx = await start(2, [ana, beto], [beto]);
+    const facts = await readOrder(ctx.source, ctx.request);
+    const id = txIdOf(ctx.request.tx);
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    // A fixed sequence, so that a failure can be run again.
+    let seed = 57;
+    const random = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+    const tries: string[] = [];
+    for (let i = 0; i < 400; i++) {
+      const at = random(ctx.payload.length);
+      tries.push(ctx.payload.slice(0, at) + alphabet[random(64)] + ctx.payload.slice(at + 1));
+    }
+    for (let i = 0; i < 40; i++) tries.push(ctx.payload.slice(0, random(ctx.payload.length)));
+    // Arrays and tags inside one another, and lengths that are not there.
+    const cbor = (hex: string) => Buffer.from(hex, "hex").toString("base64url").slice(0, MAX_PAYLOAD_LENGTH);
+    for (const hex of ["81".repeat(29_000), "9f".repeat(29_000), "c1".repeat(29_000), "9bffffffffffffffff", "5bffffffffffffffff", "bf".repeat(29_000)]) {
+      tries.push(cbor(hex));
+    }
+    let decoded = 0;
+    for (const payload of tries) {
+      const started = performance.now();
+      let request: SigningRequest;
+      try {
+        request = decodeRequest(payload);
+      } catch (error) {
+        expect(error, payload.slice(0, 40)).toBeInstanceOf(MultisigError);
+        expect(performance.now() - started).toBeLessThan(2_000);
+        continue;
+      }
+      decoded++;
+      const review = await reviewOrder(NETWORK, request, facts, [beto.keyHash]);
+      if (review.kind === "open") expect(review.summary.txId).toBe(id);
+    }
+    expect(decoded).toBeGreaterThan(0);
+  }, 120_000);
+
   it("reads only links of this network and format", async () => {
     const ctx = await start(2, [ana, beto], [beto]);
     expect(readLink(ctx.payload, "preprod")).toEqual({ ok: false, reason: "network" });
@@ -544,6 +586,35 @@ suite("signing and sending when something goes wrong", () => {
       review: { kind: "stale", reason: "agreement-changed" },
     });
     expect(ctx.submitTx).not.toHaveBeenCalled();
+  });
+
+  it("takes an order that is already in for sent, not for an error", async () => {
+    const ctx = await start(2, [ana, beto], [beto]);
+    const { request } = await ctx.sign(ctx.request, beto);
+    // Another tab's submission lands between this one's check and its own.
+    ctx.submitTx.mockImplementationOnce(async (tx) => {
+      ctx.chain.applyTx(tx);
+      throw JSON.stringify({ status: 400, data: "All inputs are spent. Transaction has probably already been included" });
+    });
+    expect(await submitOrder(ctx.source, request, () => {})).toEqual({ kind: "sent", txHash: txIdOf(request.tx) });
+    // From then on it is told before sending.
+    expect(await submitOrder(ctx.source, request, () => {})).toMatchObject({ kind: "blocked", review: { kind: "done" } });
+    expect(ctx.submitTx).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not take another reservation of the party for its own", async () => {
+    const ctx = await start(2, [ana, beto], [beto]);
+    const { request } = await ctx.sign(ctx.request, beto);
+    const rival = await signDepositRequest(
+      { contract: ctx.contract(beto.address, MULTISIG_TTL_MS), wallet: ctx.treasury.wallet, api: beto.wallet, network: NETWORK, now: ctx.clock.now },
+      ctx.opened.agreementId, 0, beto.keyHash, [ana.keyHash], () => {},
+    );
+    const refusal = JSON.stringify({ status: 400, data: "BadInputsUTxO" });
+    ctx.submitTx.mockImplementationOnce(async () => {
+      ctx.chain.applyTx(rival.request.tx);
+      throw refusal;
+    });
+    await expect(submitOrder(ctx.source, request, () => {})).rejects.toBe(refusal);
   });
 
   it("keeps the signed link after a failed submission, which is then sent without signing again", async () => {

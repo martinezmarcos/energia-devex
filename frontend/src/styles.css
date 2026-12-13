@@ -601,6 +601,20 @@ legend,
   background: #383940;
 }
 
+.wallet-button {
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .wallet-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
 .button-primary,
 .wallet-button-disconnected {
   border-color: var(--ink);
@@ -1753,6 +1767,11 @@ legend,
   margin-top: 1.25rem;
 }
 
+/* The title while the agreement loads, or when it is not there. */
+.detail > h1 {
+  margin-top: 1.25rem;
+}
+
 .detail-hero {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
@@ -2521,6 +2540,29 @@ legend,
     font-size: min(var(--step-3), 7.5vw);
   }
 
+  /* A treasury per block: its rule and its deposit need the whole width. */
+  .treasury-table thead {
+    display: none;
+  }
+
+  .treasury-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .treasury-table th,
+  .treasury-table td {
+    padding: 0.3rem 0;
+    border-bottom: 0;
+  }
+
+  .treasury-table tbody th,
+  .treasury-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
   .parties-table thead {
     display: none;
   }
@@ -2552,6 +2594,14 @@ legend,
   .masthead .brand-name { display: none; }
   .masthead-end { gap: .5rem; }
   .quote-button { padding: .45rem .6rem; }
+  /* With the balance it would not fit; the wallet's menu shows it whole. */
+  .wallet-button .wallet-address {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
 }
 
 @media (max-width: 480px) {

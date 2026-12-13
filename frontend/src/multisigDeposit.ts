@@ -11,6 +11,7 @@ import {
   signatureStatus,
 } from "./multisig";
 import type { TreasuryRule } from "./organizations";
+import type { Agreement } from "./protocol/agreements";
 import type { CofiContract } from "./protocol/cofi";
 import type { OrgWallet } from "./protocol/wallets";
 import type { Phase } from "./sendTx";
@@ -34,6 +35,8 @@ export const MULTISIG_TTL_MS = 12 * 3_600_000;
 /** A deposit signed by the member who started it, ready to hand to the co-signers. */
 export type SignedRequest = {
   request: SigningRequest;
+  /** The agreement it was built on, as the chain had it. */
+  agreement: Agreement;
   /** What goes after `#/firmar/` (./routes.ts `signingUrl`). */
   payload: string;
   /** What the transaction does, as a co-signer's screen will check it. */
@@ -141,6 +144,6 @@ export async function signDepositRequest(
     }));
   }
   const request: SigningRequest = { v: 1, network, agreementId, partyIx, threshold: rule.threshold, tx };
-  return { request, payload: encodeRequest(request), summary: inspection.summary, status };
+  return { request, agreement, payload: encodeRequest(request), summary: inspection.summary, status };
 }
 
